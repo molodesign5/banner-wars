@@ -56,7 +56,7 @@ Triggered when an army enters an enemy territory.
 - A small grid (8x6) is generated from the territory's terrain.
 - The attacker and defender alternate turns. Each unit can **move** and then **act** (attack or hold).
 - Terrain modifiers: forest gives defense, hills give range, rivers block cavalry.
-- Damage is deterministic plus a small seeded random variance, so the server can verify it.
+- Damage is deterministic plus a small seeded random variance, so the host can verify it.
 - Win by eliminating the enemy or holding the center objective for 3 turns.
 - A **retreat** option sends the loser back with a casualty penalty.
 - Multiple attackers on one territory: resolve sequentially, with the defender keeping surviving units.
@@ -70,7 +70,7 @@ Short (30 to 60 second) real-time challenges that grant a **bonus**, not an outr
 | Moving through a railway territory | **Rail Dash** | Jump across moving train cars, avoid hazards, reach the cargo car | Steal gold from the train or block the owner's income for a turn |
 | (Optional) Defending | **Hold the Line** | Simple reaction/timing defense | Reduces attacker bonus |
 
-**Multiplayer handling:** the acting player plays the mini-game locally. See section 4.3 for how the server stays cheat-resistant.
+**Multiplayer handling:** the acting player plays the mini-game locally. See section 4.3 for how the host stays cheat-resistant.
 
 ### 2.6 Random Events
 Rolled at the start of each round (not each turn) from a weighted table. Examples:
@@ -92,49 +92,58 @@ Events are data-driven (JSON), so adding new ones needs no new code:
 
 | Layer | Choice | Why |
 |---|---|---|
-| Client rendering | HTML5 **Canvas** (tactical battle, mini-games) + **SVG** (map) | No install, runs anywhere |
-| Client code | **TypeScript** + Vite (or plain JS modules to keep it simple) | Fast dev loop |
+| Client rendering | HTML5 **Canvas** (map, tactical battle, mini-games) | No install, runs anywhere |
+| Client code | Plain ES modules (TypeScript optional later) | No build step needed |
 | UI | Plain HTML/CSS overlays | Menus, lobby, HUD |
-| Server | **Node.js** + **WebSocket** (`ws` or Socket.IO) | Real-time multiplayer |
-| State | In memory per game room, optionally persisted to Redis or SQLite | Simple to start |
+| Game authority | **The host player's browser** runs the shared rules | No game server to run or trust |
+| Transport | **WebRTC data channels** first, **WebSocket relay** fallback | Low latency, works behind strict networks |
+| Signalling / discovery | **Cloudflare Worker + Durable Object** (room codes, signalling, relay pipe) | Cheap, no game logic or game state on the server |
+| State | In the host's memory, local snapshot for resume | Server is never the source of truth |
 | Audio | Web Audio API with original, self-made or properly licensed tracks | Avoid copyright issues |
-| Hosting | Any Node host (Fly.io, Render, a VPS) and static hosting for the client | Cheap |
+| Hosting | Cloudflare Pages (static client) | Free, HTTPS (required for WebRTC) |
 
 ---
 
 ## 4. Architecture
 
-### 4.1 Authoritative Server
-**Never trust the client.** The server owns the game state and validates every action:
+### 4.1 Host-authoritative model
+**The server is not the source of truth. The host is.** One player (the host) runs the game state and rules in their browser; everyone else is a client:
 
 ```
-Client --(action)--> Server --(validate, apply)--> new state --(broadcast)--> all Clients
+Client --(action)--> Host --(validate with rules.js, apply)--> new state --(broadcast)--> all Clients
 ```
 
-- The client sends *intents* (`{type:"MOVE", from:"t1", to:"t2", units:5}`).
-- The server checks turn order, adjacency, unit counts, and gold, then applies the change.
-- The server broadcasts either the full state (simple, fine for this game size) or diffs.
+- Clients send *intents* (`{type:"MOVE", from:"t1", to:"t2", units:{...}}`).
+- The host stamps the acting player from the **connection identity** (never from the message), validates turn order, adjacency, unit counts and gold with the shared rules, applies the change and broadcasts the new state (a full snapshot is about 10 KB, so no diffing is needed at first).
+- The host also runs the turn timer and AI seats, and verifies mini-game results by replay (see 4.3).
+- Clients can run the same deterministic rules to double-check each transition and flag a tampering host.
 
-### 4.2 Lobby and Rooms
-- Create a room: get a 5-letter **room code**. Share the link.
-- Players choose a banner color and name. The host sets: map, player count (2 to 6), turn timer, win condition, and whether AI fills empty slots.
-- Reconnection: store a session token in `localStorage`, so players can rejoin a game after a refresh.
+### 4.2 Connectivity: WebRTC first, WebSocket fallback
+- **Star topology:** clients connect only to the host.
+- **Cloudflare Room (Durable Object)** per room code does only discovery and signalling (SDP/ICE) and holds no game state.
+- Each client tries a **WebRTC data channel** to the host. If it does not open in a few seconds (or drops), that client falls back to a **WebSocket relay through the Room**, which forwards opaque messages to the host. The host is still the authority; only the transport changes. Clients retry WebRTC in the background and upgrade.
+- A TURN service covers strict NATs.
+- Create a room, get a 5-letter room code and share the link. The host sets map, player count (2 to 6), turn timer, win condition and AI fill.
+- Reconnection: a session token in `localStorage` lets a player rejoin; the host maps the token back to the seat.
+- If the host disconnects: pause and wait for them (resume from a local snapshot). Later: **host migration** to a designated successor who holds a recent snapshot.
+
+See `NETWORKING.md` for the full plan, protocol and trust model.
 
 ### 4.3 Mini-Game Anti-Cheat (Deterministic Replay)
-Real-time mini-games run on the client, but the server must stay in control:
-1. Server sends a **seed** and the mini-game ID.
-2. The client runs the mini-game with a seeded RNG and a fixed timestep (e.g. 60 Hz).
-3. The client uploads the **input log** (frame number plus key presses).
-4. The server **replays the inputs** with the same simulation code (shared module) and computes the score.
-5. The server applies the reward based on its own result.
+Real-time mini-games run on the acting player's client, but the host stays in control:
+1. The host's state carries a **seed** and the mini-game ID.
+2. The client runs the mini-game with a seeded RNG and a fixed timestep (60 Hz).
+3. The client sends the **input log** (frame number plus key presses).
+4. The host **replays the inputs** with the same simulation code (shared module) and computes the score.
+5. The host applies the reward from its own result.
 
-This requires the mini-game logic to be a **pure, deterministic function** `simulate(seed, inputs) -> result`, shared between client and server.
+This needs the mini-game to be a **pure, deterministic function** `simulate(seed, inputs) -> result`, shared by all peers.
 
 ### 4.4 Shared Code
-Put game rules in a `/shared` package imported by both client and server:
-- `rules.ts` (combat math, income, validation)
-- `rng.ts` (seeded PRNG such as mulberry32)
-- `minigames/` (deterministic simulations)
+Game rules live in a `/shared` package with no DOM, imported by every peer:
+- `rules.js` (state machine, income, validation), `battle.js`, `ai.js`
+- `rng.js` (seeded PRNG), `mapgen.js` (deterministic map shapes and adjacency)
+- `minigames.js` (deterministic simulations)
 
 ---
 
@@ -142,31 +151,20 @@ Put game rules in a `/shared` package imported by both client and server:
 
 ```
 banner-wars/
-├── shared/
-│   ├── rules.ts
-│   ├── rng.ts
-│   ├── types.ts
-│   └── minigames/
-│       ├── citadelRaid.ts
-│       └── railDash.ts
-├── server/
-│   ├── index.ts          # HTTP + WebSocket
-│   ├── room.ts           # Room and turn state machine
-│   ├── ai.ts             # Simple AI players
-│   └── events.ts         # Random event engine
-├── client/
-│   ├── index.html
-│   ├── main.ts
-│   ├── ui/               # Lobby, HUD, dialogs
-│   ├── map/              # SVG map rendering and input
-│   ├── battle/           # Tactical grid renderer
-│   ├── minigames/        # Canvas renderers and input
-│   └── audio/
-├── data/
-│   ├── maps/world01.json
-│   ├── events.json
-│   └── units.json
-└── README.md
+├── src/
+│   ├── shared/              # pure logic, runs on host and clients
+│   │   ├── rules.js  battle.js  ai.js  minigames.js
+│   │   ├── data.js  mapgen.js  rng.js
+│   ├── client/
+│   │   ├── main.js  session.js          # LocalSession / HostSession / RemoteSession
+│   │   ├── mapView.js  battleView.js  minigameView.js
+│   │   └── net/                         # (Milestone 2) transports
+│   │       ├── webrtc.js  relay.js  fallback.js  signalling.js
+├── worker/                  # (Milestone 2) Cloudflare Worker + Room Durable Object:
+│   └── room.js              #   signalling, discovery, relay only; no game rules
+├── tools/                   # dev server, headless tests
+├── docs/
+└── index.html, css/
 ```
 
 ---
@@ -198,10 +196,11 @@ Use an explicit **state machine** (`phase`) so invalid actions are rejected clea
 - Implement income, recruiting, movement, and *instant* combat (dice or simple formula).
 - Hot-seat play for 2 to 6 players on one screen.
 
-**Milestone 2: Networking**
-- Node server with WebSockets, rooms, and room codes.
-- Move all rule validation to the server and sync state to clients.
-- Turn timer and reconnection.
+**Milestone 2: Networking (host-authoritative)**
+- `HostSession` (runs the rules and broadcasts state) and `RemoteSession` (client), tested over an in-memory loopback transport.
+- Cloudflare Room Durable Object: room codes, signalling and WebSocket relay only.
+- WebRTC data channel per client with automatic WebSocket relay fallback.
+- Lobby UI, seat assignment, reconnect tokens, turn timer, AI fill, pause when the host drops.
 
 **Milestone 3: Tactical battles**
 - Grid battle renderer and turn logic, terrain modifiers.
@@ -209,7 +208,7 @@ Use an explicit **state machine** (`phase`) so invalid actions are rejected clea
 
 **Milestone 4: Mini-games**
 - Build the deterministic Citadel Raid, then Rail Dash.
-- Input recording and server replay verification.
+- Input recording and host replay verification.
 
 **Milestone 5: Events and polish**
 - Event engine and data table.
@@ -242,14 +241,14 @@ Use an explicit **state machine** (`phase`) so invalid actions are rejected clea
 ## 10. Testing and Deployment
 - **Unit-test** `/shared` rules (combat, income, validation) with Vitest or Jest.
 - **Simulation tests:** run thousands of AI-vs-AI games to find balance problems.
-- **Network tests:** simulate latency and disconnects.
-- **Deploy:** build the client with Vite, serve it from the Node server (or a CDN), and run the server behind HTTPS (required for `wss://`).
+- **Network tests:** simulate latency, disconnects and WebRTC-to-relay fallback over loopback transports.
+- **Deploy:** serve the static client from Cloudflare Pages (HTTPS is required for WebRTC) and deploy the Worker with the Room Durable Object for signalling and relay.
 
 ---
 
 ## 11. Next Steps
-1. Confirm the stack (TypeScript + Node + WebSocket is recommended).
+1. Confirm the stack (plain ES modules, host-authoritative WebRTC with WebSocket relay fallback on Cloudflare).
 2. Build **Milestone 1**: a playable hot-seat map prototype in one HTML file, which is a quick way to validate the feel.
-3. Then add networking and move the logic to the server.
+3. Then add networking: the host runs the shared rules and clients connect over WebRTC with a WebSocket relay fallback.
 
 Ask for any milestone and I can generate the code, starting with a single-file HTML prototype of the strategic map.

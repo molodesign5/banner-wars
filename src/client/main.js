@@ -1,0 +1,449 @@
+import { createGame, controllerOf, total, movable, fmtUnits, unitCost, computeIncome, ADJ } from '../shared/rules.js';
+import { nextAiAction } from '../shared/ai.js';
+import { TB, REGION_BY_ID, UNITS, UNIT_KEYS, PLAYER_COLORS, TERRITORIES } from '../shared/data.js';
+import { LocalSession } from './session.js';
+import { MapView } from './mapView.js';
+import { BattleView } from './battleView.js';
+import { playMinigame } from './minigameView.js';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const MG_INFO = {
+  rail: {
+    title: 'Rail Dash',
+    blurb: 'A supply train rattles through this territory. Leap across its cars and grab the cargo.',
+    reward: 'Reward: gold from the train (up to 8), taken from the defender when there is one.',
+    controls: 'Space / \u2191 to jump (or the on-screen button).',
+  },
+  citadel: {
+    title: 'Citadel Raid',
+    blurb: 'Run the fortress walls, jump hazards and cut down the guards before you reach the gate.',
+    reward: 'Reward: a perfect run opens the gates (instant capture). Finishing weakens the garrison by 30%. Failing costs you 15% of your troops.',
+    controls: 'Space / \u2191 to jump, X / Enter to attack (or the on-screen buttons).',
+  },
+};
+
+const ui = {
+  selected: null, hover: null, aiTimer: null, aiFails: 0,
+  promptKey: null, miniBusy: false, over: false, speed: 'normal',
+};
+let session = null;
+
+// ------------------------------------------------------------------------------------------------
+// Small UI helpers
+// ------------------------------------------------------------------------------------------------
+function modal(html, { cls = '', closable = true } = {}) {
+  const back = document.createElement('div');
+  back.className = 'modal-back';
+  back.innerHTML = `<div class="modal ${cls}" role="dialog" aria-modal="true">${html}</div>`;
+  $('#modalRoot').appendChild(back);
+  const close = () => back.remove();
+  if (closable) back.addEventListener('mousedown', e => { if (e.target === back) close(); });
+  return { el: back.firstElementChild, close };
+}
+
+let toastTimer = 0;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, 3600);
+}
+
+function doDispatch(action) {
+  if (!session) return { ok: false, error: 'No game.' };
+  const r = session.dispatch(action);
+  if (!r.ok) toast(r.error);
+  return r;
+}
+
+const isAi = (st, id) => id === -1 || (id !== null && st.players[id].ai);
+const humanMain = st => st && st.phase === 'main' && !isAi(st, st.current);
+
+// ------------------------------------------------------------------------------------------------
+// Views
+// ------------------------------------------------------------------------------------------------
+const map = new MapView($('#map'), {
+  onClick: id => onMapClick(id),
+  onHover: (id, ev) => onMapHover(id, ev),
+  onLeave: () => { ui.hover = null; $('#tooltip').hidden = true; renderMap(); },
+});
+const battleView = new BattleView($('#battleOverlay'), { dispatch: doDispatch });
+
+function mapUi() {
+  const st = session.state;
+  const o = { selected: ui.selected, hover: ui.hover, moveTargets: new Set(), attackTargets: new Set(), showMovable: humanMain(st) };
+  if (humanMain(st) && ui.selected) {
+    const s = st.territories[ui.selected];
+    if (s.owner === st.current && total(movable(s)) > 0 && total(s.units) > 1) {
+      for (const nb of ADJ[ui.selected]) (st.territories[nb].owner === st.current ? o.moveTargets : o.attackTargets).add(nb);
+    }
+  }
+  return o;
+}
+function renderMap() { if (session) map.render(session.state, mapUi()); }
+
+function onMapHover(id, ev) {
+  const tip = $('#tooltip');
+  if (id !== ui.hover) { ui.hover = id; renderMap(); }
+  if (!id || !session) { tip.hidden = true; return; }
+  const st = session.state, t = TB[id], s = st.territories[id];
+  const owner = s.owner >= 0 ? st.players[s.owner].name : 'Neutral';
+  tip.innerHTML = `<b>${esc(t.name)}</b><br>${esc(owner)} \u2022 ${esc(fmtUnits(s.units))}<br><span class="muted">${esc(t.terrain)}, income ${t.income}${t.fortress ? ', fortress' : ''}${t.railway ? ', railway' : ''}</span>`;
+  tip.hidden = false;
+  tip.style.left = Math.min(window.innerWidth - 250, ev.clientX + 16) + 'px';
+  tip.style.top = (ev.clientY + 16) + 'px';
+}
+
+function onMapClick(id) {
+  const st = session && session.state;
+  if (!humanMain(st)) return;
+  if (!id) { ui.selected = null; renderAll(); return; }
+  const me = st.current;
+  const from = ui.selected;
+  if (from && from !== id && st.territories[from].owner === me && ADJ[from].includes(id)) {
+    openMoveDialog(from, id);
+    return;
+  }
+  ui.selected = id;
+  renderAll();
+}
+
+function renderTop(st) {
+  const ev = $('#eventBanner');
+  if (st.event) { ev.hidden = false; ev.innerHTML = `<b>${esc(st.event.title)}.</b> ${esc(st.event.text)}`; }
+  else ev.hidden = true;
+}
+
+function renderPlayers(st) {
+  const stats = st.players.map(() => ({ land: 0, troops: 0 }));
+  for (const [, t] of Object.entries(st.territories)) {
+    if (t.owner >= 0) { stats[t.owner].land++; stats[t.owner].troops += total(t.units); }
+  }
+  $('#players').innerHTML = st.players.map(p => `
+    <div class="pcard ${p.id === st.current && st.phase !== 'gameover' ? 'cur' : ''} ${p.alive ? '' : 'dead'}">
+      <span class="swatch" style="background:${p.color}"></span>
+      <div class="pname">${esc(p.name)}${p.ai ? '<em>AI</em>' : ''}</div>
+      <div class="pstats">${stats[p.id].land} land \u2022 ${stats[p.id].troops} troops \u2022 ${p.gold} gold</div>
+    </div>`).join('');
+}
+
+function renderTurn(st) {
+  const p = st.players[st.current];
+  const chips = [];
+  if (st.modifiers.storm) chips.push('<span class="chip warn">Storm: no cavalry</span>');
+  if (st.modifiers.discount) chips.push(`<span class="chip warn">Merchant: recruits \u2212${st.modifiers.discount}</span>`);
+  for (const [rid, d] of Object.entries(st.modifiers.incomeDelta)) {
+    if (d) chips.push(`<span class="chip warn">${esc(REGION_BY_ID[rid].name)} income ${d > 0 ? '+' : '\u2212'}${Math.abs(d)}</span>`);
+  }
+  const mine = humanMain(st);
+  const inc = computeIncome(st, p.id).total;
+  $('#turnBox').innerHTML = `
+    <div class="turn-title"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}\u2019s turn</div>
+    <div class="sub">Round ${st.round} of ${st.settings.maxRounds} \u2022 ${p.gold} gold \u2022 income ${inc}/turn \u2022 win at ${Math.ceil(TERRITORIES.length * st.settings.winPct)} territories</div>
+    <div class="chips">${chips.join('')}</div>
+    <button class="btn primary" data-act="end" ${mine ? '' : 'disabled'}>End turn</button>`;
+}
+
+function renderSel(st) {
+  const box = $('#selBox');
+  if (!ui.selected) {
+    box.innerHTML = '<div class="muted">Click a territory to inspect it. Click one of yours, then a neighbour, to move or attack.</div>';
+    return;
+  }
+  const t = TB[ui.selected], s = st.territories[ui.selected];
+  const owner = s.owner >= 0 ? st.players[s.owner].name : 'Neutral garrison';
+  const mv = movable(s);
+  const rows = UNIT_KEYS.map(k => `<div class="urow"><span>${UNITS[k].name}</span><span>${s.units[k]}${s.locked[k] ? ` <span class="muted">(${s.locked[k]} locked)</span>` : ''}</span></div>`).join('');
+  const tags = [t.terrain, t.fortress ? 'fortress (Citadel Raid)' : '', t.railway ? 'railway (Rail Dash)' : ''].filter(Boolean).join(', ');
+  let recruit = '';
+  if (humanMain(st) && s.owner === st.current) {
+    const p = st.players[st.current];
+    recruit = '<div class="muted" style="margin-top:8px">Recruit here</div>' + UNIT_KEYS.map(k => {
+      const c = unitCost(st, k);
+      return `<div class="recruit"><span>${UNITS[k].name} <span class="muted">${c} gold</span></span>
+        <button class="btn small" data-act="recruit" data-unit="${k}" data-n="1" ${p.gold >= c ? '' : 'disabled'}>+1</button>
+        <button class="btn small" data-act="recruit" data-unit="${k}" data-n="5" ${p.gold >= c * 5 ? '' : 'disabled'}>+5</button></div>`;
+    }).join('');
+  }
+  box.innerHTML = `
+    <h3>${esc(t.name)}</h3>
+    <div class="muted">${esc(REGION_BY_ID[t.region].name)} \u2022 ${esc(tags)} \u2022 income ${t.income}</div>
+    <div class="muted" style="margin:4px 0 6px">Held by <b>${esc(owner)}</b></div>
+    ${rows}${recruit}`;
+}
+
+function renderLog(st) {
+  const el = $('#log');
+  el.innerHTML = st.log.slice(-40).map(l => `<div class="${l.startsWith('Event') ? 'ev' : ''}">${esc(l)}</div>`).join('');
+  el.scrollTop = el.scrollHeight;
+}
+
+function renderHint(st) {
+  let h = '';
+  if (st.phase === 'main') {
+    if (isAi(st, st.current)) h = `${st.players[st.current].name} (computer) is thinking\u2026`;
+    else if (!ui.selected) h = 'Select one of your territories. Gold dots mark territories with troops that can still move.';
+    else {
+      const s = st.territories[ui.selected];
+      h = s.owner === st.current
+        ? 'Click a highlighted neighbour to move (blue) or attack (gold). Units that moved or arrived this turn are locked.'
+        : 'Inspecting. Select one of your own territories first.';
+    }
+  }
+  $('#hint').textContent = h;
+}
+
+function renderOverlays(st) {
+  if (st.phase === 'battle') {
+    const ctrl = controllerOf(st);
+    battleView.update(st, { ctrl, human: !isAi(st, ctrl) });
+  } else battleView.hide();
+}
+
+function renderAll() {
+  const st = session.state;
+  renderTop(st); renderPlayers(st); renderTurn(st); renderSel(st); renderLog(st); renderHint(st);
+  renderMap(); renderOverlays(st);
+}
+
+// ------------------------------------------------------------------------------------------------
+// State changes, AI and flow control
+// ------------------------------------------------------------------------------------------------
+function onState(st) {
+  if (st.phase === 'main' && ui.selected && st.territories[ui.selected] === undefined) ui.selected = null;
+  renderAll();
+  afterState(st);
+}
+
+function aiDelay(st) {
+  if (ui.speed === 'instant') return 0;
+  const base = st.phase === 'battle' ? 420 : 240;
+  return ui.speed === 'fast' ? Math.round(base / 5) : base;
+}
+
+function afterState(st) {
+  clearTimeout(ui.aiTimer);
+  if (st.phase === 'gameover') { showGameOver(st); return; }
+  const ctrl = controllerOf(st);
+  if (isAi(st, ctrl)) { ui.aiTimer = setTimeout(runAiStep, aiDelay(st)); return; }
+  if (st.phase === 'minigame') promptMinigame(st);
+}
+
+function runAiStep() {
+  if (!session) return;
+  const st = session.state;
+  const act = nextAiAction(st);
+  if (!act) return;
+  const r = session.dispatch(act);
+  if (r.ok) { ui.aiFails = 0; return; }
+  console.warn('AI action rejected:', r.error, act);
+  if (++ui.aiFails > 4) { toast('The AI got stuck. Start a new game.'); return; }
+  const by = controllerOf(st);
+  const fallback = st.phase === 'battle' ? { type: 'BATTLE_END_TURN', by }
+    : st.phase === 'minigame' ? { type: 'MINIGAME_SKIP', by } : { type: 'END_TURN', by };
+  session.dispatch(fallback);
+}
+
+async function promptMinigame(st) {
+  const key = st.actionCount;
+  if (ui.promptKey === key || ui.miniBusy) return;
+  ui.promptKey = key;
+  const mg = st.pendingMinigame, info = MG_INFO[mg.game], by = mg.player;
+  const target = TB[st.pending.to].name;
+  const m = modal(`
+    <h2>${info.title}</h2>
+    <p>${esc(st.players[by].name)} is attacking <b>${esc(target)}</b>. ${info.blurb}</p>
+    <p class="reward">${info.reward}</p>
+    <p class="muted">Controls: ${info.controls}</p>
+    <div class="btns"><button class="btn primary" data-play>Play</button><button class="btn" data-skip>Skip, no bonus</button></div>`, { closable: false });
+  m.el.querySelector('[data-skip]').addEventListener('click', () => { m.close(); doDispatch({ type: 'MINIGAME_SKIP', by }); });
+  m.el.querySelector('[data-play]').addEventListener('click', async () => {
+    m.close();
+    ui.miniBusy = true;
+    const { inputs } = await playMinigame({ game: mg.game, seed: mg.seed, color: st.players[by].color });
+    ui.miniBusy = false;
+    doDispatch({ type: 'MINIGAME_RESULT', by, inputs });
+  });
+  m.el.querySelector('[data-play]').focus();
+}
+
+// ------------------------------------------------------------------------------------------------
+// Move / attack dialog
+// ------------------------------------------------------------------------------------------------
+function openMoveDialog(from, to) {
+  const st = session.state, me = st.current;
+  const F = st.territories[from], T = st.territories[to];
+  const attack = T.owner !== me;
+  const mv = movable(F);
+  if (st.modifiers.storm) mv.c = 0;
+  const maxSend = total(F.units) - 1;
+  if (total(mv) < 1 || maxSend < 1) {
+    toast('No troops can move from here: they already moved this turn, or one must stay behind.');
+    return;
+  }
+  const vals = { i: 0, c: 0, a: 0 };
+  let room = maxSend;
+  for (const k of UNIT_KEYS) { vals[k] = Math.min(mv[k], room); room -= vals[k]; }
+
+  const rows = UNIT_KEYS.filter(k => F.units[k] > 0).map(k => `
+    <div class="sendrow">
+      <label for="send-${k}">${UNITS[k].name}</label>
+      <input id="send-${k}" type="range" min="0" max="${mv[k]}" value="${vals[k]}" ${mv[k] === 0 ? 'disabled' : ''}>
+      <output id="out-${k}">${vals[k]}</output><span class="muted">/ ${mv[k]}</span>
+    </div>`).join('');
+  const notes = [];
+  if (attack) {
+    notes.push(`Defenders: <b>${esc(fmtUnits(T.units))}</b> (${esc(TB[to].terrain)})`);
+    if (TB[to].railway) notes.push('Railway: optional Rail Dash first.');
+    if (TB[to].fortress) notes.push('Fortress: optional Citadel Raid first.');
+  }
+  if (st.modifiers.storm && F.units.c > 0) notes.push('A storm grounds your cavalry this round.');
+  const m = modal(`
+    <h2>${attack ? 'Attack' : 'Move to'} ${esc(TB[to].name)}</h2>
+    <p class="muted">From ${esc(TB[from].name)}. One unit must stay behind.</p>
+    ${notes.map(n => `<p>${n}</p>`).join('')}
+    ${rows}
+    <div class="warn-text" id="sendWarn"></div>
+    <div class="btns">
+      <button class="btn primary" id="sendGo">${attack ? 'Attack' : 'Move'}</button>
+      <button class="btn" id="sendAll">Send all</button>
+      <button class="btn" id="sendCancel">Cancel</button>
+    </div>`);
+  const sum = () => UNIT_KEYS.reduce((n, k) => n + vals[k], 0);
+  const sync = () => {
+    for (const k of UNIT_KEYS) {
+      const inp = m.el.querySelector(`#send-${k}`);
+      if (!inp) continue;
+      inp.value = vals[k];
+      m.el.querySelector(`#out-${k}`).textContent = vals[k];
+    }
+    m.el.querySelector('#sendWarn').textContent = sum() < 1 ? 'Choose at least one unit.' : '';
+    m.el.querySelector('#sendGo').disabled = sum() < 1;
+  };
+  for (const k of UNIT_KEYS) {
+    const inp = m.el.querySelector(`#send-${k}`);
+    if (!inp) continue;
+    inp.addEventListener('input', () => {
+      let v = Number(inp.value);
+      const others = sum() - vals[k];
+      v = Math.max(0, Math.min(v, maxSend - others));
+      vals[k] = v; sync();
+    });
+  }
+  m.el.querySelector('#sendAll').addEventListener('click', () => {
+    let r = maxSend;
+    for (const k of UNIT_KEYS) { vals[k] = Math.min(mv[k], r); r -= vals[k]; }
+    sync();
+  });
+  m.el.querySelector('#sendCancel').addEventListener('click', m.close);
+  m.el.querySelector('#sendGo').addEventListener('click', () => {
+    m.close();
+    const r = doDispatch({ type: attack ? 'ATTACK' : 'MOVE', by: me, from, to, units: { ...vals } });
+    if (r.ok && !attack) ui.selected = to;
+  });
+  sync();
+}
+
+// ------------------------------------------------------------------------------------------------
+// Side panel clicks
+// ------------------------------------------------------------------------------------------------
+$('#side').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b || !session) return;
+  const st = session.state;
+  if (b.dataset.act === 'end') {
+    if (humanMain(st)) doDispatch({ type: 'END_TURN', by: st.current });
+  } else if (b.dataset.act === 'recruit' && ui.selected && humanMain(st)) {
+    doDispatch({ type: 'RECRUIT', by: st.current, territory: ui.selected, unit: b.dataset.unit, count: Number(b.dataset.n) });
+  }
+});
+window.addEventListener('keydown', e => {
+  if (e.code === 'Escape' && session && !document.querySelector('.modal-back')) { ui.selected = null; renderAll(); }
+});
+$('#aiSpeed').addEventListener('change', e => {
+  ui.speed = e.target.value;
+  if (session) afterState(session.state);
+});
+$('#btnNew').addEventListener('click', () => showSetup());
+$('#btnHelp').addEventListener('click', () => showHelp());
+
+// ------------------------------------------------------------------------------------------------
+// Setup, help, game over
+// ------------------------------------------------------------------------------------------------
+function startGame(opts) {
+  clearTimeout(ui.aiTimer);
+  ui.selected = null; ui.promptKey = null; ui.over = false; ui.aiFails = 0;
+  session = new LocalSession(createGame(opts));
+  session.subscribe(onState);
+  onState(session.state);
+}
+
+function showSetup() {
+  let count = 3;
+  const names = Array.from({ length: 6 }, (_, i) => `Player ${i + 1}`);
+  const ai = [false, true, true, true, true, true];
+  const m = modal('<div id="setupBody"></div>', { closable: !!session });
+  const body = m.el.querySelector('#setupBody');
+  const draw = () => {
+    body.innerHTML = `
+      <h2>New game</h2>
+      <p class="muted">Conquer the continent. Hot-seat players share this screen; computer players fill empty seats.</p>
+      <div class="field"><label for="pcount">Players</label>
+        <select id="pcount">${[2, 3, 4, 5, 6].map(n => `<option ${n === count ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+      ${Array.from({ length: count }, (_, i) => `
+        <div class="setup-row">
+          <span class="swatch" style="background:${PLAYER_COLORS[i].hex}"></span>
+          <input data-name="${i}" value="${esc(names[i])}" maxlength="16" aria-label="Name of player ${i + 1}">
+          <select data-ai="${i}" aria-label="Type of player ${i + 1}"><option value="0" ${ai[i] ? '' : 'selected'}>Human</option><option value="1" ${ai[i] ? 'selected' : ''}>Computer</option></select>
+        </div>`).join('')}
+      <div class="btns"><button class="btn primary" id="startBtn">Start war</button>${session ? '<button class="btn" id="cancelBtn">Cancel</button>' : ''}</div>`;
+    body.querySelector('#pcount').addEventListener('change', e => { count = Number(e.target.value); draw(); });
+    body.querySelectorAll('[data-name]').forEach(el => el.addEventListener('input', () => { names[el.dataset.name] = el.value; }));
+    body.querySelectorAll('[data-ai]').forEach(el => el.addEventListener('change', () => { ai[el.dataset.ai] = el.value === '1'; }));
+    const cancel = body.querySelector('#cancelBtn');
+    if (cancel) cancel.addEventListener('click', m.close);
+    body.querySelector('#startBtn').addEventListener('click', () => {
+      m.close();
+      startGame({ players: Array.from({ length: count }, (_, i) => ({ name: names[i].trim() || `Player ${i + 1}`, ai: ai[i] })) });
+    });
+  };
+  draw();
+}
+
+function showHelp() {
+  modal(`
+    <h2>How to play</h2>
+    <p><b>Goal:</b> hold 60% of the territories (15 of 24) or be the last banner standing.</p>
+    <ul>
+      <li><b>Your turn:</b> you collect gold, then recruit and move in any order, then end your turn. Gold dots on the map mark territories with troops that can still move.</li>
+      <li><b>Attack:</b> select your territory, then click a neighbour. Troops that moved or arrived this turn are locked, and one unit must stay behind.</li>
+      <li><b>Battles:</b> each unit type is one stack on an 8\u00d76 grid. Infantry beat artillery, artillery beat cavalry, cavalry beat infantry. Forests protect, hills help attackers, fortresses protect defenders. Retreat or auto-resolve any time.</li>
+      <li><b>Fortress:</b> attack one and you may play <i>Citadel Raid</i>. A perfect run captures it at once.</li>
+      <li><b>Railway:</b> attack one and you may play <i>Rail Dash</i> to seize gold from the supply train.</li>
+      <li><b>Regions:</b> own all four territories of a region for +2 gold per turn.</li>
+      <li><b>Events:</b> each new round may bring raiders, harvests, droughts, deserters, a merchant, a storm or volunteers.</li>
+    </ul>
+    <div class="btns"><button class="btn primary" data-close>Got it</button></div>`).el
+    .querySelector('[data-close]').addEventListener('click', e => e.target.closest('.modal-back').remove());
+}
+
+function showGameOver(st) {
+  if (ui.over) return;
+  ui.over = true;
+  const w = st.players[st.winner];
+  const rows = st.players.map(p => {
+    const land = Object.values(st.territories).filter(t => t.owner === p.id).length;
+    return `<tr><td><span class="swatch" style="background:${p.color}"></span>${esc(p.name)}</td><td>${land} land</td><td>${p.alive ? '' : 'eliminated'}</td></tr>`;
+  }).join('');
+  const m = modal(`
+    <h2>${esc(w.name)} wins!</h2>
+    <p>The war ends in round ${st.round}.</p>
+    <table class="final">${rows}</table>
+    <div class="btns"><button class="btn primary" data-new>New game</button><button class="btn" data-close>Admire the map</button></div>`);
+  m.el.querySelector('[data-new]').addEventListener('click', () => { m.close(); showSetup(); });
+  m.el.querySelector('[data-close]').addEventListener('click', m.close);
+}
+
+showSetup();

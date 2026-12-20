@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Banner Wars</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Banner Wars: a turn-based conquest game for 2 to 6 players with tactical battles, action mini-games and random events.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23173b4b'/%3E%3Cpath d='M9 5v22M9 7h15l-4 5 4 5H9' fill='%23d9a441' stroke='%23d9a441' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <header id="topbar">
+      <h1>Banner Wars</h1>
+      <div id="eventBanner" class="event" hidden></div>
+      <div class="top-actions">
+        <label class="speed">AI speed
+          <select id="aiSpeed">
+            <option value="normal">Normal</option>
+            <option value="fast">Fast</option>
+            <option value="instant">Instant</option>
+          </select>
+        </label>
+        <button class="btn" id="btnHelp">How to play</button>
+        <button class="btn" id="btnNew">New game</button>
+      </div>
+    </header>
+
+    <main id="layout">
+      <section id="mapWrap">
+        <canvas id="map" width="960" height="600" aria-label="Strategic map"></canvas>
+        <div id="hint"></div>
+        <div id="tooltip" hidden></div>
+      </section>
+
+      <aside id="side">
+        <div id="turnBox"></div>
+        <div id="players"></div>
+        <div id="selBox"></div>
+        <div class="logbox"><h3>War log</h3><div id="log"></div></div>
+      </aside>
+    </main>
+  </div>
+
+  <div id="modalRoot"></div>
+  <div id="toast" role="status" hidden></div>
+
+  <div id="battleOverlay" class="overlay" hidden>
+    <div class="battle-wrap">
+      <div class="battle-main">
+        <h2 id="bTitle"></h2>
+        <canvas id="bCanvas" width="672" height="504"></canvas>
+        <div id="bHint" class="hint"></div>
+      </div>
+      <div class="battle-side">
+        <div id="bInfo"></div>
+        <div id="bStacks"></div>
+        <div class="btns">
+          <button class="btn primary" id="bEnd">End turn</button>
+          <button class="btn" id="bRetreat">Retreat</button>
+          <button class="btn" id="bAuto">Auto-resolve</button>
+        </div>
+        <div id="bLog"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="miniOverlay" class="overlay" hidden>
+    <div class="mini-wrap">
+      <h2 id="miniTitle"></h2>
+      <canvas id="miniCanvas" width="720" height="360"></canvas>
+      <div id="miniKeys" class="hint"></div>
+      <div class="touch">
+        <button class="btn big" id="miniJump">Jump</button>
+        <button class="btn big" id="miniAttack">Attack</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/client/main.js"></script>
+</body>
+</html>
