@@ -6,7 +6,7 @@ An original turn-based conquest game for **2 to 6 players** in the browser: a Ri
 
 ```
 npm start            # or: node tools/serve.js   -> http://localhost:5173
-npm test             # headless engine tests (30 full AI games, mini-game replays)
+npm test             # engine tests + network tests (npm run test:rules / test:net to run one)
 ```
 
 Needs Node 18+ only for the dev server and tests. The game itself is static files, so any static host works (`python -m http.server`, Cloudflare Pages with no build command and output directory `/`, ...). ES modules do not load from `file://`, so open it through a server.
@@ -37,9 +37,12 @@ src/shared/      pure game logic, no DOM: runs in browser, Node, Cloudflare Work
   mapgen.js        territory shapes + adjacency, derived deterministically
   rng.js           seeded RNG and hashing
   gamedef.js       GameDefinition adapter: validate/apply/outcome/serialize/digest + replay
+  crypto.js        ECDSA identities, sign/verify (WebCrypto)
+  protocol.js      wire message validators, intent/step signing payloads
 src/client/      browser only
   main.js          UI controller (setup, panels, dialogs, AI loop)
   session.js       LocalSession; the seam where online play plugs in
+  net/             host-session.js (authority), remote-session.js (client), transport.js (loopback)
   mapView.js, battleView.js, minigameView.js
 tools/           dev server and headless tests
 docs/            BANNER_WARS_GUIDE.md (design), NETWORKING.md (host-authoritative WebRTC/WebSocket plan),
@@ -54,7 +57,7 @@ docs/            BANNER_WARS_GUIDE.md (design), NETWORKING.md (host-authoritativ
 
 ## Known limits of Milestone 1
 
-- Hot-seat and AI only (no networking yet).
+- The browser UI is still hot-seat and AI only. The host/client sessions and signed protocol are built and tested over an in-memory transport, but no real transport (WebRTC, WebSocket relay) or lobby UI exists yet.
 - One attacker per battle; cavalry has no double move on the map (it is faster in battles).
 - Rail Dash rewards gold only (income blocking is not implemented).
 - The AI is basic: it recruits on borders, attacks when clearly stronger and skips mini-games.

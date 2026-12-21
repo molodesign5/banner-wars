@@ -1,0 +1,177 @@
+// RemoteSession: a client connected to a HostSession. It implements the same Session interface
+// as LocalSession (state, dispatch, subscribe) so the UI does not care where the rules run.
+//
+// It never trusts the host blindly. For every step it checks:
+//   1. the host's signature over the step,
+//   2. rev continuity and the digest chain (prev -> digest),
+//   3. the acting player's own signature on the intent (except host / AI / neutral steps),
+//   4. that the shared rules accept the action and produce the digest the host claims.
+// Any failure freezes the session with a `fault` (tamper evidence) instead of continuing.
+
+import { bannerWars } from '../../shared/gamedef.js';
+import { verifySig } from '../../shared/crypto.js';
+import { checkMessage, intentPayload, stepPayload } from '../../shared/protocol.js';
+
+export class RemoteSession {
+  /**
+   * @param identity    from createIdentity()
+   * @param hostPubKey  the host's public key as attested by the Room (invite / listing)
+   */
+  constructor({ identity, name = 'Player', hostPubKey, now = () => Date.now(), resendMs = 1500 }) {
+    this.identity = identity; this.name = name; this.hostPubKey = hostPubKey;
+    this.now = now; this.resendMs = resendMs;
+    this.transport = null;
+    this.subs = new Set();
+    this.state = null; this.digest = null;
+    this.config = null; this.seats = null; this.gid = null;
+    this.seat = null; this.started = false;
+    this.rev = 0; this.epoch = 0;
+    this.fault = null; this.lastError = null;
+    this.pending = new Map(); // intentId -> { msg, sentAt }
+    this._n = 0;
+    this._queue = Promise.resolve();
+    this._busy = 0;
+    this._resyncAsked = -1;
+    this._lastHello = 0;
+  }
+
+  get busy() { return this._busy; }
+  idle() { return this._queue; }
+
+  subscribe(fn) { this.subs.add(fn); return () => this.subs.delete(fn); }
+  _notify(meta) { for (const fn of [...this.subs]) fn(this.state, meta); }
+
+  attach(transport) {
+    this.transport = transport;
+    transport.onmessage = msg => this._enqueue(msg);
+    this._resyncAsked = -1;
+    this._lastHello = this.now();
+    transport.send({ t: 'hello', name: this.name, pubKey: this.identity.pubKey, lastRev: this.rev });
+  }
+
+  _enqueue(msg) {
+    this._busy++;
+    this._queue = this._queue
+      .then(() => this._handle(msg))
+      .catch(e => this._setFault('Internal error: ' + e.message))
+      .finally(() => { this._busy--; });
+  }
+
+  _setFault(reason) {
+    if (this.fault) return;
+    this.fault = reason;
+    this._notify({ fault: reason });
+  }
+
+  async _handle(msg) {
+    if (this.fault) return;
+    const err = checkMessage(msg);
+    if (err) return;
+    switch (msg.t) {
+      case 'sync': return this._onSync(msg);
+      case 'steps': return this._onSteps(msg.steps);
+      case 'lobby':
+        if (!this.started) { this.seats = msg.seats; this._notify({ lobby: true }); }
+        return undefined;
+      case 'reject':
+        this.pending.delete(msg.intentId);
+        this.lastError = msg.error;
+        this._notify({ error: msg.error });
+        return undefined;
+      case 'error':
+        this.lastError = msg.error;
+        this._notify({ error: msg.error });
+        return undefined;
+      default: return undefined;
+    }
+  }
+
+  async _onSync(m) {
+    if (m.hostPubKey !== this.hostPubKey) return this._setFault('Unexpected host key.');
+    if (this.started && JSON.stringify(m.seats) !== JSON.stringify(this.seats)) return this._setFault('The host changed the seat table.');
+    this.gid = m.gid; this.epoch = m.epoch;
+    this.seats = m.seats;
+    const mine = m.seats.find(s => s.pubKey === this.identity.pubKey);
+    this.seat = mine ? mine.seat : null;
+    if (!m.started) { this._notify({ lobby: true }); return undefined; }
+    if (!this.state || m.fromRev === 0 && this.rev > 0) {
+      this.config = m.config; this.started = true;
+      this.state = bannerWars.initial(m.config);
+      this.digest = bannerWars.digest(this.state);
+      this.rev = 0;
+    }
+    if (m.fromRev > this.rev) { this._askResync(); return undefined; }
+    this._notify({ started: true });
+    return this._onSteps(m.steps);
+  }
+
+  _askResync() {
+    if (this._resyncAsked === this.rev) return;
+    this._resyncAsked = this.rev;
+    this.transport && this.transport.send({ t: 'resync', lastRev: this.rev });
+  }
+
+  async _onSteps(steps) {
+    let applied = 0;
+    for (const step of steps) {
+      if (step.rev <= this.rev) continue;
+      if (step.rev !== this.rev + 1) { this._askResync(); break; }
+      if (!(await this._verifyAndApply(step))) return undefined;
+      applied++;
+    }
+    // Always acknowledge, even for duplicates, so the host stops retransmitting.
+    this.transport && this.transport.send({ t: 'ack', rev: this.rev });
+    return undefined;
+  }
+
+  async _verifyAndApply(s) {
+    if (!(await verifySig(this.hostPubKey, stepPayload(s), s.sig))) { this._setFault(`Bad host signature at step ${s.rev}.`); return false; }
+    if (s.epoch < this.epoch) { this._setFault(`Stale epoch at step ${s.rev}.`); return false; }
+    if (s.prev !== this.digest) { this._setFault(`Digest chain broken at step ${s.rev}.`); return false; }
+    const seat = this.seats[s.by];
+    const hostOrAi = s.by === 0 || s.by === -1 || (seat && seat.ai);
+    if (!hostOrAi) {
+      if (!seat || !(await verifySig(seat.pubKey, intentPayload(this.gid, s.intentId, s.action), s.isig))) {
+        this._setFault(`Missing or invalid player signature at step ${s.rev}.`);
+        return false;
+      }
+    }
+    let next;
+    try { next = bannerWars.apply(this.state, s.action, s.by); } catch (e) { this._setFault(`Illegal step ${s.rev}: ${e.message}`); return false; }
+    if (bannerWars.digest(next) !== s.digest) { this._setFault(`Desync at step ${s.rev}.`); return false; }
+    this.state = next; this.digest = s.digest; this.rev = s.rev; this.epoch = s.epoch;
+    if (s.by === this.seat) this.pending.delete(s.intentId);
+    this._notify({ action: s.action, step: s });
+    return true;
+  }
+
+  /** Session interface. Validates locally first, then signs and sends the intent. */
+  dispatch(action) {
+    if (this.fault) return { ok: false, error: 'This game is frozen: ' + this.fault };
+    if (!this.state || this.seat === null) return { ok: false, error: 'The game has not started.' };
+    const { by, ...a } = action;
+    if (by !== undefined && by !== this.seat) return { ok: false, error: 'You can only act for your own seat.' };
+    const v = bannerWars.validate(this.state, a, this.seat);
+    if (!v.ok) return v;
+    const intentId = `${this.seat}:${++this._n}:${(crypto.getRandomValues(new Uint32Array(1))[0]).toString(36)}`;
+    this._busy++;
+    this.identity.sign(intentPayload(this.gid, intentId, a)).then(sig => {
+      const msg = { t: 'intent', intentId, action: a, sig };
+      this.pending.set(intentId, { msg, sentAt: this.now() });
+      this.transport && this.transport.send(msg);
+    }).finally(() => { this._busy--; });
+    return { ok: true, pending: true };
+  }
+
+  /** Call periodically: re-sends intents the host has not answered yet, and retries the handshake. */
+  tick() {
+    const t = this.now();
+    if ((!this.started || this.seat === null) && this.transport && t - this._lastHello >= this.resendMs) {
+      this._lastHello = t;
+      this.transport.send({ t: 'hello', name: this.name, pubKey: this.identity.pubKey, lastRev: this.rev });
+    }
+    for (const p of this.pending.values()) {
+      if (t - p.sentAt >= this.resendMs) { p.sentAt = t; this.transport && this.transport.send(p.msg); }
+    }
+  }
+}

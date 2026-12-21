@@ -6,7 +6,11 @@
   "private": true,
   "scripts": {
     "start": "node tools/serve.js",
-    "test": "node tools/sim-test.mjs"
+    "test": "node tools/sim-test.mjs && node tools/net-test.mjs",
+    "test:net": "node tools/net-test.mjs",
+    "test:rules": "node tools/sim-test.mjs"
   },
-  "engines": { "node": ">=18" }
+  "engines": {
+    "node": ">=18"
+  }
 }

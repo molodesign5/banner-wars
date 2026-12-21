@@ -7,6 +7,7 @@ Aligned with `REFERENCE_checkers_MULTIPLAYER_ARCHITECTURE.md` (your checkers pla
 - The **host's browser is the source of truth**. The server never runs game rules and is never authoritative.
 - Transport is **WebRTC data channels first**, with a **WebSocket relay through the Room Durable Object as fallback** (this is your own ref 5.5 and ref 7 item 3, with the host as the authority instead of a server).
 - Cloudflare provides identity, discovery, signalling, relay pipe, TURN credentials and retention. Nothing else.
+- **Discovery uses a Lobby Durable Object** (decided), behind a `LobbyProvider` interface. The gossip mesh from the checkers platform is not ported for now.
 
 ---
 
@@ -79,28 +80,29 @@ idle -> signalling -> negotiating -> connected(webrtc)
 - **Reliability**: one sequence protocol for both paths: host sends steps with `rev`; each client sends cumulative `ack(rev)`; on (re)connect the client sends `hello{lastRev}` and the host replies with the tail. No separate resend/push/reconcile matrix, because there is one writer and one ordered channel per client.
 - **Not carried over**: `MoveOutbox` P2P-resend-then-server-push logic. Client intents are idempotent (`intentId`), the host de-duplicates, so a client simply resends unacknowledged intents after reconnecting.
 
-## 5. Messages (sketch, validate with Zod on both ends)
+## 5. Messages (implemented in `src/shared/protocol.js`, validated on both ends)
 
 | From -> to | Message | Notes |
 |---|---|---|
-| client -> Worker | `POST /api/session` | cert + token (as today) |
-| host -> Worker | `POST /api/rooms` | creates Room DO; settings, public/private, seat 0 = host key |
-| client -> Room | `join {inviteSecret, pubKey, name}` | Room assigns a seat; no secrets stored |
-| host <-> client via Room | `signal {to, enc(sdp/ice)}` | end-to-end encrypted |
-| host -> client | `welcome {seat, config, steps?, digest}` | steps are the log tail for resume |
-| client -> host | `intent {intentId, action, sig}` | |
-| host -> all | `step {epoch, rev, by, action, digest, sig}` | |
-| client -> host | `ack {rev}` | cumulative |
-| host -> client | `reject {intentId, error}` | e.g. "It is not your turn." |
-| host -> all | `lobby {seats, settings}` | settings, AI fill, kick |
-| any path | `ping/pong` | drives `degraded` detection |
-| relay only | `relay {to, enc(payload)}` | Room is a dumb pipe |
+| client -> host | `hello {name, pubKey, lastRev}` | claims a seat, or reclaims it by key; also used as a handshake retry |
+| host -> client | `sync {gid, epoch, hostPubKey, config, seats, started, fromRev, steps}` | first chunk of the log tail (200 steps max) |
+| host -> all | `lobby {seats}` | before the game starts |
+| client -> host | `intent {intentId, action, sig}` | `action` must **not** contain `by`; `sig` covers `{gid, intentId, action}` |
+| host -> client | `steps {steps}` | signed steps, chunked, live and catch-up use the same message |
+| client -> host | `ack {rev}` | cumulative; always sent, even for duplicates |
+| client -> host | `resync {lastRev}` | sent when a gap is detected |
+| host -> client | `reject {intentId, error}` | e.g. "It is not your turn.", "Bad signature." |
+| both | `error {error}` | handshake failures ("The room is full.", "The game has already started.") |
+| both | `ping` / `pong` | liveness (path degradation detection comes with the transports) |
+| relay only (later) | `relay {to, enc(payload)}` | Room DO forwards payload untouched |
+
+A step is `{epoch, rev, by, action, intentId, isig, prev, digest, sig}`: `isig` is the player's signature on the intent (null for host, AI and neutral steps), `prev`/`digest` chain the state digests, `sig` is the host's signature over all of that.
 
 Step sizes are small (an action, plus an input log for mini-games), so the "quadratic full-log push" in ref 8 does not apply: the log is appended and only the tail is sent on resume.
 
 ## 6. Lobby and discovery
 
-Ref 5.1 describes a custom gossip mesh that is heavy and solves a scale you may not need. For Banner Wars (rooms of 2 to 6, host-authoritative) I recommend **starting with a Lobby Durable Object** behind your own `LobbyProvider` interface (`publish`, `withdraw`, `listings`, `onChange`):
+Ref 5.1 describes a custom gossip mesh that is heavy and solves a scale you may not need. **Decision: use a Lobby Durable Object** for Banner Wars (rooms of 2 to 6, host-authoritative), behind your own `LobbyProvider` interface (`publish`, `withdraw`, `listings`, `onChange`):
 
 - Listings: room id, host name, seats open/total, settings summary, TTL. The seat is still claimed in the Room, as in your design.
 - Hibernating WebSockets, sharded by region or mode if needed.
@@ -129,12 +131,14 @@ Mini-games are single-player runs verified by replay, so Banner Wars stays entir
 | New file | Purpose |
 |---|---|
 | `src/shared/gamedef.js` (**done**) | `GameDefinition` adapter, canonical JSON, digest, replay |
-| `src/shared/protocol.js` | message schemas (Zod, or hand-rolled until a bundler is adopted) |
-| `src/client/net/identity.js` | keys, certificate, session token (port from checkers) |
+| `src/shared/protocol.js` (**done**) | message validators (hand-rolled; swap for Zod when a bundler is adopted), intent/step signing payloads |
+| `src/shared/crypto.js` (**done**) | ECDSA P-256 identity, sign, verify (WebCrypto) |
+| `src/client/net/identity.js` | server-signed certificate and session token (port from checkers); key generation itself is in `crypto.js` |
 | `src/client/net/signal.js` | encrypted mailbox rendezvous with trickle ICE (port) |
-| `src/client/net/webrtc.js`, `relay.js`, `fallback.js` | transports and path selection state machine |
-| `src/client/net/host-session.js` | authority: validates, signs, appends, broadcasts, timer, AI |
-| `src/client/net/remote-session.js` | client: intents, verifies steps, resume, same `Session` interface |
+| `src/client/net/transport.js` (**done**) | Transport contract + in-memory loopback with loss, drop-link and tamper hooks |
+| `src/client/net/webrtc.js`, `relay.js`, `fallback.js` | real transports and path selection state machine |
+| `src/client/net/host-session.js` (**done**) | authority: validates, signs, appends, broadcasts, retransmits, drives AI seats |
+| `src/client/net/remote-session.js` (**done**) | client: signs intents, verifies every step, resumes by rev, same `Session` interface |
 | `src/client/net/lobby.js` | `LobbyProvider` interface plus Lobby DO client |
 | `worker/` | Hono routes, Room DO (seats, mailbox, relay, retention), Lobby DO |
 
@@ -150,17 +154,35 @@ Mini-games are single-player runs verified by replay, so Banner Wars stays entir
 ## 11. Build order
 
 1. **Done:** `GameDefinition` adapter, replay and digest tests.
-2. `HostSession` / `RemoteSession` over an in-memory loopback transport, with step signing and digest checks (no network yet).
+2. **Done:** `HostSession` / `RemoteSession` over the in-memory loopback transport, with intent and step signing, digest chain checks, retransmission, reconnect by key and tamper detection (`npm run test:net`).
 3. Room DO as dumb relay: `RelayTransport` end to end. This alone gives working online play on every network.
 4. Encrypted signalling with trickle ICE, `WebRtcTransport`, then `FallbackTransport` with upgrade retry.
-5. Lobby DO and lobby UI (create, public list, invite link, quick match, seats, AI fill).
+5. Lobby DO (decided) and lobby UI: create, public list, invite link, quick match, seats, AI fill.
 6. Reconnect and resume (`hello{lastRev}`), turn timer, host-drop pause.
 7. Host migration with epochs; optional encrypted snapshot.
 8. Analytics, ratings, spectators.
 
-## 12. Risks and open questions
+## 12. What step 2 proved (and what it deliberately leaves open)
+
+Covered by `tools/net-test.mjs`:
+
+- A full multi-seat game (host plus two remote players plus an AI seat and neutral garrisons) runs to the end; every peer finishes on the same digest and rev; every step carries the host's signature, and remote-player steps carry the player's own.
+- Rejections: wrong-turn intent, spoofed `by`, bad signature, replayed intent (applied once), stranger joining a started game, room full.
+- Tamper evidence: a step altered in transit fails the host signature; a rogue host that applies an unsigned "player" action is caught by the other clients. A faulted client freezes and refuses to act.
+- 25% packet loss in both directions: retransmission (host `tick`, client `tick`) converges to identical state.
+- Reconnect: a client that was offline catches up from its last rev over a new transport and reclaims its seat by key.
+
+Known gaps, by design for this step:
+
+- **Seat key attestation:** a client learns other players' public keys from the host's seat table. A malicious host could substitute keys at join time. The Room DO should attest the seat table (it sees each player's authenticated join). The client already freezes if the seat table changes after the game starts.
+- **Epoch / host migration** exists in the data model (`epoch`) but not yet in behaviour (step 7).
+- **Turn timer** and host-drop pause are not implemented yet (step 6).
+- **Large logs:** sync sends 200 steps per chunk; a full game is around 1,000 to 2,000 steps, which is fine, but snapshots with a digest checkpoint would shorten late joins.
+- **Performance:** about 5 to 6 ms per signed and verified step across three peers in Node; a full 1,100-step game took ~6 s of crypto in tests. Real play issues far fewer steps per second, but AI-heavy turns (many steps in a burst) should be batched or signed in bulk later.
+
+## 13. Risks and open questions
 
 - **Host tab throttling**: background tabs throttle timers; run timers from timestamps and warn the host. A mobile host is the weakest case, which is why migration matters.
 - **Host trust**: signed intents and a signed log give tamper evidence, not prevention. Acceptable for friends/casual play; revisit if ranked play is planned.
 - **Identity**: anonymous keys per browser mean seat reclaim after clearing storage is impossible; the account upgrade path (ref 5.3) would fix this.
-- **Open decision**: Lobby DO (recommended) versus keeping your gossip mesh for discovery.
+- **Open decision**: none right now. Next up is step 3, the Room DO as a dumb relay (`RelayTransport`).
