@@ -11,7 +11,7 @@ import {
 import { GRID } from './mapgen.js';
 import { rnd, rndInt, pick, shuffle } from './rng.js';
 import * as B from './battle.js';
-import { simulate, tierOf, cleanInputs } from './minigames.js';
+import { simulate, rewardOf, cleanInputs } from './minigames.js';
 
 export const NEUTRAL = -1;
 export const ADJ = GRID.adj;
@@ -29,7 +29,11 @@ function log(st, msg) { st.log.push(msg); if (st.log.length > 120) st.log.shift(
 // ---------------------------------------------------------------------------------------------
 // Setup
 // ---------------------------------------------------------------------------------------------
-export function createGame({ players, seed, winPct = 0.6, maxRounds = 80 }) {
+/**
+ * battleMode: 'manual' (tactical battles are played out) or 'auto' (every battle is auto-resolved
+ * by the engine, chosen when the game starts). Mini-games still apply in both modes.
+ */
+export function createGame({ players, seed, winPct = 0.6, maxRounds = 80, battleMode = 'manual' }) {
   seed = (seed ?? Math.floor(Math.random() * 2 ** 31)) | 0;
   const st = {
     v: 1, seed, rng: { s: seed },
@@ -41,7 +45,7 @@ export function createGame({ players, seed, winPct = 0.6, maxRounds = 80 }) {
     territories: {},
     modifiers: { storm: false, discount: 0, incomeDelta: {} },
     event: null, pending: null, pendingMinigame: null, battle: null,
-    log: [], winner: null, settings: { winPct, maxRounds }, actionCount: 0,
+    log: [], winner: null, settings: { winPct, maxRounds, battleMode: battleMode === 'auto' ? 'auto' : 'manual' }, actionCount: 0,
   };
   const ids = shuffle(st.rng, TERRITORIES.map(t => t.id));
   const P = st.players.length;
@@ -336,18 +340,23 @@ function doMinigame(st, a, skip) {
     const inputs = cleanInputs(a.inputs);
     if (!inputs) return 'Invalid input log.';
     const res = simulate(mg.game, mg.seed, inputs);
-    const tier = tierOf(res);
+    const rw = rewardOf(mg.game, res);
+    const tier = rw.tier;
     if (mg.game === 'rail') {
-      const gold = tier === 'perfect' ? 8 : tier === 'good' ? 5 : Math.floor(res.progress * 4);
       const defOwner = st.territories[pd.to].owner;
       let stolen = 0;
-      if (defOwner >= 0) { stolen = Math.min(gold, st.players[defOwner].gold); st.players[defOwner].gold -= stolen; }
-      me.gold += gold;
-      log(st, `Rail Dash (${tier}): ${me.name} seizes ${gold} gold from the supply train${stolen ? `, ${stolen} of it from ${pn(st, defOwner)}` : ''}.`);
+      if (defOwner >= 0) { stolen = Math.min(rw.gold, st.players[defOwner].gold); st.players[defOwner].gold -= stolen; }
+      me.gold += rw.gold;
+      log(st, `Rail Dash (${tier}): ${me.name} seizes ${rw.gold} gold from the supply train${stolen ? `, ${stolen} of it from ${pn(st, defOwner)}` : ''}.`);
+    } else if (rw.instant) {
+      pd.instant = true;
+      log(st, `Citadel Raid (perfect): the gates are opened from inside!`);
+    } else if (rw.defHpMult < 1) {
+      pd.defHpMult = rw.defHpMult;
+      log(st, `Citadel Raid (good): the garrison is shaken (\u221230% strength).`);
     } else {
-      if (tier === 'perfect') { pd.instant = true; log(st, `Citadel Raid (perfect): the gates are opened from inside!`); }
-      else if (tier === 'good') { pd.defHpMult = 0.7; log(st, `Citadel Raid (good): the garrison is shaken (\u221230% strength).`); }
-      else { pd.attHpMult = 0.85; log(st, `Citadel Raid (failed): the raiders are battered (\u221215% strength).`); }
+      pd.attHpMult = rw.attHpMult;
+      log(st, `Citadel Raid (failed): the raiders are battered (\u221215% strength).`);
     }
   }
   pd.queue.shift();
@@ -366,6 +375,15 @@ function startBattle(st) {
     names: { A: st.players[pd.attacker].name, D: pn(st, T.owner) },
   });
   st.battle = b;
+  if (st.settings.battleMode === 'auto') {
+    // chosen at game start: the engine plays both sides, deterministically, and applies the result
+    const before = { A: total(pd.units), D: total(T.units) };
+    B.autoResolve(b);
+    const sa = B.survivors(b, 'A'), sd = B.survivors(b, 'D');
+    log(st, `Battle at ${tn(pd.to)} resolved automatically: attackers lose ${before.A - total(sa)}, defenders lose ${before.D - total(sd)}.`);
+    finishBattle(st);
+    return;
+  }
   st.phase = 'battle';
 }
 

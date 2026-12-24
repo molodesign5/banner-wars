@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Banner Wars — Mockups (feedback)</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin:0; font-family: system-ui, sans-serif; background:#0f2a37; color:#f2ecd8; }
+  h1 { font-family: Georgia, serif; margin:16px 24px 4px; }
+  h2 { font-family: Georgia, serif; margin:24px 24px 8px; font-size:18px; color:#f4c658; }
+  p.lead { margin:4px 24px 12px; opacity:0.8; }
+  .toolbar { display:flex; gap:10px; align-items:center; margin:8px 24px 16px; flex-wrap:wrap; }
+  .btn { background:#1a3a4a; color:#f2ecd8; border:1px solid rgba(255,255,255,0.18); border-radius:6px; padding:6px 12px; cursor:pointer; font-size:13px; }
+  .btn:hover { background:#234a5e; }
+  .btn.primary { background:#e2a92f; color:#0a1218; border-color:#e2a92f; font-weight:700; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(360px,1fr)); gap:16px; padding:8px 24px 24px; }
+  .card { background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.12); border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:8px; }
+  .card.wide { grid-column:1/-1; }
+  .card img { width:100%; height:auto; display:block; border-radius:6px; background:#0a1218; }
+  .card h3 { margin:0; font-family: Georgia, serif; font-size:16px; color:#f4c658; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .vote { display:flex; gap:6px; align-items:center; }
+  .vote button { width:34px; height:30px; border-radius:6px; border:1px solid rgba(255,255,255,0.18); background:#1a3a4a; color:#f2ecd8; cursor:pointer; font-size:15px; }
+  .vote button:hover { background:#234a5e; }
+  .score { min-width:34px; text-align:center; font-weight:700; font-size:14px; padding:4px 8px; border-radius:6px; background:rgba(0,0,0,0.35); }
+  .score.pos { color:#7ee09a; }
+  .score.neg { color:#ff8a8a; }
+  .comments { display:flex; flex-direction:column; gap:6px; margin-top:4px; }
+  .comment { background:rgba(0,0,0,0.3); border-left:3px solid #f4c658; padding:6px 8px; border-radius:4px; font-size:13px; white-space:pre-wrap; }
+  .comment .meta { font-size:11px; opacity:0.6; margin-bottom:2px; }
+  textarea { width:100%; box-sizing:border-box; background:#0a1218; color:#f2ecd8; border:1px solid rgba(255,255,255,0.18); border-radius:6px; padding:6px; font-family:inherit; font-size:13px; resize:vertical; min-height:48px; }
+  .small { font-size:11px; opacity:0.6; }
+  .status { margin-left:auto; font-size:12px; opacity:0.7; }
+</style>
+</head>
+<body>
+  <h1>Banner Wars — Mockups (comment &amp; vote)</h1>
+  <p class="lead">Use votes and comments to steer iteration. Data is saved in your browser (localStorage) and can be exported as JSON.</p>
+  <div class="toolbar">
+    <button class="btn primary" id="exportBtn">Export feedback (JSON)</button>
+    <button class="btn" id="clearBtn">Clear all</button>
+    <span class="status" id="status"></span>
+  </div>
+
+  <h2>Units</h2>
+  <div class="grid">
+    <div class="card wide" data-id="units">
+      <h3>Unit tokens (infantry / cavalry / artillery)</h3>
+      <img src="units.svg" alt="Units"/>
+      <div class="row">
+        <div class="vote">
+          <button data-vote="up" aria-label="Upvote">▲</button>
+          <span class="score" data-score>0</span>
+          <button data-vote="down" aria-label="Downvote">▼</button>
+        </div>
+        <span class="small">Visual of the three core units.</span>
+      </div>
+      <textarea placeholder="Comment on this mockup…"></textarea>
+      <div class="row"><button class="btn" data-addcomment>Add comment</button></div>
+      <div class="comments" data-comments></div>
+    </div>
+  </div>
+
+  <h2>Strategic map (parchment)</h2>
+  <div class="grid">
+    <div class="card wide" data-id="map">
+      <h3>Strategic map — parchment over sea</h3>
+      <img src="map.svg" alt="Map"/>
+      <div class="row">
+        <div class="vote">
+          <button data-vote="up">▲</button>
+          <span class="score" data-score>0</span>
+          <button data-vote="down">▼</button>
+        </div>
+        <span class="small">Default look: warm parchment land over deep sea.</span>
+      </div>
+      <textarea placeholder="Comment on this mockup…"></textarea>
+      <div class="row"><button class="btn" data-addcomment>Add comment</button></div>
+      <div class="comments" data-comments></div>
+    </div>
+  </div>
+
+  <h2>Map variants</h2>
+  <div class="grid">
+    <div class="card" data-id="map-hex">
+      <h3>Hex-grid map</h3>
+      <img src="map-hex.svg" alt="Hex map"/>
+      <div class="row">
+        <div class="vote">
+          <button data-vote="up">▲</button>
+          <span class="score" data-score>0</span>
+          <button data-vote="down">▼</button>
+        </div>
+      </div>
+      <textarea placeholder="Comment…"></textarea>
+      <div class="row"><button class="btn" data-addcomment>Add comment</button></div>
+      <div class="comments" data-comments></div>
+    </div>
+  </div>
+
+  <h2>Battle board</h2>
+  <div class="grid">
+    <div class="card wide" data-id="battle">
+      <h3>Battle board — 8×6 tactical grid</h3>
+      <img src="battle.svg" alt="Battle"/>
+      <div class="row">
+        <div class="vote">
+          <button data-vote="up">▲</button>
+          <span class="score" data-score>0</span>
+          <button data-vote="down">▼</button>
+        </div>
+      </div>
+      <textarea placeholder="Comment…"></textarea>
+      <div class="row"><button class="btn" data-addcomment>Add comment</button></div>
+      <div class="comments" data-comments></div>
+    </div>
+  </div>
+
+  <h2>Mini-games</h2>
+  <div class="grid">
+    <div class="card" data-id="rail-dash">
+      <h3>Rail Dash — runner</h3>
+      <img src="rail-dash.svg" alt="Rail Dash"/>
+      <div class="row">
+        <div class="vote">
+          <button data-vote="up">▲</button>
+          <span class="score" data-score>0</span>
+          <button data-vote="down">▼</button>
+        </div>
+      </div>
+      <textarea placeholder="Comment…"></textarea>
+      <div class="row"><button class="btn" data-addcomment>Add comment</button></div>
+      <div class="comments" data-comments></div>
+    </div>
+    <div class="card" data-id="citadel-raid">
+      <h3>Citadel Raid — combat runner</h3>
+      <img src="citadel-raid.svg" alt="Citadel Raid"/>
+      <div class="row">
+        <div class="vote">
+          <button data-vote="up">▲</button>
+          <span class="score" data-score>0</span>
+          <button data-vote="down">▼</button>
+        </div>
+      </div>
+      <textarea placeholder="Comment…"></textarea>
+      <div class="row"><button class="btn" data-addcomment>Add comment</button></div>
+      <div class="comments" data-comments></div>
+    </div>
+  </div>
+
+  <h2>Proposed creatures</h2>
+  <div class="grid">
+    <div class="card wide" data-id="creatures">
+      <h3>Proposed creature silhouettes</h3>
+      <img src="creatures.svg" alt="Creatures"/>
+      <div class="row">
+        <div class="vote">
+          <button data-vote="up">▲</button>
+          <span class="score" data-score>0</span>
+          <button data-vote="down">▼</button>
+        </div>
+      </div>
+      <textarea placeholder="Comment…"></textarea>
+      <div class="row"><button class="btn" data-addcomment>Add comment</button></div>
+      <div class="comments" data-comments></div>
+    </div>
+  </div>
+
+<script>
+const KEY = 'bw_mockup_feedback_v1';
+function load() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } }
+function save(d) { localStorage.setItem(KEY, JSON.stringify(d)); }
+function ensure(d, id) { if (!d[id]) d[id] = { score:0, comments:[] }; return d[id]; }
+
+function renderCard(card) {
+  const id = card.dataset.id;
+  const d = load();
+  const e = ensure(d, id);
+  const scoreEl = card.querySelector('[data-score]');
+  scoreEl.textContent = e.score;
+  scoreEl.classList.toggle('pos', e.score > 0);
+  scoreEl.classList.toggle('neg', e.score < 0);
+  const box = card.querySelector('[data-comments]');
+  box.innerHTML = '';
+  e.comments.forEach(c => {
+    const div = document.createElement('div');
+    div.className = 'comment';
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.textContent = new Date(c.t).toLocaleString();
+    const txt = document.createElement('div');
+    txt.textContent = c.text;
+    div.appendChild(meta); div.appendChild(txt);
+    box.appendChild(div);
+  });
+}
+
+document.querySelectorAll('.card[data-id]').forEach(card => {
+  renderCard(card);
+  card.querySelectorAll('[data-vote]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const d = load();
+      const e = ensure(d, card.dataset.id);
+      e.score += btn.dataset.vote === 'up' ? 1 : -1;
+      save(d); renderCard(card);
+    });
+  });
+  const addBtn = card.querySelector('[data-addcomment]');
+  const ta = card.querySelector('textarea');
+  addBtn.addEventListener('click', () => {
+    const text = ta.value.trim();
+    if (!text) return;
+    const d = load();
+    const e = ensure(d, card.dataset.id);
+    e.comments.push({ text, t: Date.now() });
+    save(d);
+    ta.value = '';
+    renderCard(card);
+  });
+});
+
+const status = document.getElementById('status');
+function updateStatus() {
+  const d = load();
+  const n = Object.keys(d).length;
+  let c = 0; Object.values(d).forEach(e => c += (e.comments||[]).length);
+  status.textContent = `${n} items with feedback · ${c} comments`;
+}
+updateStatus();
+const origRender = renderCard;
+// wrap render to update status
+document.querySelectorAll('.card[data-id]').forEach(card => {
+  const r = renderCard.bind(null, card);
+  // redefine by monkey not needed; just call updateStatus after actions already? add below
+});
+
+// recompute status on any click
+document.addEventListener('click', () => setTimeout(updateStatus, 0));
+
+document.getElementById('exportBtn').addEventListener('click', () => {
+  const d = load();
+  const blob = new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'banner-wars-mockup-feedback.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+});
+
+document.getElementById('clearBtn').addEventListener('click', () => {
+  if (!confirm('Clear all votes and comments?')) return;
+  localStorage.removeItem(KEY);
+  document.querySelectorAll('.card[data-id]').forEach(renderCard);
+  updateStatus();
+});
+</script>
+</body>
+</html>

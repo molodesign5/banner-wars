@@ -1,6 +1,6 @@
 // Run with: npm run test:net
 import { createIdentity, verifySig } from '../src/shared/crypto.js';
-import { bannerWars } from '../src/shared/gamedef.js';
+import { bannerWars, canonical, digest } from '../src/shared/gamedef.js';
 import { nextAiAction } from '../src/shared/ai.js';
 import { intentPayload } from '../src/shared/protocol.js';
 import { createLoopbackPair } from '../src/client/net/transport.js';
@@ -13,7 +13,8 @@ const tick = () => new Promise(r => setImmediate(r));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 class Room {
-  constructor({ seats, host = {}, seed = 42, maxRounds = 12, drop = 0, clientCount }) {
+  constructor({ seats, host = {}, seed = 42, maxRounds = 12, drop = 0, clientCount, game }) {
+    this.game = game;
     this.clock = 0;
     this.now = () => this.clock;
     this.links = [];
@@ -25,14 +26,14 @@ class Room {
     this.hostId = await createIdentity();
     this.host = new HostSession({
       identity: this.hostId, name: 'Host', now: this.now, resendMs: 1000,
-      config: { players: this.seats, ...this.cfg }, ...this.hostOpts,
+      config: { players: this.seats, ...this.cfg }, ...(this.game ? { game: this.game } : {}), ...this.hostOpts,
     });
     for (let i = 0; i < this.clientCount; i++) await this.join(`C${i + 1}`);
     return this;
   }
   async join(name) {
     const id = await createIdentity();
-    const rs = new RemoteSession({ identity: id, name, hostPubKey: this.hostId.pubKey, now: this.now, resendMs: 1000 });
+    const rs = new RemoteSession({ identity: id, name, hostPubKey: this.hostId.pubKey, now: this.now, resendMs: 1000, ...(this.game ? { game: this.game } : {}) });
     const pair = createLoopbackPair({ seed: 7 + this.links.length, drop: this.drop });
     this.links.push(pair);
     this.host.addPeer(pair.a);
@@ -279,6 +280,42 @@ async function drive(room, { maxSteps = 4000, lossy = false } = {}) {
     await room.settle();
     ok(room.host.rev === before + 1 && same(room), 'resumed client\u2019s action is applied everywhere');
   }
+}
+
+// ---- 7. The sync layer is game-agnostic: a different game over the same signed host/client code ----
+{
+  const raceTo10 = {
+    id: 'race-to-10', mode: 'turn-based', players: { min: 2, max: 2 },
+    initial: cfg => ({ total: 0, turn: 0, winner: null, n: cfg.players.length }),
+    actor: s => (s.winner === null ? s.turn : null),
+    validate(s, a, by) { try { this.apply(s, a, by); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; } },
+    apply(s, a, by) {
+      if (s.winner !== null) throw new Error('The game is over.');
+      if (by !== s.turn) throw new Error('It is not your turn.');
+      if (a.type !== 'ADD' || ![1, 2, 3].includes(a.n)) throw new Error('Add 1, 2 or 3.');
+      const total = s.total + a.n;
+      return { ...s, total, turn: (s.turn + 1) % s.n, winner: total >= 10 ? by : null };
+    },
+    outcome: s => (s.winner === null ? null : { winner: s.winner }),
+    serialize: canonical, digest: s => digest(s),
+  };
+  const room = await new Room({ seats: [{ name: 'H' }, { name: 'B' }], clientCount: 1, game: raceTo10 }).init();
+  await room.settle(); room.host.start(); await room.settle();
+  const c = room.clients[0];
+  ok(c.rs.state && c.rs.state.total === 0, 'a second, unrelated game starts through the same host/client sessions');
+  while (!room.host.outcome()) {
+    const who = raceTo10.actor(room.host.state);
+    if (who === 0) room.host.dispatch({ type: 'ADD', n: 2 });
+    else c.rs.dispatch({ type: 'ADD', n: 3 });
+    await room.settle();
+  }
+  ok(room.host.outcome().winner !== undefined && same(room), `race-to-10 finished with a winner and identical digests (${room.host.rev} signed steps)`);
+  ok(!c.rs.dispatch({ type: 'ADD', n: 9 }).ok, 'the second game\u2019s own rules are enforced by the shared session code');
+  let guard = '';
+  try { new HostSession({ identity: room.hostId, config: { players: [{}, {}] }, game: { ...raceTo10, mode: 'real-time' } }); } catch (e) { guard = e.message; }
+  ok(/turn-based/.test(guard), 'a real-time game is refused by the LogSync host with a clear message: ' + guard);
+  try { new RemoteSession({ identity: room.hostId, hostPubKey: 'x', game: { ...raceTo10, mode: 'real-time' } }); guard = ''; } catch (e) { guard = e.message; }
+  ok(/turn-based/.test(guard), 'and by the LogSync client');
 }
 
 if (failed) { console.error(`\n${failed} network check(s) failed`); process.exit(1); }

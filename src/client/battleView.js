@@ -8,14 +8,24 @@ const TILE_COL = { p: ['#7f9c64', '#789460'], f: ['#47714a', '#426a45'], h: ['#a
 const GLYPH = { i: 'I', c: 'C', a: 'A' };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+/**
+ * Renders a tactical battle and turns clicks into BATTLE_* actions.
+ *
+ *   update(battle, vm)   battle = the battle object (src/shared/battle.js)
+ *                        vm = { human, ctrl, colors: {A, D}, territoryName }
+ *                          human  true when the side to move is controlled by a person
+ *                          ctrl   value placed in `by` of dispatched actions
+ *   api.dispatch(action) called with { type: 'BATTLE_...', by, ... }; the game page forwards it to
+ *                        the rules engine, the sandbox applies it directly to the battle.
+ */
 export class BattleView {
   constructor(root, api) {
     this.root = root;
-    this.api = api; // { dispatch(action) }
+    this.api = api;
     this.canvas = root.querySelector('#bCanvas');
     this.ctx = this.canvas.getContext('2d');
     this.sel = null;
-    this.st = null; this.info = null;
+    this.b = null; this.vm = null;
     this.canvas.addEventListener('click', ev => this.onClick(ev));
     root.querySelector('#bEnd').addEventListener('click', () => this.act({ type: 'BATTLE_END_TURN' }));
     root.querySelector('#bRetreat').addEventListener('click', () => this.act({ type: 'BATTLE_RETREAT' }));
@@ -23,14 +33,13 @@ export class BattleView {
   }
 
   act(a) {
-    if (!this.info || !this.info.human) return null;
-    return this.api.dispatch({ ...a, by: this.info.ctrl });
+    if (!this.vm || !this.vm.human) return null;
+    return this.api.dispatch({ ...a, by: this.vm.ctrl });
   }
 
-  update(st, info) {
-    this.st = st; this.info = info;
+  update(b, vm) {
+    this.b = b; this.vm = vm;
     this.root.hidden = false;
-    const b = st.battle;
     if (this.sel) {
       const s = B.getStack(b, this.sel);
       if (!s || s.hp <= 0 || s.side !== b.turn) this.sel = null;
@@ -41,14 +50,11 @@ export class BattleView {
 
   hide() { this.root.hidden = true; this.sel = null; }
 
-  sideColor(side) {
-    const id = side === 'A' ? this.st.battle.attackerId : this.st.battle.defenderId;
-    return id >= 0 ? this.st.players[id].color : '#8d8770';
-  }
+  sideColor(side) { return this.vm.colors[side]; }
 
   onClick(ev) {
-    if (!this.st || !this.info || !this.info.human) return;
-    const b = this.st.battle;
+    if (!this.b || !this.vm || !this.vm.human) return;
+    const b = this.b;
     const r = this.canvas.getBoundingClientRect();
     const x = Math.floor((ev.clientX - r.left) * (this.canvas.width / r.width) / TILE);
     const y = Math.floor((ev.clientY - r.top) * (this.canvas.height / r.height) / TILE);
@@ -87,7 +93,7 @@ export class BattleView {
   }
 
   draw() {
-    const ctx = this.ctx, b = this.st.battle;
+    const ctx = this.ctx, b = this.b;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     for (let y = 0; y < b.h; y++) {
       for (let x = 0; x < b.w; x++) {
@@ -115,7 +121,7 @@ export class BattleView {
 
     const sel = this.sel ? B.getStack(b, this.sel) : null;
     const canNow = new Set(), canMove = new Set();
-    if (sel && this.info.human) {
+    if (sel && this.vm.human) {
       for (const k of B.reachable(b, sel).keys()) {
         const [x, y] = k.split(',').map(Number);
         ctx.fillStyle = 'rgba(80,170,255,0.38)'; ctx.fillRect(x * TILE + 2, y * TILE + 2, TILE - 4, TILE - 4);
@@ -155,9 +161,9 @@ export class BattleView {
   }
 
   panel() {
-    const st = this.st, b = st.battle, info = this.info;
+    const b = this.b, info = this.vm;
     const root = this.root;
-    const tname = st.pending ? st.pending.to : b.territory;
+    const tname = info.territoryName || b.territory;
     const nameA = esc(b.names.A), nameD = esc(b.names.D);
     root.querySelector('#bTitle').innerHTML =
       `<span class="dot" style="background:${this.sideColor('A')}"></span>${nameA} <em>attacks</em> <span class="dot" style="background:${this.sideColor('D')}"></span>${nameD}`;

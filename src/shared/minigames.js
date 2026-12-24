@@ -144,6 +144,25 @@ export function simulate(game, seed, inputs) {
 
 export const tierOf = res => (res.completed ? (res.hits === 0 ? 'perfect' : 'good') : 'fail');
 
+/** What a result is worth. The rules engine and the sandbox both read this, so they cannot drift apart. */
+export function rewardOf(game, res) {
+  const tier = tierOf(res);
+  if (game === 'rail') {
+    const gold = tier === 'perfect' ? 8 : tier === 'good' ? 5 : Math.floor(res.progress * 4);
+    return { tier, gold, text: `${gold} gold from the supply train` };
+  }
+  if (tier === 'perfect') return { tier, instant: true, defHpMult: 1, attHpMult: 1, text: 'the fortress falls at once (no battle)' };
+  if (tier === 'good') return { tier, instant: false, defHpMult: 0.7, attHpMult: 1, text: 'defenders start at 70% strength' };
+  return { tier, instant: false, defHpMult: 1, attHpMult: 0.85, text: 'attackers start at 85% strength' };
+}
+
+/** Human-readable reward table for UIs and docs. */
+export function rewardTable(game) {
+  return game === 'rail'
+    ? [['perfect', 'finish with no hits: 8 gold'], ['good', 'finish: 5 gold'], ['fail', 'out of lives: floor(progress x 4) gold']]
+    : [['perfect', 'finish with no hits: instant capture'], ['good', 'finish: defenders -30% strength'], ['fail', 'out of lives: attackers -15% strength']];
+}
+
 /** Validates an input log coming from a client. Returns a clean array or null. */
 export function cleanInputs(inputs) {
   if (!Array.isArray(inputs) || inputs.length > 3000) return null;

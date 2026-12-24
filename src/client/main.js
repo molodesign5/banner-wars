@@ -5,6 +5,8 @@ import { LocalSession } from './session.js';
 import { MapView } from './mapView.js';
 import { BattleView } from './battleView.js';
 import { playMinigame } from './minigameView.js';
+import { mountOverlays } from './overlays.js';
+import { NEUTRAL_COLOR } from '../shared/data.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -23,6 +25,8 @@ const MG_INFO = {
     controls: 'Space / \u2191 to jump, X / Enter to attack (or the on-screen buttons).',
   },
 };
+
+mountOverlays();
 
 const ui = {
   selected: null, hover: null, aiTimer: null, aiFails: 0,
@@ -132,6 +136,7 @@ function renderPlayers(st) {
 function renderTurn(st) {
   const p = st.players[st.current];
   const chips = [];
+  if (st.settings.battleMode === 'auto') chips.push('<span class="chip">Battles auto-resolved</span>');
   if (st.modifiers.storm) chips.push('<span class="chip warn">Storm: no cavalry</span>');
   if (st.modifiers.discount) chips.push(`<span class="chip warn">Merchant: recruits \u2212${st.modifiers.discount}</span>`);
   for (const [rid, d] of Object.entries(st.modifiers.incomeDelta)) {
@@ -197,8 +202,12 @@ function renderHint(st) {
 
 function renderOverlays(st) {
   if (st.phase === 'battle') {
-    const ctrl = controllerOf(st);
-    battleView.update(st, { ctrl, human: !isAi(st, ctrl) });
+    const b = st.battle, ctrl = controllerOf(st);
+    battleView.update(b, {
+      ctrl, human: !isAi(st, ctrl),
+      colors: { A: st.players[b.attackerId].color, D: b.defenderId >= 0 ? st.players[b.defenderId].color : NEUTRAL_COLOR },
+      territoryName: TB[b.territory].name,
+    });
   } else battleView.hide();
 }
 
@@ -382,6 +391,7 @@ function startGame(opts) {
 
 function showSetup() {
   let count = 3;
+  let battleMode = 'manual';
   const names = Array.from({ length: 6 }, (_, i) => `Player ${i + 1}`);
   const ai = [false, true, true, true, true, true];
   const m = modal('<div id="setupBody"></div>', { closable: !!session });
@@ -392,6 +402,11 @@ function showSetup() {
       <p class="muted">Conquer the continent. Hot-seat players share this screen; computer players fill empty seats.</p>
       <div class="field"><label for="pcount">Players</label>
         <select id="pcount">${[2, 3, 4, 5, 6].map(n => `<option ${n === count ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+      <div class="field"><label for="bmode">Battles</label>
+        <select id="bmode">
+          <option value="manual" ${battleMode === 'manual' ? 'selected' : ''}>Play them out on the tactical grid</option>
+          <option value="auto" ${battleMode === 'auto' ? 'selected' : ''}>Auto-resolve every battle</option>
+        </select></div>
       ${Array.from({ length: count }, (_, i) => `
         <div class="setup-row">
           <span class="swatch" style="background:${PLAYER_COLORS[i].hex}"></span>
@@ -400,13 +415,14 @@ function showSetup() {
         </div>`).join('')}
       <div class="btns"><button class="btn primary" id="startBtn">Start war</button>${session ? '<button class="btn" id="cancelBtn">Cancel</button>' : ''}</div>`;
     body.querySelector('#pcount').addEventListener('change', e => { count = Number(e.target.value); draw(); });
+    body.querySelector('#bmode').addEventListener('change', e => { battleMode = e.target.value; });
     body.querySelectorAll('[data-name]').forEach(el => el.addEventListener('input', () => { names[el.dataset.name] = el.value; }));
     body.querySelectorAll('[data-ai]').forEach(el => el.addEventListener('change', () => { ai[el.dataset.ai] = el.value === '1'; }));
     const cancel = body.querySelector('#cancelBtn');
     if (cancel) cancel.addEventListener('click', m.close);
     body.querySelector('#startBtn').addEventListener('click', () => {
       m.close();
-      startGame({ players: Array.from({ length: count }, (_, i) => ({ name: names[i].trim() || `Player ${i + 1}`, ai: ai[i] })) });
+      startGame({ battleMode, players: Array.from({ length: count }, (_, i) => ({ name: names[i].trim() || `Player ${i + 1}`, ai: ai[i] })) });
     });
   };
   draw();
@@ -419,7 +435,7 @@ function showHelp() {
     <ul>
       <li><b>Your turn:</b> you collect gold, then recruit and move in any order, then end your turn. Gold dots on the map mark territories with troops that can still move.</li>
       <li><b>Attack:</b> select your territory, then click a neighbour. Troops that moved or arrived this turn are locked, and one unit must stay behind.</li>
-      <li><b>Battles:</b> each unit type is one stack on an 8\u00d76 grid. Infantry beat artillery, artillery beat cavalry, cavalry beat infantry. Forests protect, hills help attackers, fortresses protect defenders. Retreat or auto-resolve any time.</li>
+      <li><b>Battles:</b> each unit type is one stack on an 8\u00d76 grid. Infantry beat artillery, artillery beat cavalry, cavalry beat infantry. Forests protect, hills help attackers, fortresses protect defenders. Retreat or auto-resolve any time. If you chose <i>Auto-resolve every battle</i> when starting the game, the engine plays them for you.</li>
       <li><b>Fortress:</b> attack one and you may play <i>Citadel Raid</i>. A perfect run captures it at once.</li>
       <li><b>Railway:</b> attack one and you may play <i>Rail Dash</i> to seize gold from the supply train.</li>
       <li><b>Regions:</b> own all four territories of a region for +2 gold per turn.</li>

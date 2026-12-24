@@ -7,7 +7,6 @@
 // seat (0) and for seats the host drives (AI seats, neutral forces = -1).
 
 import { bannerWars, digest } from '../../shared/gamedef.js';
-import { nextAiAction } from '../../shared/ai.js';
 import { verifySig, isValidPubKey } from '../../shared/crypto.js';
 import { checkMessage, intentPayload, stepPayload, cleanName } from '../../shared/protocol.js';
 
@@ -19,10 +18,15 @@ export class HostSession {
    * @param config     { players: [{name, ai}], seed?, winPct?, maxRounds? }; seat 0 is the host
    * @param now        injectable clock (ms) for resend timing
    */
-  constructor({ identity, config, name = 'Host', now = () => Date.now(), resendMs = 1500, fillWithAi = true, _unsafeAcceptUnsigned = false }) {
+  constructor({ identity, config, game = bannerWars, name = 'Host', now = () => Date.now(), resendMs = 1500, flushMs = 0, fillWithAi = true, _unsafeAcceptUnsigned = false }) {
+    // HostSession implements LogSync (ordered, signed step log), which suits turn-based games.
+    // Real-time games need a different sync strategy (TickSync): see docs/NETWORKING.md section 8.
+    if (game.mode !== 'turn-based') throw new Error(`HostSession (LogSync) supports turn-based games, not "${game.mode}".`);
+    this.game = game;
     this.identity = identity;
     this.base = config;
-    this.now = now; this.resendMs = resendMs; this.fillWithAi = fillWithAi;
+    this.now = now; this.resendMs = resendMs; this.flushMs = flushMs; this.fillWithAi = fillWithAi;
+    this._pumpScheduled = false;
     this._unsafe = _unsafeAcceptUnsigned; // test-only: simulates a rogue host that skips intent checks
     this.seats = config.players.map((p, i) => ({ seat: i, name: cleanName(p.name) || `Player ${i + 1}`, ai: !!p.ai, pubKey: null }));
     this.seats[0].pubKey = identity.pubKey;
@@ -42,6 +46,13 @@ export class HostSession {
   }
 
   get busy() { return this._pending; }
+
+  /** seat -> 'relay' | 'webrtc' | 'direct' for connected peers (diagnostics / UI). */
+  paths() {
+    const out = {};
+    for (const [seat, c] of this.connBySeat) out[seat] = c.transport.path || c.transport.kind || 'direct';
+    return out;
+  }
   idle() { return this._queue; }
 
   subscribe(fn) { this.subs.add(fn); return () => this.subs.delete(fn); }
@@ -95,6 +106,11 @@ export class HostSession {
 
   async _onHello(conn, msg) {
     if (!(await isValidPubKey(msg.pubKey))) { this._send(conn, { t: 'error', error: 'Invalid public key.' }); return; }
+    // Transports that authenticate peers (the relay Room) tell us who is really on the other end.
+    if (conn.transport.peerPubKey && conn.transport.peerPubKey !== msg.pubKey) {
+      this._send(conn, { t: 'error', error: 'Key mismatch.' });
+      return;
+    }
     let seat = this.seats.find(s => s.pubKey === msg.pubKey);
     if (!seat) {
       if (this.started) { this._send(conn, { t: 'error', error: 'The game has already started.' }); return; }
@@ -139,6 +155,18 @@ export class HostSession {
     this._send(conn, { t: 'steps', steps });
   }
 
+  /** Several steps signed in the same moment go out as one message per client. */
+  _schedulePump() {
+    if (this._pumpScheduled) return;
+    this._pumpScheduled = true;
+    this._pending++;
+    setTimeout(() => {
+      this._pumpScheduled = false;
+      for (const c of this.conns) this._pump(c);
+      this._pending--;
+    }, this.flushMs);
+  }
+
   /** Call periodically (e.g. every second): re-sends steps a client has not acknowledged. */
   tick() {
     const t = this.now();
@@ -160,18 +188,18 @@ export class HostSession {
     const seed = this.base.seed ?? (crypto.getRandomValues(new Uint32Array(1))[0] >>> 1);
     this.finalConfig = {
       players: this.seats.map(s => ({ name: s.name, ai: s.ai })),
-      seed, winPct: this.base.winPct, maxRounds: this.base.maxRounds,
+      seed, winPct: this.base.winPct, maxRounds: this.base.maxRounds, battleMode: this.base.battleMode,
     };
     this.gid = digest(this.finalConfig);
-    this.state = bannerWars.initial(this.finalConfig);
-    this.digest = bannerWars.digest(this.state);
+    this.state = this.game.initial(this.finalConfig);
+    this.digest = this.game.digest(this.state);
     this.started = true;
     for (const c of this.conns) if (c.seat !== null) this._sendSync(c, 0);
     this._notify({ started: true });
     return { ok: true };
   }
 
-  outcome() { return this.state ? bannerWars.outcome(this.state) : null; }
+  outcome() { return this.state ? this.game.outcome(this.state) : null; }
 
   /** Host UI entry point. `by` defaults to the host seat; the host may also drive AI seats and neutrals. */
   dispatch(action) {
@@ -187,9 +215,9 @@ export class HostSession {
   runAi(max = 20000) {
     let n = 0;
     while (this.started && n < max && !this.outcome()) {
-      const who = bannerWars.actor(this.state);
+      const who = this.game.actor(this.state);
       if (!(who === -1 || (this.seats[who] && this.seats[who].ai))) break;
-      const act = nextAiAction(this.state);
+      const act = this.game.ai && this.game.ai(this.state);
       if (!act) break;
       if (!this.dispatch(act).ok) break;
       n++;
@@ -216,10 +244,10 @@ export class HostSession {
 
   _commit(by, action, intentId, isig) {
     let next;
-    try { next = bannerWars.apply(this.state, action, by); } catch (e) { return { ok: false, error: e.message }; }
+    try { next = this.game.apply(this.state, action, by); } catch (e) { return { ok: false, error: e.message }; }
     const step = {
       epoch: this.epoch, rev: this.rev + 1, by, action, intentId, isig: isig || null,
-      prev: this.digest, digest: bannerWars.digest(next), sig: null,
+      prev: this.digest, digest: this.game.digest(next), sig: null,
     };
     this.state = next; this.digest = step.digest; this.rev = step.rev;
     this.steps.push(step);
@@ -228,7 +256,7 @@ export class HostSession {
     this._signChain = this._signChain.then(async () => {
       step.sig = await this.identity.sign(stepPayload(step));
       this._signedRev = step.rev;
-      for (const c of this.conns) this._pump(c);
+      this._schedulePump();
     }).catch(e => console.warn('sign error', e)).finally(() => { this._pending--; });
     return { ok: true };
   }

@@ -115,3 +115,26 @@ table.final th, table.final td { text-align: left; padding: 4px 6px; border-bott
   .battle-wrap { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
+
+/* ---- sandbox page ---- */
+.tabs { display: flex; gap: 8px; margin: 4px 0 12px; }
+.tab.active { border-color: var(--brass); color: var(--brass); }
+.sb-grid { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 14px; align-items: start; }
+.sb-panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+.sb-panel fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 0 0 12px; padding: 8px 12px 10px; }
+.sb-panel legend { padding: 0 6px; color: var(--brass); font-family: Georgia, serif; }
+.sb-field { display: grid; grid-template-columns: 110px 1fr; gap: 8px; align-items: center; margin: 6px 0; font-size: 14px; }
+.sb-field select, .sb-field input[type=number], .sb-panel textarea, .sb-inline input[type=number] { background: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; width: 100%; }
+.sb-panel textarea { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+.sb-units { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; font-size: 13px; }
+.sb-units label { display: grid; gap: 3px; }
+.sb-inline { display: flex; align-items: center; gap: 8px; }
+.sb-inline input { min-width: 0; }
+.sb-out h3 { font-size: 18px; margin-bottom: 6px; }
+.sb-out table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+.sb-out th, .sb-out td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.sb-out pre { background: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 8px; max-height: 240px; overflow: auto; font-size: 12px; }
+.pill { display: inline-block; border-radius: 999px; padding: 1px 10px; font-size: 12px; border: 1px solid var(--line); }
+.pill.good { border-color: var(--ok); color: var(--ok); }
+.pill.bad { border-color: var(--danger); color: var(--danger); }
+@media (max-width: 980px) { .sb-grid { grid-template-columns: 1fr; } }

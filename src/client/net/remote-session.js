@@ -17,7 +17,9 @@ export class RemoteSession {
    * @param identity    from createIdentity()
    * @param hostPubKey  the host's public key as attested by the Room (invite / listing)
    */
-  constructor({ identity, name = 'Player', hostPubKey, now = () => Date.now(), resendMs = 1500 }) {
+  constructor({ identity, name = 'Player', hostPubKey, game = bannerWars, now = () => Date.now(), resendMs = 1500 }) {
+    if (game.mode !== 'turn-based') throw new Error(`RemoteSession (LogSync) supports turn-based games, not "${game.mode}".`);
+    this.game = game;
     this.identity = identity; this.name = name; this.hostPubKey = hostPubKey;
     this.now = now; this.resendMs = resendMs;
     this.transport = null;
@@ -33,9 +35,11 @@ export class RemoteSession {
     this._busy = 0;
     this._resyncAsked = -1;
     this._lastHello = 0;
+    this._ackScheduled = false;
   }
 
   get busy() { return this._busy; }
+  get path() { return (this.transport && (this.transport.path || this.transport.kind)) || null; }
   idle() { return this._queue; }
 
   subscribe(fn) { this.subs.add(fn); return () => this.subs.delete(fn); }
@@ -44,9 +48,14 @@ export class RemoteSession {
   attach(transport) {
     this.transport = transport;
     transport.onmessage = msg => this._enqueue(msg);
+    transport.onstatus = s => { if (s === 'open' && this.transport === transport) this._hello(); };
     this._resyncAsked = -1;
+    this._hello();
+  }
+
+  _hello() {
     this._lastHello = this.now();
-    transport.send({ t: 'hello', name: this.name, pubKey: this.identity.pubKey, lastRev: this.rev });
+    this.transport && this.transport.send({ t: 'hello', name: this.name, pubKey: this.identity.pubKey, lastRev: this.rev });
   }
 
   _enqueue(msg) {
@@ -96,8 +105,8 @@ export class RemoteSession {
     if (!m.started) { this._notify({ lobby: true }); return undefined; }
     if (!this.state || m.fromRev === 0 && this.rev > 0) {
       this.config = m.config; this.started = true;
-      this.state = bannerWars.initial(m.config);
-      this.digest = bannerWars.digest(this.state);
+      this.state = this.game.initial(m.config);
+      this.digest = this.game.digest(this.state);
       this.rev = 0;
     }
     if (m.fromRev > this.rev) { this._askResync(); return undefined; }
@@ -120,8 +129,20 @@ export class RemoteSession {
       applied++;
     }
     // Always acknowledge, even for duplicates, so the host stops retransmitting.
-    this.transport && this.transport.send({ t: 'ack', rev: this.rev });
+    this._scheduleAck();
     return undefined;
+  }
+
+  /** One cumulative ack per burst of messages instead of one per message. */
+  _scheduleAck() {
+    if (this._ackScheduled) return;
+    this._ackScheduled = true;
+    this._busy++;
+    setTimeout(() => {
+      this._ackScheduled = false;
+      this.transport && this.transport.send({ t: 'ack', rev: this.rev });
+      this._busy--;
+    }, 0);
   }
 
   async _verifyAndApply(s) {
@@ -137,8 +158,8 @@ export class RemoteSession {
       }
     }
     let next;
-    try { next = bannerWars.apply(this.state, s.action, s.by); } catch (e) { this._setFault(`Illegal step ${s.rev}: ${e.message}`); return false; }
-    if (bannerWars.digest(next) !== s.digest) { this._setFault(`Desync at step ${s.rev}.`); return false; }
+    try { next = this.game.apply(this.state, s.action, s.by); } catch (e) { this._setFault(`Illegal step ${s.rev}: ${e.message}`); return false; }
+    if (this.game.digest(next) !== s.digest) { this._setFault(`Desync at step ${s.rev}.`); return false; }
     this.state = next; this.digest = s.digest; this.rev = s.rev; this.epoch = s.epoch;
     if (s.by === this.seat) this.pending.delete(s.intentId);
     this._notify({ action: s.action, step: s });
@@ -151,7 +172,7 @@ export class RemoteSession {
     if (!this.state || this.seat === null) return { ok: false, error: 'The game has not started.' };
     const { by, ...a } = action;
     if (by !== undefined && by !== this.seat) return { ok: false, error: 'You can only act for your own seat.' };
-    const v = bannerWars.validate(this.state, a, this.seat);
+    const v = this.game.validate(this.state, a, this.seat);
     if (!v.ok) return v;
     const intentId = `${this.seat}:${++this._n}:${(crypto.getRandomValues(new Uint32Array(1))[0]).toString(36)}`;
     this._busy++;
@@ -167,8 +188,7 @@ export class RemoteSession {
   tick() {
     const t = this.now();
     if ((!this.started || this.seat === null) && this.transport && t - this._lastHello >= this.resendMs) {
-      this._lastHello = t;
-      this.transport.send({ t: 'hello', name: this.name, pubKey: this.identity.pubKey, lastRev: this.rev });
+      this._hello();
     }
     for (const p of this.pending.values()) {
       if (t - p.sentAt >= this.resendMs) { p.sentAt = t; this.transport && this.transport.send(p.msg); }

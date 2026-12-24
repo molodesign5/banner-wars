@@ -24,4 +24,4 @@ http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
     res.end(data);
   });
-}).listen(port, '127.0.0.1', () => console.log(`Banner Wars running at http://localhost:${port}`));
+}).listen(port, '127.0.0.1', () => console.log(`Banner Wars running at http://localhost:${port}\nSandbox (battles and mini-games on their own): http://localhost:${port}/sandbox.html`));

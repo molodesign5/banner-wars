@@ -1,0 +1,100 @@
+{
+  "units": {
+    "score": 1,
+    "comments": [
+      {
+        "text": "infantry is ok, cavalry looks bad, artillery could be better",
+        "t": 1797871671685
+      },
+      {
+        "text": "still cavalery not great, artilley also could be better",
+        "t": 1797872525651
+      },
+      {
+        "text": "a bit better, cavalery make the horse more on profile with rider on top",
+        "t": 1797873200525
+      }
+    ]
+  },
+  "map": {
+    "score": 2,
+    "comments": [
+      {
+        "text": "there is something here, replace railway with path, maybe could make bigger / nicer svg",
+        "t": 1797871718777
+      },
+      {
+        "text": "ok",
+        "t": 1797872535386
+      },
+      {
+        "text": "keep as is",
+        "t": 1797873209053
+      }
+    ]
+  },
+  "map-hex": {
+    "score": 3,
+    "comments": [
+      {
+        "text": "very nice one, hex grids should be retained, inside should have the tiles like in carcassone, maybe we could even let player decide on which tile to add at the beginning to create the map. Coherency has to be there",
+        "t": 1797871771127
+      },
+      {
+        "text": "Great, although no need to show the T number visually",
+        "t": 1797872555704
+      },
+      {
+        "text": "keep",
+        "t": 1797873216388
+      }
+    ]
+  },
+  "map-dark": {
+    "score": -6,
+    "comments": [
+      {
+        "text": "not great, colour interesting aside from that, it is not very playable, I like the idea dark fantasy though",
+        "t": 1797871799672
+      },
+      {
+        "text": "give up on that",
+        "t": 1797872561569
+      }
+    ]
+  },
+  "battle": {
+    "score": 3,
+    "comments": [
+      {
+        "text": "that's the original battleboard I think, maybe tiles can be a bit revisited. In the future it will be possible to choose between: automatic, turn based or real time",
+        "t": 1797871867884
+      },
+      {
+        "text": "ok",
+        "t": 1797872569323
+      },
+      {
+        "text": "keep",
+        "t": 1797873222283
+      }
+    ]
+  },
+  "creatures": {
+    "score": 3,
+    "comments": [
+      {
+        "text": "MAge, griffin rider and dragon should be changed scout as well",
+        "t": 1797871904537
+      },
+      {
+        "text": "Great mage and dragon, griffin rider and scout are still weird",
+        "t": 1797872594366
+      },
+      {
+        "text": "keep",
+        "t": 1797873230555
+      }
+    ]
+  }
+}

@@ -136,11 +136,15 @@ Mini-games are single-player runs verified by replay, so Banner Wars stays entir
 | `src/client/net/identity.js` | server-signed certificate and session token (port from checkers); key generation itself is in `crypto.js` |
 | `src/client/net/signal.js` | encrypted mailbox rendezvous with trickle ICE (port) |
 | `src/client/net/transport.js` (**done**) | Transport contract + in-memory loopback with loss, drop-link and tamper hooks |
-| `src/client/net/webrtc.js`, `relay.js`, `fallback.js` | real transports and path selection state machine |
+| `src/client/net/relay.js` (**done**) | `RoomClient`, `RelayClientTransport`, `RelayHostHub` |
+| `src/shared/room-core.js` (**done**) | relay room logic: challenge-response auth, routing rules, limits, retention |
+| `src/client/net/signal.js`, `src/shared/seal.js` (**done**) | identity-bound ephemeral ECDH + AES-GCM encrypted signalling |
+| `src/client/net/webrtc.js` (**done**) | `WebRtcLink`: RTCPeerConnection + ordered data channel, trickle ICE, fragmentation |
+| `src/client/net/fallback.js` (**done**) | `FallbackClientTransport`, `FallbackPeerTransport`: relay first, WebRTC upgrade, fallback, retries |
 | `src/client/net/host-session.js` (**done**) | authority: validates, signs, appends, broadcasts, retransmits, drives AI seats |
 | `src/client/net/remote-session.js` (**done**) | client: signs intents, verifies every step, resumes by rev, same `Session` interface |
 | `src/client/net/lobby.js` | `LobbyProvider` interface plus Lobby DO client |
-| `worker/` | Hono routes, Room DO (seats, mailbox, relay, retention), Lobby DO |
+| `worker/` (**Room done**) | Worker entry + Room DO (auth, relay, retention); Lobby DO still to do. Plain `fetch` routing for now; Hono + Zod later |
 
 `session.js` already defines the seam: the UI only uses `state`, `dispatch`, `subscribe`.
 
@@ -155,8 +159,8 @@ Mini-games are single-player runs verified by replay, so Banner Wars stays entir
 
 1. **Done:** `GameDefinition` adapter, replay and digest tests.
 2. **Done:** `HostSession` / `RemoteSession` over the in-memory loopback transport, with intent and step signing, digest chain checks, retransmission, reconnect by key and tamper detection (`npm run test:net`).
-3. Room DO as dumb relay: `RelayTransport` end to end. This alone gives working online play on every network.
-4. Encrypted signalling with trickle ICE, `WebRtcTransport`, then `FallbackTransport` with upgrade retry.
+3. **Done:** Room DO as dumb relay (`worker/`, `room-core.js`, `relay.js`). Tested in memory and inside workerd. This alone gives working online play on every network.
+4. **Done:** encrypted signalling with trickle ICE (`signal.js`, `seal.js`), `WebRtcLink` (`webrtc.js`), and the relay-first path selection with background upgrade, seamless fallback and retry with backoff (`fallback.js`). Tested with a failure-injecting fake (`npm run test:rtc`) and with a real WebRTC stack (`npm run test:webrtc`).
 5. Lobby DO (decided) and lobby UI: create, public list, invite link, quick match, seats, AI fill.
 6. Reconnect and resume (`hello{lastRev}`), turn timer, host-drop pause.
 7. Host migration with epochs; optional encrypted snapshot.
@@ -180,9 +184,33 @@ Known gaps, by design for this step:
 - **Large logs:** sync sends 200 steps per chunk; a full game is around 1,000 to 2,000 steps, which is fine, but snapshots with a digest checkpoint would shorten late joins.
 - **Performance:** about 5 to 6 ms per signed and verified step across three peers in Node; a full 1,100-step game took ~6 s of crypto in tests. Real play issues far fewer steps per second, but AI-heavy turns (many steps in a burst) should be batched or signed in bulk later.
 
-## 13. Risks and open questions
+## 13. What step 3 added
+
+- **Room-authenticated identity.** Each WebSocket proves its key with a one-time challenge; the Room publishes the authenticated peer list. `RelayHostHub` passes each peer's authenticated key to the host transport, and `HostSession` refuses a `hello` whose key differs from it. This closes the "someone claims another player's key" gap on the relay path.
+- **Star routing enforced by the Room**: clients can only address the host; the host can address one client or everyone.
+- **Presence**: clients are told when the host goes offline or returns and re-handshake automatically; the host sees peers leave and rejoin (same key, new peer id, seat reclaimed).
+- **Traffic shaping**: the host coalesces signed steps into fewer messages, clients coalesce acks, and the Room gives the host a larger rate budget than clients because it fans state out to everyone.
+- **Tested** in memory (auth, routing, full games, reconnect, host drop, retention) and in the real Workers runtime via Miniflare (room creation, auth, relay both ways, capacity, impostor host key, host-offline notice).
+- **Not yet covered**: hibernation restore against a real eviction, `wrangler deploy` against a live account, payload encryption (optional, see `worker/README.md`), seat-table attestation by the Room (the peer list gives the raw material).
+
+## 14. What step 4 added
+
+**Design: relay first, WebRTC as an upgrade.** A joining client is playing within one round trip over the relay; the host (always the offerer) negotiates a direct channel in the background. Both paths stay valid for the same session: the protocol is idempotent (revision numbers, intent ids, cumulative acks), so sending on either path is safe and switching needs no handshake.
+
+- **Encrypted signalling.** Each negotiation (`sid`) does an ephemeral ECDH exchange where each side signs its ephemeral key with its long-term identity key, bound to the `sid` and the intended peer. The Room cannot substitute a key without failing verification. SDP and ICE candidates (which reveal IP addresses) then travel as AES-GCM boxes; the Room sees only opaque payloads.
+- **Trickle ICE** over the relay, so there is no gathering wait. The host starts offering as soon as a peer says hello.
+- **Fallback and recovery.** If the direct channel fails or drops, traffic moves to the relay immediately and the host retries with backoff (default 2 s, 6 s, 15 s, 30 s, 60 s, up to 5 attempts); the client can also ask for a retry (`rtc.want`). A host that returns to the Room causes clients to drop their old direct link and rebuild it.
+- **Mixed paths** work: each client has its own path in the same game. `host.paths()` and `session.path` expose them for UI.
+- **Message size.** Data channels get fragmentation (15 KB frames, up to ~1.8 MB per logical message) so late-join syncs and big mini-game logs cross every browser's SCTP limit. Absurd messages are refused.
+- **ICE servers** come from `GET /api/ice` on the Worker (public STUN today; plug in your TURN credential minting there). `fetchIceServers(url)` is the client helper.
+
+Tests: encrypted-box properties; the man-in-the-middle and wrong-identity cases; fragmentation; full games on WebRTC, on a blocked network (relay only, with retries), across a mid-game drop and recovery, with mixed paths, junk signalling, and a host that returns. The real-stack test (werift) opened genuine ICE/DTLS/SCTP channels in about 0.2 s on localhost and carried 150 turns with zero relay traffic.
+
+Not yet covered: behaviour in real browsers and across real NATs (needs TURN credentials and a deployed Worker), mobile/background-tab throttling, bandwidth back-pressure on slow links, and ICE restart for network changes (today a dead channel falls back to the relay and re-negotiates from scratch).
+
+## 15. Risks and open questions
 
 - **Host tab throttling**: background tabs throttle timers; run timers from timestamps and warn the host. A mobile host is the weakest case, which is why migration matters.
 - **Host trust**: signed intents and a signed log give tamper evidence, not prevention. Acceptable for friends/casual play; revisit if ranked play is planned.
 - **Identity**: anonymous keys per browser mean seat reclaim after clearing storage is impossible; the account upgrade path (ref 5.3) would fix this.
-- **Open decision**: none right now. Next up is step 3, the Room DO as a dumb relay (`RelayTransport`).
+- **Open decision**: none right now. Next up is step 5: the lobby (Lobby Durable Object, lobby UI, join links) so the browser game can create and join rooms.

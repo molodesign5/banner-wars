@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Banner Wars sandbox</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23173b4b'/%3E%3Cpath d='M9 5v22M9 7h15l-4 5 4 5H9' fill='%23d9a441' stroke='%23d9a441' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <header id="topbar">
+      <h1>Banner Wars <small class="muted">sandbox</small></h1>
+      <div class="muted" style="flex:1 1 300px">Run a battle or a mini-game on its own, with any setup, using the same engines and views as the real game.</div>
+      <div class="top-actions"><a class="btn" href="index.html">Back to the game</a></div>
+    </header>
+
+    <div class="tabs" role="tablist">
+      <button class="btn tab active" data-tab="battle" role="tab">Battle</button>
+      <button class="btn tab" data-tab="mini" role="tab">Mini-games</button>
+    </div>
+
+    <section id="tab-battle" class="sb-grid">
+      <form id="battleForm" class="sb-panel" autocomplete="off">
+        <label class="sb-field">Scenario
+          <select id="b-preset"></select>
+        </label>
+        <fieldset>
+          <legend>Attackers</legend>
+          <div class="sb-units">
+            <label>Infantry <input type="number" id="a-i" min="0" max="40" value="8"></label>
+            <label>Cavalry <input type="number" id="a-c" min="0" max="40" value="0"></label>
+            <label>Artillery <input type="number" id="a-a" min="0" max="40" value="0"></label>
+          </div>
+          <label class="sb-field">Strength <select id="b-atthp"><option value="1">100%</option><option value="0.85">85% (after a failed Citadel Raid)</option></select></label>
+          <label class="sb-field">Controlled by <select id="b-ctrlA"><option value="human">Human</option><option value="ai">Computer</option></select></label>
+        </fieldset>
+        <fieldset>
+          <legend>Defenders</legend>
+          <div class="sb-units">
+            <label>Infantry <input type="number" id="d-i" min="0" max="40" value="8"></label>
+            <label>Cavalry <input type="number" id="d-c" min="0" max="40" value="0"></label>
+            <label>Artillery <input type="number" id="d-a" min="0" max="40" value="0"></label>
+          </div>
+          <label class="sb-field">Strength <select id="b-defhp"><option value="1">100%</option><option value="0.7">70% (after a good Citadel Raid)</option></select></label>
+          <label class="sb-field">Controlled by <select id="b-ctrlD"><option value="ai">Computer</option><option value="human">Human</option></select></label>
+        </fieldset>
+        <fieldset>
+          <legend>Battlefield</legend>
+          <label class="sb-field">Terrain <select id="b-terrain"><option>plain</option><option>forest</option><option>hill</option><option>river</option></select></label>
+          <label class="sb-field"><span><input type="checkbox" id="b-fortress"> Fortress (defenders take 15% less damage)</span></label>
+          <label class="sb-field">Seed <span class="sb-inline"><input type="number" id="b-seed" value="1"><button type="button" class="btn small" id="b-rand">Random</button></span></label>
+          <label class="sb-field">Computer speed <select id="b-speed"><option value="normal">Normal</option><option value="fast">Fast</option><option value="instant">Instant</option></select></label>
+        </fieldset>
+        <div class="btns">
+          <button type="submit" class="btn primary">Start battle</button>
+          <button type="button" class="btn" id="b-quick">Auto-resolve once</button>
+        </div>
+        <div class="sb-inline" style="margin-top:10px">
+          <label>Run <input type="number" id="b-n" value="300" min="10" max="5000" style="width:80px"> battles</label>
+          <button type="button" class="btn" id="b-stats">Computer vs computer stats</button>
+        </div>
+        <details style="margin-top:12px"><summary>Scenario JSON (copy to reproduce a bug)</summary>
+          <textarea id="b-json" rows="9" spellcheck="false"></textarea>
+          <div class="btns"><button type="button" class="btn small" id="b-load">Load JSON</button></div>
+        </details>
+      </form>
+      <div id="battleOut" class="sb-panel"><p class="muted">Pick a scenario and press <b>Start battle</b>, or run statistics to compare setups.</p></div>
+    </section>
+
+    <section id="tab-mini" class="sb-grid" hidden>
+      <form id="miniForm" class="sb-panel" autocomplete="off">
+        <label class="sb-field">Mini-game
+          <select id="m-game"><option value="rail">Rail Dash</option><option value="citadel">Citadel Raid</option></select>
+        </label>
+        <label class="sb-field">Seed <span class="sb-inline"><input type="number" id="m-seed" value="1"><button type="button" class="btn small" id="m-rand">Random</button></span></label>
+        <div id="m-rewards" class="muted"></div>
+        <div class="btns">
+          <button type="submit" class="btn primary">Play it</button>
+          <button type="button" class="btn" id="m-bot">Run the bot</button>
+          <button type="button" class="btn" id="m-idle">Run with no input</button>
+          <button type="button" class="btn" id="m-course">Show the course</button>
+        </div>
+        <div class="sb-inline" style="margin-top:10px">
+          <label>Bot over <input type="number" id="m-n" value="100" min="5" max="2000" style="width:80px"> seeds</label>
+          <button type="button" class="btn" id="m-stats">Statistics</button>
+        </div>
+        <details style="margin-top:12px" open><summary>Replay an input log (verification, as the host does)</summary>
+          <textarea id="m-json" rows="7" spellcheck="false" placeholder='[[12,"j"],[40,"a"]]'></textarea>
+          <div class="btns"><button type="button" class="btn small" id="m-replay">Replay log</button></div>
+        </details>
+      </form>
+      <div id="miniOut" class="sb-panel"><p class="muted">Play it yourself, or let the bot run it. Every run is replayed through the verifier, exactly as the host does in a real game.</p></div>
+    </section>
+  </div>
+  <div id="toast" role="status" hidden></div>
+  <script type="module" src="src/client/sandbox.js"></script>
+</body>
+</html>

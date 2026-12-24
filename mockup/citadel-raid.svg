@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 260" width="720" height="260" role="img" aria-label="Citadel Raid mini-game mockup">
+  <defs>
+    <linearGradient id="sky2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1f3a"/><stop offset="1" stop-color="#0f1a2a"/></linearGradient>
+  </defs>
+  <rect width="720" height="260" fill="url(#sky2)"/>
+  <!-- floor -->
+  <rect y="195" width="720" height="65" fill="#2a2433"/>
+  <rect y="195" width="720" height="6" fill="#4a3a5a"/>
+  <!-- wall -->
+  <rect y="0" width="720" height="60" fill="#1a1422"/>
+  <rect y="54" width="720" height="6" fill="#3a2a4a"/>
+  <!-- spikes -->
+  <g fill="#7a3a3a">
+    <polygon points="230,195 247,165 264,195"/>
+    <polygon points="264,195 281,165 298,195"/>
+  </g>
+  <!-- barrel -->
+  <rect x="380" y="163" width="26" height="32" rx="4" fill="#6a4a2a" stroke="#0a1218" stroke-width="2"/>
+  <ellipse cx="393" cy="163" rx="13" ry="4" fill="#8a6a3a"/>
+  <!-- guard -->
+  <g transform="translate(520,115)">
+    <circle cx="12" cy="12" r="9" fill="#3d86d8" stroke="#0a1218" stroke-width="2"/>
+    <rect x="4" y="22" width="16" height="30" rx="3" fill="#3d86d8" stroke="#0a1218" stroke-width="2"/>
+    <rect x="0" y="30" width="6" height="20" rx="2" fill="#0a1218"/>
+    <rect x="20" y="30" width="6" height="20" rx="2" fill="#0a1218"/>
+    <rect x="26" y="26" width="4" height="26" rx="1" fill="#c0c0c0"/>
+  </g>
+  <!-- player -->
+  <g transform="translate(120,145)">
+    <circle cx="9" cy="8" r="7" fill="#f2ecd8" stroke="#0a1218" stroke-width="2"/>
+    <rect x="0" y="16" width="18" height="22" rx="3" fill="#d2473f" stroke="#0a1218" stroke-width="2"/>
+    <rect x="-2" y="38" width="7" height="12" rx="2" fill="#0a1218"/>
+    <rect x="13" y="38" width="7" height="12" rx="2" fill="#0a1218"/>
+  </g>
+  <!-- attack slash -->
+  <path d="M140,150 Q175,120 210,150" fill="none" stroke="#f4c658" stroke-width="4" stroke-linecap="round"/>
+  <text x="175" y="118" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" font-weight="700" fill="#f4c658">ATTACK</text>
+  <!-- HUD -->
+  <text x="16" y="24" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#f2ecd8">Citadel Raid</text>
+  <text x="16" y="44" font-family="system-ui,sans-serif" font-size="12" fill="#f4c658">Lives: ♥♥♥   Kills: 1   Progress 48%</text>
+  <rect x="16" y="52" width="200" height="6" rx="3" fill="rgba(255,255,255,0.15)"/>
+  <rect x="16" y="52" width="96" height="6" rx="3" fill="#f4c658"/>
+  <text x="704" y="24" text-anchor="end" font-family="system-ui,sans-serif" font-size="11" fill="rgba(242,236,216,0.6)">Jump: Space · Attack: X</text>
+</svg>

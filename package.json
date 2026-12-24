@@ -6,11 +6,28 @@
   "private": true,
   "scripts": {
     "start": "node tools/serve.js",
-    "test": "node tools/sim-test.mjs && node tools/net-test.mjs",
+    "test": "node tools/sim-test.mjs && node tools/net-test.mjs && node tools/relay-test.mjs && node tools/rtc-test.mjs && node tools/bench-test.mjs",
     "test:net": "node tools/net-test.mjs",
-    "test:rules": "node tools/sim-test.mjs"
+    "test:rules": "node tools/sim-test.mjs",
+    "test:relay": "node tools/relay-test.mjs",
+    "test:worker": "node tools/worker-test.mjs",
+    "dev:worker": "npx wrangler dev",
+    "deploy:worker": "npx wrangler deploy",
+    "test:rtc": "node tools/rtc-test.mjs",
+    "test:webrtc": "node tools/webrtc-real-test.mjs",
+    "test:bench": "node tools/bench-test.mjs",
+    "test:ui": "node tools/ui-smoke-game.mjs && node tools/ui-smoke-views.mjs && node tools/ui-smoke-sandbox.mjs",
+    "sandbox": "node tools/serve.js",
+    "bench:battle": "node tools/battle-cli.mjs --scenario all",
+    "bench:minigame": "node tools/minigame-cli.mjs"
   },
   "engines": {
     "node": ">=18"
+  },
+  "devDependencies": {
+    "jsdom": "^26.1.0",
+    "miniflare": "^4.0.0",
+    "werift": "^0.22.0",
+    "wrangler": "^4.0.0"
   }
 }

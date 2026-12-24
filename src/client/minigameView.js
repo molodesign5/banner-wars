@@ -5,7 +5,19 @@ import { Runner, GAMES } from '../shared/minigames.js';
 
 const W = 720, H = 360, GY = 270, PX = 150;
 
+let activeRun = null;
+
+/**
+ * Plays one mini-game and resolves with { inputs, result }.
+ * Only one run can be active: calling it again while a run is in progress returns the same promise
+ * instead of starting a second run on top of the first.
+ */
 export function playMinigame({ game, seed, color = '#d2473f' }) {
+  if (activeRun) return activeRun;
+  // The control that started the run (e.g. a "Play" button) must not keep keyboard focus: Space and
+  // Enter are game keys, and on a focused button they would "click" it again and restart the run.
+  const focused = document.activeElement;
+  if (focused && focused !== document.body && typeof focused.blur === 'function') focused.blur();
   const root = document.getElementById('miniOverlay');
   const canvas = root.querySelector('#miniCanvas');
   const ctx = canvas.getContext('2d');
@@ -18,7 +30,7 @@ export function playMinigame({ game, seed, color = '#d2473f' }) {
   btnA.hidden = !g.canAttack;
   root.hidden = false;
 
-  return new Promise(resolve => {
+  activeRun = new Promise(resolve => {
     const runner = new Runner(game, seed);
     const inputs = [];
     let pend = { j: false, a: false };
@@ -26,24 +38,32 @@ export function playMinigame({ game, seed, color = '#d2473f' }) {
     const STEP = 1000 / 60;
 
     const press = k => { pend[k] = true; };
+    const JUMP = ['Space', 'ArrowUp', 'KeyW'], ATTACK = ['KeyX', 'KeyZ', 'Enter', 'KeyJ'];
     const onKey = e => {
+      const isGameKey = JUMP.includes(e.code) || ATTACK.includes(e.code);
+      if (!isGameKey) return;
+      e.preventDefault(); e.stopPropagation();   // never let a game key activate a button or scroll the page
       if (e.repeat) return;
-      if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) { press('j'); e.preventDefault(); }
-      if (['KeyX', 'KeyZ', 'Enter', 'KeyJ'].includes(e.code)) { press('a'); e.preventDefault(); }
+      if (JUMP.includes(e.code)) press('j'); else press('a');
     };
+    // Space activates a focused button on key *release*, so the release must be swallowed too.
+    const onKeyUp = e => { if (JUMP.includes(e.code) || ATTACK.includes(e.code)) { e.preventDefault(); e.stopPropagation(); } };
     const onJump = e => { e.preventDefault(); press('j'); };
     const onAtk = e => { e.preventDefault(); press('a'); };
     const btnJ = root.querySelector('#miniJump');
-    window.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('keyup', onKeyUp, true);
     btnJ.addEventListener('pointerdown', onJump);
     btnA.addEventListener('pointerdown', onAtk);
 
     function cleanup() {
       cancelAnimationFrame(raf);
-      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('keyup', onKeyUp, true);
       btnJ.removeEventListener('pointerdown', onJump);
       btnA.removeEventListener('pointerdown', onAtk);
       root.hidden = true;
+      activeRun = null;
     }
 
     function loop(now) {
@@ -65,6 +85,7 @@ export function playMinigame({ game, seed, color = '#d2473f' }) {
     }
     raf = requestAnimationFrame(loop);
   });
+  return activeRun;
 }
 
 // ------------------------------------------------------------------------------------------------

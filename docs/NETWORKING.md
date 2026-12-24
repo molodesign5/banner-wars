@@ -122,9 +122,59 @@ Because every client holds the full signed log, recovery is straightforward:
 
 Edge: if no human peer holds the log (everyone else left), the game ends or resumes from a local checkpoint when the host returns (section 1: local-first checkpoint).
 
-## 8. Real-time? Not needed here
+## 8. Play modes: turn-based, real-time, "automatic"
 
-Mini-games are single-player runs verified by replay, so Banner Wars stays entirely in the turn-based `LogSync` model (ref 4). Cursor/hover sharing or live spectating of a mini-game can use unreliable channels later without changing the rules.
+Your reference doc (ref 4) names two sync strategies: **`LogSync`** (turn-based: an ordered log of moves) and **`TickSync`** (real-time: input streams with tick ids and snapshots). It does not define "automatic". Banner Wars should not be locked to one mode, so this section separates what is mode-independent from what is not, and lists the readings of "automatic" I am designing for. **Open question for you at the end.**
+
+### 8.1 Layers: what is shared and what changes per mode
+
+| Layer | Turn-based (today) | Real-time | "Automatic" | Shared? |
+|---|---|---|---|---|
+| Identity, signatures, Turnstile, rate limits | yes | yes | yes | **shared** |
+| Lobby, rooms, invite links, presence, chat | yes | yes | yes | **shared** |
+| Signalling, TURN, relay fallback, path selection | yes | yes | yes | **shared** (needs a second, unreliable channel for real-time) |
+| Authority (who owns the truth) | host browser | host browser or headless host | host browser or headless host | **pluggable** |
+| Sync strategy | `LogSync` (implemented) | `TickSync` (not built) | `LogSync` + a driver | **per game** |
+| Step producers ("drivers") | humans, AI seats, neutrals | players' input streams | timers, AI takeover, auto-resolve | **per room policy** |
+
+The key idea: **authority, sync strategy and drivers are three independent choices**, not three separate multiplayer stacks.
+
+### 8.2 Reading "automatic" (design covers all three; tell me which you mean)
+
+1. **Automatic progression** (a driver): the game moves on without a human acting. Turn timers that auto-end a turn, AI takeover for an absent or AFK seat, auto-resolved battles, neutral forces, idle/AI-only rooms. This fits the host-browser model and `LogSync` as is: the host is simply another producer of steps (it already drives AI and neutral seats via `runAi`). Needed pieces: a timer policy in `HostSession` (planned for build step 6) and AI takeover on timeout. Cheap.
+2. **Asynchronous / persistent games**: turns may be hours or days apart and the game advances while nobody is online. A browser host that closes its tab cannot be the authority, so this needs an **always-on host**. The shared rules are isomorphic, so the same `HostSession` can run inside a Durable Object ("headless host") with its own signing key, alarms for timers, and the same signed, verifiable step log. This is a deliberate, opt-in exception to "the server is not the source of truth" for that room type, and is the largest architectural decision in this section.
+3. **Automatic matchmaking / seat filling**: quick match, auto-fill with AI, auto-rematch. This is lobby logic (Lobby Durable Object, step 5), independent of sync.
+
+### 8.3 Real-time (`TickSync`) sketch
+
+What would change, and what already helps:
+
+- **Unit of sync:** input events (signed, with tick number) to the authority; authoritative state snapshots or deltas back at a fixed rate (for example 20 to 30 Hz), plus reliable events for rare things.
+- **Channels:** needs an **unordered, unreliable** data channel for inputs and snapshots (`ordered:false, maxRetransmits:0`) next to the reliable one. The relay (WebSocket/TCP) cannot provide that and adds head-of-line blocking, so real-time rooms should treat the relay as a degraded mode (lower tick rate, bigger input delay) and say so in the UI.
+- **Authority:** deterministic lockstep (all peers simulate the same inputs; fits the existing deterministic-engine style) or host-authoritative snapshots. Both can run in a browser host for casual play; a competitive mode would use a headless host.
+- **Host cost:** a browser host simulating and broadcasting for 6 players at 20 to 30 Hz is feasible for small games but is the weakest link (tab throttling, mobile). Headless host (Durable Object, single-threaded per room, fits tick loops) is the production answer.
+- **Cheat resistance:** signed inputs plus host-authoritative simulation; the existing replay-verification idea carries over (the host re-simulates).
+- **Reusable as is:** everything in the first three rows of the table above, `GameDefinition`, deterministic RNG, digests (used as periodic checksums), identity and signatures.
+- **Needs replacing:** the ordered log with cumulative acks (`LogSync`), the full-log catch-up, the "one ordered channel per client" assumption in `WebRtcLink`.
+
+A practical first real-time feature that needs no new stack: **simultaneous mini-games**. Today a mini-game is one player's run, verified by replaying inputs. A live race where everyone runs Rail Dash at the same moment can stream each player's recorded inputs as "ghosts" over the existing channels, while the result is still verified by replay. That gives a real-time feel inside a turn-based game.
+
+### 8.4 Seams already in the code (this step)
+
+- **Game settings chosen at start travel in the config.** `battleMode` (`'manual' | 'auto'`, the "auto-resolved battles" choice) is part of the host's final config, so every peer replays the same game. In auto mode a battle is resolved inside the ATTACK step by the deterministic engine; no extra steps or messages are needed.
+
+- `GameDefinition.mode` (`'turn-based' | 'real-time'`), now enforced: `HostSession` and `RemoteSession` take a `game` option (default Banner Wars) and **refuse** a mode they do not implement with a clear error, instead of misbehaving.
+- The sessions no longer import Banner Wars. A second, unrelated game (race to 10) runs through the same signed host/client code in `npm run test:net`, which is the proof that the sync layer is game-agnostic.
+- `GameDefinition.ai` is the hook for AI/neutral seats, so drivers are game-supplied rather than hard-coded.
+- Clocks are injected (`now`) and retransmission is driven by `tick()`, so timers (turn timers, alarms in a Durable Object) can drive the same code.
+
+### 8.5 Seams to add when each mode is built
+
+| For | Add |
+|---|---|
+| Automatic progression | `HostSession` option `turnTimer: { ms, onTimeout: 'ai' \| 'skip' }`, using the injected clock; AFK seats flagged in the seat table (clients can verify the flag change is host-signed) |
+| Async / persistent | `HeadlessHost` wrapper that runs `HostSession` in the Room Durable Object with an alarm-driven `tick()`, a DO-held signing key published at room creation, and persistence of config + step log in DO storage; clients then treat the DO's key as `hostPubKey` (no client changes) |
+| Real-time | `channel` option on `Transport.send(msg, { channel: 'reliable' \| 'unreliable' })`; a second data channel in `WebRtcLink`; `TickHost` / `TickClient` implementing the same Session interface; snapshot/checkpoint messages using `digest` |
 
 ## 9. Mapping onto this repository
 
@@ -136,11 +186,15 @@ Mini-games are single-player runs verified by replay, so Banner Wars stays entir
 | `src/client/net/identity.js` | server-signed certificate and session token (port from checkers); key generation itself is in `crypto.js` |
 | `src/client/net/signal.js` | encrypted mailbox rendezvous with trickle ICE (port) |
 | `src/client/net/transport.js` (**done**) | Transport contract + in-memory loopback with loss, drop-link and tamper hooks |
-| `src/client/net/webrtc.js`, `relay.js`, `fallback.js` | real transports and path selection state machine |
+| `src/client/net/relay.js` (**done**) | `RoomClient`, `RelayClientTransport`, `RelayHostHub` |
+| `src/shared/room-core.js` (**done**) | relay room logic: challenge-response auth, routing rules, limits, retention |
+| `src/client/net/signal.js`, `src/shared/seal.js` (**done**) | identity-bound ephemeral ECDH + AES-GCM encrypted signalling |
+| `src/client/net/webrtc.js` (**done**) | `WebRtcLink`: RTCPeerConnection + ordered data channel, trickle ICE, fragmentation |
+| `src/client/net/fallback.js` (**done**) | `FallbackClientTransport`, `FallbackPeerTransport`: relay first, WebRTC upgrade, fallback, retries |
 | `src/client/net/host-session.js` (**done**) | authority: validates, signs, appends, broadcasts, retransmits, drives AI seats |
 | `src/client/net/remote-session.js` (**done**) | client: signs intents, verifies every step, resumes by rev, same `Session` interface |
 | `src/client/net/lobby.js` | `LobbyProvider` interface plus Lobby DO client |
-| `worker/` | Hono routes, Room DO (seats, mailbox, relay, retention), Lobby DO |
+| `worker/` (**Room done**) | Worker entry + Room DO (auth, relay, retention); Lobby DO still to do. Plain `fetch` routing for now; Hono + Zod later |
 
 `session.js` already defines the seam: the UI only uses `state`, `dispatch`, `subscribe`.
 
@@ -155,8 +209,8 @@ Mini-games are single-player runs verified by replay, so Banner Wars stays entir
 
 1. **Done:** `GameDefinition` adapter, replay and digest tests.
 2. **Done:** `HostSession` / `RemoteSession` over the in-memory loopback transport, with intent and step signing, digest chain checks, retransmission, reconnect by key and tamper detection (`npm run test:net`).
-3. Room DO as dumb relay: `RelayTransport` end to end. This alone gives working online play on every network.
-4. Encrypted signalling with trickle ICE, `WebRtcTransport`, then `FallbackTransport` with upgrade retry.
+3. **Done:** Room DO as dumb relay (`worker/`, `room-core.js`, `relay.js`). Tested in memory and inside workerd. This alone gives working online play on every network.
+4. **Done:** encrypted signalling with trickle ICE (`signal.js`, `seal.js`), `WebRtcLink` (`webrtc.js`), and the relay-first path selection with background upgrade, seamless fallback and retry with backoff (`fallback.js`). Tested with a failure-injecting fake (`npm run test:rtc`) and with a real WebRTC stack (`npm run test:webrtc`).
 5. Lobby DO (decided) and lobby UI: create, public list, invite link, quick match, seats, AI fill.
 6. Reconnect and resume (`hello{lastRev}`), turn timer, host-drop pause.
 7. Host migration with epochs; optional encrypted snapshot.
@@ -180,9 +234,35 @@ Known gaps, by design for this step:
 - **Large logs:** sync sends 200 steps per chunk; a full game is around 1,000 to 2,000 steps, which is fine, but snapshots with a digest checkpoint would shorten late joins.
 - **Performance:** about 5 to 6 ms per signed and verified step across three peers in Node; a full 1,100-step game took ~6 s of crypto in tests. Real play issues far fewer steps per second, but AI-heavy turns (many steps in a burst) should be batched or signed in bulk later.
 
-## 13. Risks and open questions
+## 13. What step 3 added
+
+- **Room-authenticated identity.** Each WebSocket proves its key with a one-time challenge; the Room publishes the authenticated peer list. `RelayHostHub` passes each peer's authenticated key to the host transport, and `HostSession` refuses a `hello` whose key differs from it. This closes the "someone claims another player's key" gap on the relay path.
+- **Star routing enforced by the Room**: clients can only address the host; the host can address one client or everyone.
+- **Presence**: clients are told when the host goes offline or returns and re-handshake automatically; the host sees peers leave and rejoin (same key, new peer id, seat reclaimed).
+- **Traffic shaping**: the host coalesces signed steps into fewer messages, clients coalesce acks, and the Room gives the host a larger rate budget than clients because it fans state out to everyone.
+- **Tested** in memory (auth, routing, full games, reconnect, host drop, retention) and in the real Workers runtime via Miniflare (room creation, auth, relay both ways, capacity, impostor host key, host-offline notice).
+- **Not yet covered**: hibernation restore against a real eviction, `wrangler deploy` against a live account, payload encryption (optional, see `worker/README.md`), seat-table attestation by the Room (the peer list gives the raw material).
+
+## 14. What step 4 added
+
+**Design: relay first, WebRTC as an upgrade.** A joining client is playing within one round trip over the relay; the host (always the offerer) negotiates a direct channel in the background. Both paths stay valid for the same session: the protocol is idempotent (revision numbers, intent ids, cumulative acks), so sending on either path is safe and switching needs no handshake.
+
+- **Encrypted signalling.** Each negotiation (`sid`) does an ephemeral ECDH exchange where each side signs its ephemeral key with its long-term identity key, bound to the `sid` and the intended peer. The Room cannot substitute a key without failing verification. SDP and ICE candidates (which reveal IP addresses) then travel as AES-GCM boxes; the Room sees only opaque payloads.
+- **Trickle ICE** over the relay, so there is no gathering wait. The host starts offering as soon as a peer says hello.
+- **Fallback and recovery.** If the direct channel fails or drops, traffic moves to the relay immediately and the host retries with backoff (default 2 s, 6 s, 15 s, 30 s, 60 s, up to 5 attempts); the client can also ask for a retry (`rtc.want`). A host that returns to the Room causes clients to drop their old direct link and rebuild it.
+- **Mixed paths** work: each client has its own path in the same game. `host.paths()` and `session.path` expose them for UI.
+- **Message size.** Data channels get fragmentation (15 KB frames, up to ~1.8 MB per logical message) so late-join syncs and big mini-game logs cross every browser's SCTP limit. Absurd messages are refused.
+- **ICE servers** come from `GET /api/ice` on the Worker (public STUN today; plug in your TURN credential minting there). `fetchIceServers(url)` is the client helper.
+
+Tests: encrypted-box properties; the man-in-the-middle and wrong-identity cases; fragmentation; full games on WebRTC, on a blocked network (relay only, with retries), across a mid-game drop and recovery, with mixed paths, junk signalling, and a host that returns. The real-stack test (werift) opened genuine ICE/DTLS/SCTP channels in about 0.2 s on localhost and carried 150 turns with zero relay traffic.
+
+Not yet covered: behaviour in real browsers and across real NATs (needs TURN credentials and a deployed Worker), mobile/background-tab throttling, bandwidth back-pressure on slow links, and ICE restart for network changes (today a dead channel falls back to the relay and re-negotiates from scratch).
+
+## 15. Risks and open questions
+
+- **"Automatic" is not yet pinned down** (section 8.2): progression driver, async/persistent play, or matchmaking. The answer decides whether a headless host (Durable Object authority) is needed.
 
 - **Host tab throttling**: background tabs throttle timers; run timers from timestamps and warn the host. A mobile host is the weakest case, which is why migration matters.
 - **Host trust**: signed intents and a signed log give tamper evidence, not prevention. Acceptable for friends/casual play; revisit if ranked play is planned.
 - **Identity**: anonymous keys per browser mean seat reclaim after clearing storage is impossible; the account upgrade path (ref 5.3) would fix this.
-- **Open decision**: none right now. Next up is step 3, the Room DO as a dumb relay (`RelayTransport`).
+- **Open decision**: none right now. Next up is step 5: the lobby (Lobby Durable Object, lobby UI, join links) so the browser game can create and join rooms.

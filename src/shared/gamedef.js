@@ -4,6 +4,7 @@
 // every peer, which is what makes the log-sync model (host appends, everyone replays) work.
 
 import { createGame, applyAction, controllerOf } from './rules.js';
+import { nextAiAction } from './ai.js';
 
 /** Canonical JSON: sorted keys, so equal values always serialise to equal strings. */
 export function canonical(v) {
@@ -47,6 +48,9 @@ export const bannerWars = {
     if (!r.ok) throw new Error(r.error);
     return r.state;
   },
+
+  /** Optional: returns one legal action for whoever must act when that seat is AI/neutral. */
+  ai: state => nextAiAction(state),
 
   outcome: state => (state.phase === 'gameover'
     ? { winner: state.winner, round: state.round }
