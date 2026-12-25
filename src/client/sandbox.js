@@ -407,6 +407,7 @@ function mountMapSandbox(sprites) {
     if (ev.key === 'r' || ev.key === 'R') {
       pendingRot = (pendingRot + 1) % 6;
       if (rotLabel) rotLabel.textContent = `Rotation: ${pendingRot} (press R)`;
+      render();
     }
   });
 

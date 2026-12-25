@@ -1,7 +1,7 @@
 // Draws the strategic hex map on a canvas and turns pointer positions into territory ids / open slots.
 
 import { TERRITORIES, MAP_W, MAP_H, NEUTRAL_COLOR } from '../shared/data.js';
-import { total, movable } from '../shared/rules.js';
+import { total, movable, peekTileTemplate } from '../shared/rules.js';
 import { drawBox, drawTile } from './drawHelpers.js';
 import { axialToPixel, hexKey, openPlacementSlots, pixelToAxial } from '../shared/hex.js';
 
@@ -72,6 +72,7 @@ export class MapView {
     this.placingTile = false;
     this.lastState = null;
     this.lastUi = null;
+    this.pendingRot = 0;
 
     this.unsubSprites = sprites?.subscribe(() => {
       if (this.lastState && this.lastUi) this.render(this.lastState, this.lastUi);
@@ -141,6 +142,9 @@ export class MapView {
     this.drawSea(ctx);
     if (this.placingTile) {
       drawPlacementSlots(ctx, this.hexes, this.hoverSlot);
+    }
+    if (this.placingTile && this.hoverSlot) {
+      this.drawGhostTile(ctx, st, this.hoverSlot, this.pendingRot);
     }
     for (const h of this.hexes) {
       this.drawTerritory(ctx, st, h, ui);
@@ -290,6 +294,58 @@ export class MapView {
       ctx.strokeStyle = 'rgba(0,0,0,0.6)';
       ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  drawGhostTile(ctx, st, slot, rot = 0) {
+    const { q, r } = slot;
+    const { x, y } = axialToPixel(q, r, HEX_R, ORIGIN_X, ORIGIN_Y);
+    const template = peekTileTemplate(st.territories, q, r);
+    const rotRad = (((rot % 6) + 6) % 6) * (Math.PI / 3);
+    const tint = st.players[st.current]?.color ?? NEUTRAL_COLOR;
+
+    ctx.save();
+    ctx.globalAlpha = 0.58;
+
+    drawBox(ctx, 'hexTile', x - HEX_BOX / 2, y - HEX_BOX / 2, HEX_BOX, HEX_BOX, this.sprites, (c) => {
+      traceHexPath(c, x, y, HEX_R);
+      c.fillStyle = tint;
+      c.fill();
+    }, tint);
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rotRad);
+    ctx.translate(-x, -y);
+
+    const terrainKey = MAP_TERRAIN_SPRITE[template.terrain];
+    if (terrainKey) {
+      drawTile(ctx, terrainKey, x - 44, y + 10, 22, this.sprites, () => {});
+    }
+    if (template.fortress) {
+      drawTile(ctx, 'fortress', x + 23, y + 9, 18, this.sprites, () => {});
+    }
+    if (template.railway) {
+      drawBox(ctx, 'caravan', x - 14, y + 23, 28, 28, this.sprites, () => {});
+    }
+    ctx.restore();
+
+    // Gold dashed rim + upright orientation pip on the active edge (0..5)
+    traceHexPath(ctx, x, y, HEX_R);
+    ctx.setLineDash([6, 5]);
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#f6cf63';
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const edgeAngle = (Math.PI / 3) * (((rot % 6) + 6) % 6);
+    const px = x + (HEX_R - 8) * Math.cos(edgeAngle);
+    const py = y + (HEX_R - 8) * Math.sin(edgeAngle);
+    ctx.beginPath();
+    ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#f6cf63';
+    ctx.fill();
+
     ctx.restore();
   }
 }

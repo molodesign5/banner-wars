@@ -12,7 +12,9 @@ import { GRID } from './mapgen.js';
 import { rnd, rndInt, pick, shuffle } from './rng.js';
 import * as B from './battle.js';
 import { simulate, rewardOf, cleanInputs } from './minigames.js';
-import { deriveHexAdjacency, hexKey, openPlacementSlots, isValidPlacement } from './hex.js';
+import { checkEdgeMatch, DEFAULT_EDGES, deriveHexAdjacency, hexKey, openPlacementSlots, isValidPlacement } from './hex.js';
+import { applyPlaceTile } from './tiles.js';
+export { DRAW_POOL, peekTileTemplate, generateHexMap } from './tiles.js';
 
 export const NEUTRAL = -1;
 export const ADJ = GRID.adj;
@@ -24,7 +26,9 @@ export const unitCost = (st, k) => Math.max(1, UNITS[k].cost - st.modifiers.disc
 
 const zero = () => ({ i: 0, c: 0, a: 0 });
 const pn = (st, id) => (id < 0 ? 'Neutral forces' : st.players[id].name);
-const tn = id => TB[id].name;
+const meta = (st, id) => (st?.territories?.[id]?.name ? st.territories[id] : TB[id]);
+const neighborsOf = (st, id) => st.adj?.[id] ?? ADJ[id] ?? [];
+const tn = (id, st) => meta(st, id)?.name ?? id;
 function log(st, msg) { st.log.push(msg); if (st.log.length > 120) st.log.shift(); }
 
 // ---------------------------------------------------------------------------------------------
@@ -253,7 +257,7 @@ function handle(st, a) {
     case 'BATTLE_END_TURN': case 'BATTLE_RETREAT': case 'BATTLE_AUTO':
       return doBattle(st, a);
     case 'PLACE_TILE':
-      return applyPlaceTile(st, action);
+      return applyPlaceTile(st, a);
     default: return 'Unknown action.';
   }
 }
@@ -291,7 +295,7 @@ function doMove(st, a, isAttack) {
   const F = st.territories[a.from], T = st.territories[a.to];
   if (!F || !T) return 'Unknown territory.';
   if (F.owner !== me) return 'The source territory is not yours.';
-  if (!ADJ[a.from].includes(a.to)) return 'Those territories are not adjacent.';
+  if (!neighborsOf(st, a.from).includes(a.to)) return 'Those territories are not adjacent.';
   if (isAttack && T.owner === me) return 'You cannot attack your own territory.';
   if (!isAttack && T.owner !== me) return 'The destination is not yours.';
   const u = cleanUnits(a.units);
@@ -314,8 +318,9 @@ function doMove(st, a, isAttack) {
     return null;
   }
   const queue = [];
-  if (TB[a.to].railway) queue.push('rail');
-  if (TB[a.to].fortress) queue.push('citadel');
+  const targetMeta = meta(st, a.to);
+  if (targetMeta.railway) queue.push('rail');
+  if (targetMeta.fortress) queue.push('citadel');
   st.pending = { from: a.from, to: a.to, attacker: me, units: u, queue, defHpMult: 1, attHpMult: 1, instant: false };
   log(st, `${p.name} attacks ${tn(a.to)} (${pn(st, T.owner)}) from ${tn(a.from)} with ${fmtUnits(u)}.`);
   advanceAttack(st);
@@ -372,8 +377,9 @@ function doMinigame(st, a, skip) {
 
 function startBattle(st) {
   const pd = st.pending, T = st.territories[pd.to];
+  const targetMeta = meta(st, pd.to);
   const b = B.createBattle({
-    attacker: pd.units, defender: T.units, terrain: TB[pd.to].terrain, fortress: TB[pd.to].fortress,
+    attacker: pd.units, defender: T.units, terrain: targetMeta.terrain, fortress: targetMeta.fortress,
     seed: rndInt(st.rng, 2 ** 31), attHpMult: pd.attHpMult, defHpMult: pd.defHpMult,
     attackerId: pd.attacker, defenderId: T.owner, territory: pd.to, from: pd.from,
     names: { A: st.players[pd.attacker].name, D: pn(st, T.owner) },
@@ -441,96 +447,4 @@ function finishBattle(st) {
   st.pending = null; st.battle = null;
   st.phase = 'main';
   checkWin(st);
-}
-
-const DRAW_POOL = [
-  { terrain: 'plain',  income: 2, fortress: false, railway: false, name: 'Greenmarch' },
-  { terrain: 'forest', income: 1, fortress: false, railway: false, name: 'Mossglade' },
-  { terrain: 'hill',   income: 2, fortress: false, railway: false, name: 'Cragwatch' },
-  { terrain: 'river',  income: 2, fortress: false, railway: false, name: 'Stoneford' },
-  { terrain: 'hill',   income: 2, fortress: true,  railway: false, name: 'Highkeep' },
-  { terrain: 'plain',  income: 3, fortress: false, railway: true,  name: 'Tradeway' },
-];
-
-// Optional rotation (0..5) is carried on the tile now so future edge-matching rules plug straight in.
-function applyPlaceTile(st, action) {
-  const { q, r, rot = 0 } = action;
-  if (!isValidPlacement(st.territories, q, r)) {
-    return 'Tile must touch an existing hex edge.';
-  }
-  if (st.tilePlacedThisTurn) {
-    return 'Already placed a tile this turn.';
-  }
-
-  const count = Object.keys(st.territories).length;
-  const hash = Math.abs((count * 73856093) ^ (q * 19349663) ^ (r * 83492791));
-  const template = DRAW_POOL[hash % DRAW_POOL.length];
-  const id = `X${count + 1}`;
-
-  st.territories[id] = {
-    id,
-    name: `${template.name} ${count - 23}`,
-    q,
-    r,
-    rot: ((rot % 6) + 6) % 6,
-    terrain: template.terrain,
-    income: template.income,
-    region: null,
-    fortress: template.fortress,
-    railway: template.railway,
-    owner: st.current,
-    units: { i: 1, c: 0, a: 0 },
-    locked: { i: 1, c: 0, a: 0 },
-  };
-
-  st.adj = deriveHexAdjacency(st.territories);
-  st.tilePlacedThisTurn = true;
-  st.lastPlacedTileId = id;
-  return null;
-}
-
-export function generateHexMap(state, targetCount = 24, seed = 1) {
-  state.territories = {};
-
-  // Seed the center hex at axial (0, 0)
-  state.territories.X1 = {
-    id: 'X1',
-    name: 'Highhearth',
-    q: 0,
-    r: 0,
-    rot: 0,
-    terrain: 'plain',
-    income: 3,
-    region: null,
-    fortress: true,
-    railway: false,
-    owner: -1,
-    units: { i: 1, c: 0, a: 0 },
-    locked: { i: 0, c: 0, a: 0 },
-  };
-
-  for (let step = 1; step < targetCount; step++) {
-    const placed = new Set(
-      Object.values(state.territories).map((t) => hexKey(t.q, t.r))
-    );
-    const frontier = openPlacementSlots(placed);
-    // Deterministic pick from open edge-sharing slots using integer hashing
-    const pickIdx =
-      Math.abs((seed * 2654435761) ^ (step * 73856093) ^ (frontier.length * 19349663)) %
-      frontier.length;
-    const { q, r } = frontier[pickIdx];
-
-    // Bypass the once-per-turn player guard during world generation
-    state.tilePlacedThisTurn = false;
-    const err = applyPlaceTile(state, { q, r, rot: (seed + step) % 6 });
-    if (!err) {
-      const id = state.lastPlacedTileId;
-      state.territories[id].owner = -1;
-      state.territories[id].locked = { i: 0, c: 0, a: 0 };
-    }
-  }
-
-  state.tilePlacedThisTurn = false;
-  state.adj = deriveHexAdjacency(state.territories);
-  return state.territories;
 }

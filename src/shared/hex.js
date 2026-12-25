@@ -91,3 +91,40 @@ export function isValidPlacement(territoriesById, q, r) {
   if (placed.has(target)) return false;
   return hexNeighbors(q, r).some((n) => placed.has(hexKey(n.q, n.r)));
 }
+
+// Append to src/shared/hex.js (pure JS, no DOM)
+export const DEFAULT_EDGES = ['land', 'land', 'land', 'land', 'land', 'land'];
+
+export function edgeAt(edges, rot, dir) {
+  const list = edges || DEFAULT_EDGES;
+  const r = ((rot % 6) + 6) % 6;
+  const idx = (((dir - r) % 6) + 6) % 6;
+  return list[idx];
+}
+
+export function checkEdgeMatch(territoriesById, q, r, edges, rot = 0) {
+  const byCoord = new Map();
+  for (const t of Object.values(territoriesById)) {
+    if (t.q !== undefined && t.r !== undefined) {
+      byCoord.set(hexKey(t.q, t.r), t);
+    }
+  }
+
+  const conflicts = [];
+  let touching = 0;
+
+  for (let dir = 0; dir < 6; dir++) {
+    const [dq, dr] = HEX_DIRS[dir];
+    const neighbor = byCoord.get(hexKey(q + dq, r + dr));
+    if (!neighbor) continue;
+    touching++;
+
+    const mine = edgeAt(edges, rot, dir);
+    const theirs = edgeAt(neighbor.edges, neighbor.rot || 0, (dir + 3) % 6);
+    if (mine !== theirs) {
+      conflicts.push({ dir, mine, theirs, neighborId: neighbor.id });
+    }
+  }
+
+  return { ok: touching > 0 && conflicts.length === 0, touching, conflicts };
+}
