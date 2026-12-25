@@ -5,15 +5,12 @@
 // must overwrite `by` with the identity of the connection that sent the action.
 
 import {
-  TERRITORIES, TB, REGIONS, REGION_BY_ID, UNITS, UNIT_KEYS, EVENTS, EVENT_CHANCE,
+  TERRITORIES, TB, REGIONS, UNITS, UNIT_KEYS, EVENTS, EVENT_CHANCE,
   PLAYER_COLORS, MAX_GARRISON,
 } from './data.js';
 import { GRID } from './mapgen.js';
-import { rnd, rndInt, pick, shuffle } from './rng.js';
-import * as B from './battle.js';
-import { simulate, rewardOf, cleanInputs } from './minigames.js';
-import { checkEdgeMatch, DEFAULT_EDGES, deriveHexAdjacency, hexKey, openPlacementSlots, isValidPlacement } from './hex.js';
-import { applyPlaceTile } from './tiles.js';
+import { rndInt, pick, shuffle } from './rng.js';
+import { applyPlaceTile, generateHexMap } from './tiles.js';
 export { DRAW_POOL, peekTileTemplate, generateHexMap } from './tiles.js';
 import { rollEvent } from './events.js';
 export { EFFECTS, rollEvent } from './events.js'
@@ -31,7 +28,7 @@ const zero = () => ({ i: 0, c: 0, a: 0 });
 const pn = (st, id) => (id < 0 ? 'Neutral forces' : st.players[id].name);
 const meta = (st, id) => (st?.territories?.[id]?.name ? st.territories[id] : TB[id]);
 const neighborsOf = (st, id) => st.adj?.[id] ?? ADJ[id] ?? [];
-const tn = (id, st) => meta(st, id)?.name ?? id;
+const tn = (st, id) => meta(st, id)?.name ?? id;
 function log(st, msg) { st.log.push(msg); if (st.log.length > 120) st.log.shift(); }
 
 
@@ -49,34 +46,84 @@ const { advanceAttack, doMinigame, doBattle } = createCombatFlow({
  * battleMode: 'manual' (tactical battles are played out) or 'auto' (every battle is auto-resolved
  * by the engine, chosen when the game starts). Mini-games still apply in both modes.
  */
-export function createGame({ players, seed, winPct = 0.6, maxRounds = 80, battleMode = 'manual' }) {
+export function createGame({
+  players,
+  seed,
+  winPct = 0.6,
+  maxRounds = 80,
+  battleMode = 'manual',
+  mapMode = 'classic',
+}) {
   seed = (seed ?? Math.floor(Math.random() * 2 ** 31)) | 0;
+  const resolvedMapMode = mapMode === 'hex' ? 'hex' : 'classic';
   const st = {
-    v: 1, seed, rng: { s: seed },
-    round: 1, phase: 'main', current: 0, order: [], orderIdx: 0,
+    v: 1,
+    seed,
+    rng: { s: seed },
+    round: 1,
+    phase: 'main',
+    current: 0,
+    order: [],
+    orderIdx: 0,
     players: players.map((p, i) => ({
-      id: i, name: p.name || `Player ${i + 1}`, color: PLAYER_COLORS[i].hex,
-      colorName: PLAYER_COLORS[i].name, ai: !!p.ai, gold: 12, alive: true,
+      id: i,
+      name: p.name || `Player ${i + 1}`,
+      color: PLAYER_COLORS[i].hex,
+      colorName: PLAYER_COLORS[i].name,
+      ai: !!p.ai,
+      gold: 12,
+      alive: true,
     })),
     territories: {},
+    tilePlacedThisTurn: false,
     modifiers: { storm: false, discount: 0, incomeDelta: {} },
-    event: null, pending: null, pendingMinigame: null, battle: null,
-    log: [], winner: null, settings: { winPct, maxRounds, battleMode: battleMode === 'auto' ? 'auto' : 'manual' }, actionCount: 0,
+    event: null,
+    pending: null,
+    pendingMinigame: null,
+    battle: null,
+    log: [],
+    winner: null,
+    settings: {
+      winPct,
+      maxRounds,
+      battleMode: battleMode === 'auto' ? 'auto' : 'manual',
+      mapMode: resolvedMapMode,
+    },
+    actionCount: 0,
   };
-  const ids = shuffle(st.rng, TERRITORIES.map(t => t.id));
+
+  if (resolvedMapMode === 'hex') {
+    generateHexMap(st, 24, seed);
+  } else {
+    for (const t of TERRITORIES) {
+      st.territories[t.id] = { owner: NEUTRAL, units: zero(), locked: zero() };
+    }
+  }
+
+  const ids = shuffle(st.rng, Object.keys(st.territories));
   const P = st.players.length;
   const per = Math.floor(20 / P);
   ids.forEach((id, idx) => {
     const owner = idx < per * P ? Math.floor(idx / per) : NEUTRAL;
     const units = zero();
-    if (owner >= 0) units.i = 2;
-    else { units.i = 2 + rndInt(st.rng, 3); if (TB[id].fortress) units.a = 1; }
-    st.territories[id] = { owner, units, locked: zero() };
+    if (owner >= 0) {
+      units.i = 2;
+    } else {
+      units.i = 2 + rndInt(st.rng, 3);
+      if (meta(st, id)?.fortress) units.a = 1;
+    }
+    st.territories[id] = {
+      ...st.territories[id],
+      owner,
+      units,
+      locked: zero(),
+    };
   });
+
   st.order = shuffle(st.rng, st.players.map(p => p.id));
   st.orderIdx = 0;
   st.current = st.order[0];
-  log(st, `A new war begins with ${P} banners. Control ${Math.ceil(TERRITORIES.length * winPct)} territories to win.`);
+  log(st, `A new war begins with ${P} banners. Control ${Math.ceil(ids.length * winPct)} territories to win.`);
   beginTurn(st);
   return st;
 }
@@ -89,16 +136,29 @@ export function controllerOf(st) {
 }
 
 export function computeIncome(st, pid) {
-  let base = 1, owned = 0;
-  for (const t of TERRITORIES) {
-    if (st.territories[t.id].owner !== pid) continue;
+  const entries = Object.entries(st.territories);
+  let base = 1;
+  let owned = 0;
+  let totalClaimed = 0;
+
+  for (const [id, s] of entries) {
+    if (s.owner >= 0) totalClaimed++;
+    if (s.owner !== pid) continue;
     owned++;
-    base += Math.max(0, t.income + (st.modifiers.incomeDelta[t.region] || 0));
+    const info = meta(st, id);
+    const delta = info?.region ? (st.modifiers.incomeDelta[info.region] || 0) : 0;
+    base += Math.max(0, (info?.income ?? 1) + delta);
   }
+
   let bonus = 0;
-  for (const r of REGIONS) if (r.territories.every(id => st.territories[id].owner === pid)) bonus += r.bonus;
+  for (const r of REGIONS) {
+    if (r.territories.every(id => st.territories[id]?.owner === pid)) {
+      bonus += r.bonus;
+    }
+  }
+
   const alive = st.players.filter(p => p.alive);
-  const avg = TERRITORIES.filter(t => st.territories[t.id].owner >= 0).length / Math.max(1, alive.length);
+  const avg = totalClaimed / Math.max(1, alive.length);
   const catchup = owned < avg * 0.5 ? 2 : 0;
   return { base, bonus, catchup, total: base + bonus + catchup };
 }
@@ -143,17 +203,24 @@ function endByCap(st) {
 }
 
 function checkWin(st) {
+  const entries = Object.values(st.territories);
   const counts = new Array(st.players.length).fill(0);
-  for (const t of Object.values(st.territories)) if (t.owner >= 0) counts[t.owner]++;
+  for (const t of entries) {
+    if (t.owner >= 0) counts[t.owner]++;
+  }
   st.players.forEach((p, i) => {
-    if (p.alive && counts[i] === 0) { p.alive = false; log(st, `${p.name} has been eliminated!`); }
+    if (p.alive && counts[i] === 0) {
+      p.alive = false;
+      log(st, `${p.name} has been eliminated!`);
+    }
   });
   const alive = st.players.filter(p => p.alive);
-  const need = Math.ceil(TERRITORIES.length * st.settings.winPct);
+  const need = Math.ceil(entries.length * st.settings.winPct);
   const top = alive.find(p => counts[p.id] >= need);
   if (alive.length <= 1 || top) {
     const w = top || alive[0];
-    st.winner = w.id; st.phase = 'gameover';
+    st.winner = w.id;
+    st.phase = 'gameover';
     log(st, `${w.name} wins the war!`);
   }
 }

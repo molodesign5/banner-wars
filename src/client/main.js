@@ -12,8 +12,13 @@ import { createAudio } from './audio.js';
 import { TERRAIN_LABELS } from '../shared/data.js';
 
 export const sprites = createSpriteStore();
-sprites.preload();
 export const audio = createAudio();
+audio.bindUnlockListeners(window);
+sprites.preload();
+
+const tileMeta = (st, id) => (st?.territories?.[id]?.name ? st.territories[id] : TB[id]);
+const neighborsOf = (st, id) => st?.adj?.[id] ?? ADJ[id] ?? [];
+let pendingRot = 0;
 
 audio.bindUnlockListeners(window);
 sprites.preload();
@@ -78,11 +83,20 @@ const humanMain = st => st && st.phase === 'main' && !isAi(st, st.current);
 // ------------------------------------------------------------------------------------------------
 // Views
 // ------------------------------------------------------------------------------------------------
-const map = new MapView($('#map'), {
-  onClick: id => onMapClick(id),
-  onHover: (id, ev) => onMapHover(id, ev),
-  onLeave: () => { ui.hover = null; $('#tooltip').hidden = true; renderMap(); },
-});
+const map = new MapView(
+  $('#map'),
+  {
+    onClick: (id, slot) => onMapClick(id, slot),
+    onHover: (id, ev, slot) => onMapHover(id, ev, slot),
+    onLeave: () => {
+      ui.hover = null;
+      map.hoverSlot = null;
+      $('#tooltip').hidden = true;
+      renderMap();
+    },
+  },
+  sprites
+);
 const battleView = new BattleView($('#battleOverlay'), { dispatch: doDispatch }, sprites);
 
 function mapUi() {
@@ -91,28 +105,41 @@ function mapUi() {
   if (humanMain(st) && ui.selected) {
     const s = st.territories[ui.selected];
     if (s.owner === st.current && total(movable(s)) > 0 && total(s.units) > 1) {
-      for (const nb of ADJ[ui.selected]) (st.territories[nb].owner === st.current ? o.moveTargets : o.attackTargets).add(nb);
+      for (const nb of neighborsOf(st, ui.selected)) {
+        (st.territories[nb].owner === st.current ? o.moveTargets : o.attackTargets).add(nb);
+      }
     }
   }
   return o;
 }
-function renderMap() { if (session) map.render(session.state, mapUi()); }
+
+function renderMap() {
+  if (!session) return;
+  const st = session.state;
+  const canPlaceHex = humanMain(st) && st.settings?.mapMode === 'hex' && !st.tilePlacedThisTurn;
+  map.placingTile = Boolean(canPlaceHex);
+  map.pendingRot = pendingRot;
+  if (!canPlaceHex) map.hoverSlot = null;
+  map.render(st, mapUi());
+}
 
 function onMapHover(id, ev, slot = null) {
   const tip = $('#tooltip');
-  const prevSlot = mapView.hoverSlot;
+  const prevSlot = map.hoverSlot;
   const slotChanged =
     (prevSlot?.q ?? null) !== (slot?.q ?? null) ||
     (prevSlot?.r ?? null) !== (slot?.r ?? null);
 
   if (id !== ui.hover || slotChanged) {
     ui.hover = id;
-    mapView.hoverSlot = slot;
+    map.hoverSlot = slot;
     renderMap();
   }
   if (!id || !session) { tip.hidden = true; return; }
 
-  const st = session.state, t = TB[id], s = st.territories[id];
+  const st = session.state;
+  const t = tileMeta(st, id);
+  const s = st.territories[id];
   const owner = s.owner >= 0 ? st.players[s.owner].name : 'Neutral';
   const terrainName = TERRAIN_LABELS[t.terrain] ?? t.terrain;
   const fortLabel = t.fortress ? `, ${TERRAIN_LABELS.fortress}` : '';
@@ -128,8 +155,13 @@ function onMapClick(id, slot = null) {
   const st = session && session.state;
   if (!humanMain(st)) return;
   if (!id) {
-    if (slot && mapView.placingTile) {
-      session.dispatch({ type: 'PLACE_TILE', q: slot.q, r: slot.r });
+    if (slot && map.placingTile) {
+      const r = doDispatch({ type: 'PLACE_TILE', by: st.current, q: slot.q, r: slot.r, rot: pendingRot });
+      if (r.ok) {
+        pendingRot = 0;
+        map.pendingRot = 0;
+        map.hoverSlot = null;
+      }
       return;
     }
     ui.selected = null;
@@ -138,7 +170,7 @@ function onMapClick(id, slot = null) {
   }
   const me = st.current;
   const from = ui.selected;
-  if (from && from !== id && st.territories[from].owner === me && ADJ[from].includes(id)) {
+  if (from && from !== id && st.territories[from].owner === me && neighborsOf(st, from).includes(id)) {
     openMoveDialog(from, id);
     return;
   }
@@ -185,15 +217,23 @@ function renderTurn(st) {
 
 function renderSel(st) {
   const box = $('#selBox');
-  if (!ui.selected) {
+  if (!ui.selected || !st.territories[ui.selected]) {
     box.innerHTML = '<div class="muted">Click a territory to inspect it. Click one of yours, then a neighbour, to move or attack.</div>';
     return;
   }
-  const t = TB[ui.selected], s = st.territories[ui.selected];
+  const t = tileMeta(st, ui.selected);
+  const s = st.territories[ui.selected];
   const owner = s.owner >= 0 ? st.players[s.owner].name : 'Neutral garrison';
-  const mv = movable(s);
-  const rows = UNIT_KEYS.map(k => `<div class="urow"><span>${UNITS[k].name}</span><span>${s.units[k]}${s.locked[k] ? ` <span class="muted">(${s.locked[k]} locked)</span>` : ''}</span></div>`).join('');
-  const tags = [t.terrain, t.fortress ? 'fortress (Citadel Raid)' : '', t.railway ? 'railway (Rail Dash)' : ''].filter(Boolean).join(', ');
+  const regionLabel = t.region && REGION_BY_ID[t.region] ? REGION_BY_ID[t.region].name : 'Frontier';
+  const rows = UNIT_KEYS.map(k =>
+    `<div class="urow"><span>${UNITS[k].name}</span><span>${s.units[k]}${s.locked[k] ? ` <span class="muted">(${s.locked[k]} locked)</span>` : ''}</span></div>`
+  ).join('');
+  const terrainLabel = TERRAIN_LABELS[t.terrain] ?? t.terrain;
+  const tags = [
+    terrainLabel,
+    t.fortress ? `${TERRAIN_LABELS.fortress} (Citadel Raid)` : '',
+    t.railway ? `${TERRAIN_LABELS.railway} (Caravan Raid)` : '',
+  ].filter(Boolean).join(', ');
   let recruit = '';
   if (humanMain(st) && s.owner === st.current) {
     const p = st.players[st.current];
@@ -206,7 +246,7 @@ function renderSel(st) {
   }
   box.innerHTML = `
     <h3>${esc(t.name)}</h3>
-    <div class="muted">${esc(REGION_BY_ID[t.region].name)} \u2022 ${esc(tags)} \u2022 income ${t.income}</div>
+    <div class="muted">${esc(regionLabel)} \u2022 ${esc(tags)} \u2022 income ${t.income}</div>
     <div class="muted" style="margin:4px 0 6px">Held by <b>${esc(owner)}</b></div>
     ${rows}${recruit}`;
 }
@@ -238,7 +278,7 @@ function renderOverlays(st) {
     battleView.update(b, {
       ctrl, human: !isAi(st, ctrl),
       colors: { A: st.players[b.attackerId].color, D: b.defenderId >= 0 ? st.players[b.defenderId].color : NEUTRAL_COLOR },
-      territoryName: TB[b.territory].name,
+      territoryName: tileMeta(st, b.territory).name,
     });
   } else battleView.hide();
 }
@@ -292,7 +332,7 @@ async function promptMinigame(st) {
   if (ui.promptKey === key || ui.miniBusy) return;
   ui.promptKey = key;
   const mg = st.pendingMinigame, info = MG_INFO[mg.game], by = mg.player;
-  const target = TB[st.pending.to].name;
+  const target = tileMeta(st, st.pending.to).name;
   const m = modal(`
     <h2>${info.title}</h2>
     <p>${esc(st.players[by].name)} is attacking <b>${esc(target)}</b>. ${info.blurb}</p>
@@ -318,6 +358,7 @@ function openMoveDialog(from, to) {
   const F = st.territories[from], T = st.territories[to];
   const attack = T.owner !== me;
   const mv = movable(F);
+  const toMeta = tileMeta(st, to), fromMeta = tileMeta(st, from);
   if (st.modifiers.storm) mv.c = 0;
   const maxSend = total(F.units) - 1;
   if (total(mv) < 1 || maxSend < 1) {
@@ -336,14 +377,14 @@ function openMoveDialog(from, to) {
     </div>`).join('');
   const notes = [];
   if (attack) {
-    notes.push(`Defenders: <b>${esc(fmtUnits(T.units))}</b> (${esc(TB[to].terrain)})`);
-    if (TB[to].railway) notes.push('Railway: optional Rail Dash first.');
-    if (TB[to].fortress) notes.push('Fortress: optional Citadel Raid first.');
+    notes.push(`Defenders: <b>${esc(fmtUnits(T.units))}</b> (${esc(toMeta.terrain)})`);
+    if (toMeta.railway) notes.push('Railway: optional Rail Dash first.');
+    if (toMeta.fortress) notes.push('Fortress: optional Citadel Raid first.');
   }
   if (st.modifiers.storm && F.units.c > 0) notes.push('A storm grounds your cavalry this round.');
   const m = modal(`
-    <h2>${attack ? 'Attack' : 'Move to'} ${esc(TB[to].name)}</h2>
-    <p class="muted">From ${esc(TB[from].name)}. One unit must stay behind.</p>
+    <h2>${attack ? 'Attack' : 'Move to'} ${esc(toMeta.name)}</h2>
+    <p class="muted">From ${esc(fromMeta.name)}. One unit must stay behind.</p>
     ${notes.map(n => `<p>${n}</p>`).join('')}
     ${rows}
     <div class="warn-text" id="sendWarn"></div>
@@ -401,7 +442,14 @@ $('#side').addEventListener('click', e => {
   }
 });
 window.addEventListener('keydown', e => {
-  if (e.code === 'Escape' && session && !document.querySelector('.modal-back')) { ui.selected = null; renderAll(); }
+  if (e.code === 'Escape' && session && !document.querySelector('.modal-back')) {
+    ui.selected = null;
+    renderAll();
+  } else if ((e.key === 'r' || e.key === 'R') && map.placingTile && !document.querySelector('.modal-back')) {
+    pendingRot = (pendingRot + 1) % 6;
+    map.pendingRot = pendingRot;
+    renderMap();
+  }
 });
 $('#aiSpeed').addEventListener('change', e => {
   ui.speed = e.target.value;
@@ -424,6 +472,7 @@ function startGame(opts) {
 function showSetup() {
   let count = 3;
   let battleMode = 'manual';
+  let mapMode = 'classic';
   const names = Array.from({ length: 6 }, (_, i) => `Player ${i + 1}`);
   const ai = [false, true, true, true, true, true];
   const m = modal('<div id="setupBody"></div>', { closable: !!session });
@@ -434,11 +483,19 @@ function showSetup() {
       <p class="muted">Conquer the continent. Hot-seat players share this screen; computer players fill empty seats.</p>
       <div class="field"><label for="pcount">Players</label>
         <select id="pcount">${[2, 3, 4, 5, 6].map(n => `<option ${n === count ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
-      <div class="field"><label for="bmode">Battles</label>
+      <div class="field">
+        <label for="bmode">Battles</label>
         <select id="bmode">
           <option value="manual" ${battleMode === 'manual' ? 'selected' : ''}>Play them out on the tactical grid</option>
           <option value="auto" ${battleMode === 'auto' ? 'selected' : ''}>Auto-resolve every battle</option>
-        </select></div>
+        </select>
+      </div>
+      <div class="field"><label for="mmode">Map layout</label>
+       <select id="mmode">
+         <option value="classic" ${mapMode === 'classic' ? 'selected' : ''}>Classic (24 territories)</option>
+        <option value="hex" ${mapMode === 'hex' ? 'selected' : ''}>Hex Frontier (generated + expandable)</option>
+      </select>
+     </div>
       ${Array.from({ length: count }, (_, i) => `
         <div class="setup-row">
           <span class="swatch" style="background:${PLAYER_COLORS[i].hex}"></span>
@@ -448,13 +505,20 @@ function showSetup() {
       <div class="btns"><button class="btn primary" id="startBtn">Start war</button>${session ? '<button class="btn" id="cancelBtn">Cancel</button>' : ''}</div>`;
     body.querySelector('#pcount').addEventListener('change', e => { count = Number(e.target.value); draw(); });
     body.querySelector('#bmode').addEventListener('change', e => { battleMode = e.target.value; });
+    body.querySelector('#mmode').addEventListener('change', e => { mapMode = e.target.value; });
     body.querySelectorAll('[data-name]').forEach(el => el.addEventListener('input', () => { names[el.dataset.name] = el.value; }));
     body.querySelectorAll('[data-ai]').forEach(el => el.addEventListener('change', () => { ai[el.dataset.ai] = el.value === '1'; }));
     const cancel = body.querySelector('#cancelBtn');
     if (cancel) cancel.addEventListener('click', m.close);
     body.querySelector('#startBtn').addEventListener('click', () => {
       m.close();
-      startGame({ battleMode, players: Array.from({ length: count }, (_, i) => ({ name: names[i].trim() || `Player ${i + 1}`, ai: ai[i] })) });
+      pendingRot = 0;
+      map.pendingRot = 0;
+      startGame({
+        battleMode,
+        mapMode,
+        players: Array.from({ length: count }, (_, i) => ({ name: names[i].trim() || `Player ${i + 1}`, ai: ai[i] })),
+      });
     });
   };
   draw();
