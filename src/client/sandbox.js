@@ -11,6 +11,18 @@ import {
 import { BattleView } from './battleView.js';
 import { playMinigame } from './minigameView.js';
 import { mountOverlays } from './overlays.js';
+import { createSpriteStore, DEFAULT_SPRITE_MANIFEST  } from './sprites.js';
+import { createAudio } from './audio.js';
+import { PLAYER_COLORS } from '../shared/data.js';
+import { applyAction, generateHexMap } from '../shared/rules.js';
+import { MapView } from './mapView.js';
+export const sprites = createSpriteStore();
+sprites.preload();
+
+export const audio = createAudio();
+const SVG_NS = ['http:', '', 'www.w3.org', '2000', 'svg'].join('/');
+
+audio.bindUnlockListeners(window);
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -77,7 +89,7 @@ $('#b-load').addEventListener('click', () => {
 let live = null;
 let aiTimer = 0;
 
-const battleView = new BattleView($('#battleOverlay'), { dispatch: applyBattleAction });
+const battleView = new BattleView($('#battleOverlay'), { dispatch: applyBattleAction }, sprites);
 
 function delay() { const s = $('#b-speed').value; return s === 'instant' ? 0 : s === 'fast' ? 70 : 420; }
 
@@ -258,3 +270,148 @@ presetSel.value = 'Even infantry fight';
 
 // handy for debugging from the browser console
 window.sandbox = { runBattle, battleStats, botInputs, verifyRun, tierOf, rewardOf };
+
+// New sprite preview section
+function mountSpritePreview() {
+  const grid = document.getElementById('sprite-preview-grid');
+  const picker = document.getElementById('sprite-preview-color');
+  if (!grid || !picker) return;
+
+  const render = () => {
+    const color = picker.value;
+    grid.innerHTML = '';
+
+    for (const [key, template] of Object.entries(DEFAULT_SPRITE_MANIFEST)) {
+      const normalized = template
+        .replace(/xmlns="[^"]*"/, `xmlns="${SVG_NS}"`)
+        .replaceAll('{{COLOR}}', color);
+
+      const card = document.createElement('figure');
+      card.style.cssText =
+        'margin:0; width:88px; padding:8px 6px; text-align:center; background:#1c2128; border:1px solid #30363d; border-radius:6px; color:#e6edf3; font:12px/1.2 system-ui,sans-serif;';
+
+      const img = document.createElement('img');
+      img.width = 56;
+      img.height = 56;
+      img.alt = key;
+      img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(normalized)}`;
+
+      const caption = document.createElement('figcaption');
+      caption.textContent = key;
+      caption.style.marginTop = '6px';
+
+      card.append(img, caption);
+      grid.append(card);
+    }
+  };
+
+  picker.addEventListener('input', render);
+  render();
+}
+
+mountSpritePreview();
+
+function mountMapSandbox(sprites) {
+  const canvas = document.getElementById('map-sandbox-canvas');
+  if (!canvas) return;
+
+  const seedInput = document.getElementById('map-seed');
+  const countInput = document.getElementById('map-count');
+  const regenBtn = document.getElementById('map-regen');
+  const placeToggle = document.getElementById('map-place-toggle');
+  const rotLabel = document.getElementById('map-rot-label');
+
+  let pendingRot = 0;
+  let state = null;
+  const ui = {
+    selected: null,
+    hover: null,
+    moveTargets: new Set(),
+    attackTargets: new Set(),
+    showMovable: false,
+  };
+
+  const render = () => {
+    if (state) mapView.render(state, ui);
+  };
+
+  const mapView = new MapView(
+    canvas,
+    {
+      onClick: (id, slot) => {
+        if (!state) return;
+        if (id) {
+          ui.selected = ui.selected === id ? null : id;
+          render();
+          return;
+        }
+        if (slot && mapView.placingTile) {
+          state.tilePlacedThisTurn = false;
+          const res = applyAction(state, {
+            type: 'PLACE_TILE',
+            q: slot.q,
+            r: slot.r,
+            rot: pendingRot,
+          });
+          if (res.ok) {
+            state = res.state;
+            ui.selected = state.lastPlacedTileId;
+            render();
+          }
+        }
+      },
+      onHover: (id, _ev, slot) => {
+        ui.hover = id;
+        mapView.hoverSlot = slot;
+        render();
+      },
+      onLeave: () => {
+        ui.hover = null;
+        mapView.hoverSlot = null;
+        render();
+      },
+    },
+    sprites
+  );
+
+  mapView.placingTile = Boolean(placeToggle?.checked);
+
+  const rebuild = () => {
+    const seed = Number.parseInt(seedInput?.value ?? '1', 10) || 1;
+    const count = Math.max(1, Math.min(60, Number.parseInt(countInput?.value ?? '24', 10) || 24));
+    state = {
+      phase: 'play',
+      current: 0,
+      actionCount: 0,
+      tilePlacedThisTurn: false,
+      players: PLAYER_COLORS.map((c) => ({ name: c.name, color: c.hex })),
+      territories: {},
+      adj: {},
+    };
+    generateHexMap(state, count, seed);
+    ui.selected = null;
+    ui.hover = null;
+    mapView.hoverSlot = null;
+    render();
+  };
+
+  regenBtn?.addEventListener('click', rebuild);
+  seedInput?.addEventListener('change', rebuild);
+  countInput?.addEventListener('change', rebuild);
+  placeToggle?.addEventListener('change', () => {
+    mapView.placingTile = placeToggle.checked;
+    mapView.hoverSlot = null;
+    render();
+  });
+  window.addEventListener('keydown', (ev) => {
+    if (ev.key === 'r' || ev.key === 'R') {
+      pendingRot = (pendingRot + 1) % 6;
+      if (rotLabel) rotLabel.textContent = `Rotation: ${pendingRot} (press R)`;
+      render();
+    }
+  });
+
+  rebuild();
+}
+
+mountMapSandbox(sprites);

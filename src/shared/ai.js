@@ -5,6 +5,8 @@ import { TERRITORIES, TB, UNITS, UNIT_KEYS } from './data.js';
 import { ADJ, controllerOf, total, movable, unitCost } from './rules.js';
 import * as B from './battle.js';
 
+const territoryIds = st => Object.keys(st.territories);
+const neighborsOf = (st, id) => (st.adj?.[id] ?? ADJ[id] ?? []).filter(nid => st.territories[nid]);
 const BATTLE_MAP = {
   move: a => ({ type: 'BATTLE_MOVE', stack: a.stack, x: a.x, y: a.y }),
   attack: a => ({ type: 'BATTLE_ATTACK', stack: a.stack, target: a.target }),
@@ -13,12 +15,12 @@ const BATTLE_MAP = {
 };
 
 function enemyAdj(st, id, me) {
-  let n = 0;
-  for (const nb of ADJ[id]) {
-    const t = st.territories[nb];
-    if (t.owner !== me) n += total(t.units) * (t.owner === -1 ? 0.6 : 1);
+  let sum = 0;
+  for (const nid of neighborsOf(st, id)) {
+    const s = st.territories[nid];
+    if (s && s.owner !== me) sum += total(s.units);
   }
-  return n;
+  return sum;
 }
 
 export function nextAiAction(st) {
@@ -32,7 +34,8 @@ export function nextAiAction(st) {
   if (st.phase !== 'main') return null;
 
   const me = st.current, p = st.players[me];
-  const owned = TERRITORIES.filter(t => st.territories[t.id].owner === me).map(t => t.id);
+  const owned = territoryIds(st).filter(id => st.territories[id].owner === me);
+  if (!owned.length) return { type: 'END_TURN', by };
 
   // 1. Recruit on the most threatened border territory.
   if (p.gold >= unitCost(st, 'i')) {

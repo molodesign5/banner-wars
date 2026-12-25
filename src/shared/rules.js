@@ -5,13 +5,16 @@
 // must overwrite `by` with the identity of the connection that sent the action.
 
 import {
-  TERRITORIES, TB, REGIONS, REGION_BY_ID, UNITS, UNIT_KEYS, EVENTS, EVENT_CHANCE,
+  TERRITORIES, TB, REGIONS, UNITS, UNIT_KEYS, EVENTS, EVENT_CHANCE,
   PLAYER_COLORS, MAX_GARRISON,
 } from './data.js';
 import { GRID } from './mapgen.js';
-import { rnd, rndInt, pick, shuffle } from './rng.js';
-import * as B from './battle.js';
-import { simulate, rewardOf, cleanInputs } from './minigames.js';
+import { rndInt, pick, shuffle } from './rng.js';
+import { applyPlaceTile, generateHexMap } from './tiles.js';
+export { DRAW_POOL, peekTileTemplate, generateHexMap } from './tiles.js';
+import { rollEvent } from './events.js';
+export { EFFECTS, rollEvent } from './events.js'
+import { createCombatFlow } from './combatFlow.js';
 
 export const NEUTRAL = -1;
 export const ADJ = GRID.adj;
@@ -23,8 +26,18 @@ export const unitCost = (st, k) => Math.max(1, UNITS[k].cost - st.modifiers.disc
 
 const zero = () => ({ i: 0, c: 0, a: 0 });
 const pn = (st, id) => (id < 0 ? 'Neutral forces' : st.players[id].name);
-const tn = id => TB[id].name;
+const meta = (st, id) => (st?.territories?.[id]?.name ? st.territories[id] : TB[id]);
+const neighborsOf = (st, id) => st.adj?.[id] ?? ADJ[id] ?? [];
+const tn = (st, id) => meta(st, id)?.name ?? id;
 function log(st, msg) { st.log.push(msg); if (st.log.length > 120) st.log.shift(); }
+
+
+const { advanceAttack, doMinigame, doBattle } = createCombatFlow({
+  log,
+  checkWin,
+  meta,
+  formatUnits: fmtUnits,
+});
 
 // ---------------------------------------------------------------------------------------------
 // Setup
@@ -33,34 +46,84 @@ function log(st, msg) { st.log.push(msg); if (st.log.length > 120) st.log.shift(
  * battleMode: 'manual' (tactical battles are played out) or 'auto' (every battle is auto-resolved
  * by the engine, chosen when the game starts). Mini-games still apply in both modes.
  */
-export function createGame({ players, seed, winPct = 0.6, maxRounds = 80, battleMode = 'manual' }) {
+export function createGame({
+  players,
+  seed,
+  winPct = 0.6,
+  maxRounds = 80,
+  battleMode = 'manual',
+  mapMode = 'classic',
+}) {
   seed = (seed ?? Math.floor(Math.random() * 2 ** 31)) | 0;
+  const resolvedMapMode = mapMode === 'hex' ? 'hex' : 'classic';
   const st = {
-    v: 1, seed, rng: { s: seed },
-    round: 1, phase: 'main', current: 0, order: [], orderIdx: 0,
+    v: 1,
+    seed,
+    rng: { s: seed },
+    round: 1,
+    phase: 'main',
+    current: 0,
+    order: [],
+    orderIdx: 0,
     players: players.map((p, i) => ({
-      id: i, name: p.name || `Player ${i + 1}`, color: PLAYER_COLORS[i].hex,
-      colorName: PLAYER_COLORS[i].name, ai: !!p.ai, gold: 12, alive: true,
+      id: i,
+      name: p.name || `Player ${i + 1}`,
+      color: PLAYER_COLORS[i].hex,
+      colorName: PLAYER_COLORS[i].name,
+      ai: !!p.ai,
+      gold: 12,
+      alive: true,
     })),
     territories: {},
+    tilePlacedThisTurn: false,
     modifiers: { storm: false, discount: 0, incomeDelta: {} },
-    event: null, pending: null, pendingMinigame: null, battle: null,
-    log: [], winner: null, settings: { winPct, maxRounds, battleMode: battleMode === 'auto' ? 'auto' : 'manual' }, actionCount: 0,
+    event: null,
+    pending: null,
+    pendingMinigame: null,
+    battle: null,
+    log: [],
+    winner: null,
+    settings: {
+      winPct,
+      maxRounds,
+      battleMode: battleMode === 'auto' ? 'auto' : 'manual',
+      mapMode: resolvedMapMode,
+    },
+    actionCount: 0,
   };
-  const ids = shuffle(st.rng, TERRITORIES.map(t => t.id));
+
+  if (resolvedMapMode === 'hex') {
+    generateHexMap(st, 24, seed);
+  } else {
+    for (const t of TERRITORIES) {
+      st.territories[t.id] = { owner: NEUTRAL, units: zero(), locked: zero() };
+    }
+  }
+
+  const ids = shuffle(st.rng, Object.keys(st.territories));
   const P = st.players.length;
   const per = Math.floor(20 / P);
   ids.forEach((id, idx) => {
     const owner = idx < per * P ? Math.floor(idx / per) : NEUTRAL;
     const units = zero();
-    if (owner >= 0) units.i = 2;
-    else { units.i = 2 + rndInt(st.rng, 3); if (TB[id].fortress) units.a = 1; }
-    st.territories[id] = { owner, units, locked: zero() };
+    if (owner >= 0) {
+      units.i = 2;
+    } else {
+      units.i = 2 + rndInt(st.rng, 3);
+      if (meta(st, id)?.fortress) units.a = 1;
+    }
+    st.territories[id] = {
+      ...st.territories[id],
+      owner,
+      units,
+      locked: zero(),
+    };
   });
+
   st.order = shuffle(st.rng, st.players.map(p => p.id));
   st.orderIdx = 0;
   st.current = st.order[0];
-  log(st, `A new war begins with ${P} banners. Control ${Math.ceil(TERRITORIES.length * winPct)} territories to win.`);
+  log(st, `A new war begins with ${P} banners. Control ${Math.ceil(ids.length * winPct)} territories to win.`);
   beginTurn(st);
   return st;
 }
@@ -73,16 +136,29 @@ export function controllerOf(st) {
 }
 
 export function computeIncome(st, pid) {
-  let base = 1, owned = 0;
-  for (const t of TERRITORIES) {
-    if (st.territories[t.id].owner !== pid) continue;
+  const entries = Object.entries(st.territories);
+  let base = 1;
+  let owned = 0;
+  let totalClaimed = 0;
+
+  for (const [id, s] of entries) {
+    if (s.owner >= 0) totalClaimed++;
+    if (s.owner !== pid) continue;
     owned++;
-    base += Math.max(0, t.income + (st.modifiers.incomeDelta[t.region] || 0));
+    const info = meta(st, id);
+    const delta = info?.region ? (st.modifiers.incomeDelta[info.region] || 0) : 0;
+    base += Math.max(0, (info?.income ?? 1) + delta);
   }
+
   let bonus = 0;
-  for (const r of REGIONS) if (r.territories.every(id => st.territories[id].owner === pid)) bonus += r.bonus;
+  for (const r of REGIONS) {
+    if (r.territories.every(id => st.territories[id]?.owner === pid)) {
+      bonus += r.bonus;
+    }
+  }
+
   const alive = st.players.filter(p => p.alive);
-  const avg = TERRITORIES.filter(t => st.territories[t.id].owner >= 0).length / Math.max(1, alive.length);
+  const avg = totalClaimed / Math.max(1, alive.length);
   const catchup = owned < avg * 0.5 ? 2 : 0;
   return { base, bonus, catchup, total: base + bonus + catchup };
 }
@@ -114,7 +190,7 @@ function newRound(st) {
   st.order = shuffle(st.rng, st.players.filter(p => p.alive).map(p => p.id));
   st.orderIdx = 0;
   st.modifiers = { storm: false, discount: 0, incomeDelta: {} };
-  rollEvent(st);
+  rollEvent(st, log);
   return true;
 }
 
@@ -127,17 +203,24 @@ function endByCap(st) {
 }
 
 function checkWin(st) {
+  const entries = Object.values(st.territories);
   const counts = new Array(st.players.length).fill(0);
-  for (const t of Object.values(st.territories)) if (t.owner >= 0) counts[t.owner]++;
+  for (const t of entries) {
+    if (t.owner >= 0) counts[t.owner]++;
+  }
   st.players.forEach((p, i) => {
-    if (p.alive && counts[i] === 0) { p.alive = false; log(st, `${p.name} has been eliminated!`); }
+    if (p.alive && counts[i] === 0) {
+      p.alive = false;
+      log(st, `${p.name} has been eliminated!`);
+    }
   });
   const alive = st.players.filter(p => p.alive);
-  const need = Math.ceil(TERRITORIES.length * st.settings.winPct);
+  const need = Math.ceil(entries.length * st.settings.winPct);
   const top = alive.find(p => counts[p.id] >= need);
   if (alive.length <= 1 || top) {
     const w = top || alive[0];
-    st.winner = w.id; st.phase = 'gameover';
+    st.winner = w.id;
+    st.phase = 'gameover';
     log(st, `${w.name} wins the war!`);
   }
 }
@@ -209,18 +292,6 @@ const EFFECTS = {
   },
 };
 
-function rollEvent(st) {
-  st.event = null;
-  if (rnd(st.rng) > EVENT_CHANCE) return;
-  const sum = EVENTS.reduce((s, e) => s + e.weight, 0);
-  let r = rnd(st.rng) * sum, ev = EVENTS[EVENTS.length - 1];
-  for (const e of EVENTS) { r -= e.weight; if (r < 0) { ev = e; break; } }
-  const text = EFFECTS[ev.id](st);
-  if (!text) return;
-  st.event = { id: ev.id, title: ev.title, text };
-  log(st, `Event \u2014 ${ev.title}: ${text}`);
-}
-
 // ---------------------------------------------------------------------------------------------
 // Actions
 // ---------------------------------------------------------------------------------------------
@@ -244,12 +315,15 @@ function handle(st, a) {
       if (st.phase !== 'main') return 'Finish the current action first.';
       log(st, `${st.players[st.current].name} ends their turn.`);
       nextTurn(st);
+      st.tilePlacedThisTurn = false;
       return null;
     case 'MINIGAME_RESULT': return doMinigame(st, a, false);
     case 'MINIGAME_SKIP': return doMinigame(st, a, true);
     case 'BATTLE_MOVE': case 'BATTLE_ATTACK': case 'BATTLE_HOLD':
     case 'BATTLE_END_TURN': case 'BATTLE_RETREAT': case 'BATTLE_AUTO':
       return doBattle(st, a);
+    case 'PLACE_TILE':
+      return applyPlaceTile(st, a);
     default: return 'Unknown action.';
   }
 }
@@ -287,7 +361,7 @@ function doMove(st, a, isAttack) {
   const F = st.territories[a.from], T = st.territories[a.to];
   if (!F || !T) return 'Unknown territory.';
   if (F.owner !== me) return 'The source territory is not yours.';
-  if (!ADJ[a.from].includes(a.to)) return 'Those territories are not adjacent.';
+  if (!neighborsOf(st, a.from).includes(a.to)) return 'Those territories are not adjacent.';
   if (isAttack && T.owner === me) return 'You cannot attack your own territory.';
   if (!isAttack && T.owner !== me) return 'The destination is not yours.';
   const u = cleanUnits(a.units);
@@ -310,131 +384,11 @@ function doMove(st, a, isAttack) {
     return null;
   }
   const queue = [];
-  if (TB[a.to].railway) queue.push('rail');
-  if (TB[a.to].fortress) queue.push('citadel');
+  const targetMeta = meta(st, a.to);
+  if (targetMeta.railway) queue.push('rail');
+  if (targetMeta.fortress) queue.push('citadel');
   st.pending = { from: a.from, to: a.to, attacker: me, units: u, queue, defHpMult: 1, attHpMult: 1, instant: false };
   log(st, `${p.name} attacks ${tn(a.to)} (${pn(st, T.owner)}) from ${tn(a.from)} with ${fmtUnits(u)}.`);
   advanceAttack(st);
   return null;
-}
-
-function advanceAttack(st) {
-  const pd = st.pending;
-  if (pd.queue.length) {
-    st.phase = 'minigame';
-    st.pendingMinigame = { game: pd.queue[0], seed: rndInt(st.rng, 2 ** 31), player: pd.attacker };
-    return;
-  }
-  st.pendingMinigame = null;
-  if (pd.instant) { capture(st, pd.units); return; }
-  startBattle(st);
-}
-
-function doMinigame(st, a, skip) {
-  if (st.phase !== 'minigame') return 'No mini-game is waiting.';
-  const mg = st.pendingMinigame, pd = st.pending;
-  const me = st.players[pd.attacker];
-  if (skip) {
-    log(st, `${me.name} skips ${mg.game === 'rail' ? 'Rail Dash' : 'Citadel Raid'}.`);
-  } else {
-    const inputs = cleanInputs(a.inputs);
-    if (!inputs) return 'Invalid input log.';
-    const res = simulate(mg.game, mg.seed, inputs);
-    const rw = rewardOf(mg.game, res);
-    const tier = rw.tier;
-    if (mg.game === 'rail') {
-      const defOwner = st.territories[pd.to].owner;
-      let stolen = 0;
-      if (defOwner >= 0) { stolen = Math.min(rw.gold, st.players[defOwner].gold); st.players[defOwner].gold -= stolen; }
-      me.gold += rw.gold;
-      log(st, `Rail Dash (${tier}): ${me.name} seizes ${rw.gold} gold from the supply train${stolen ? `, ${stolen} of it from ${pn(st, defOwner)}` : ''}.`);
-    } else if (rw.instant) {
-      pd.instant = true;
-      log(st, `Citadel Raid (perfect): the gates are opened from inside!`);
-    } else if (rw.defHpMult < 1) {
-      pd.defHpMult = rw.defHpMult;
-      log(st, `Citadel Raid (good): the garrison is shaken (\u221230% strength).`);
-    } else {
-      pd.attHpMult = rw.attHpMult;
-      log(st, `Citadel Raid (failed): the raiders are battered (\u221215% strength).`);
-    }
-  }
-  pd.queue.shift();
-  if (pd.instant) pd.queue = [];
-  st.pendingMinigame = null;
-  advanceAttack(st);
-  return null;
-}
-
-function startBattle(st) {
-  const pd = st.pending, T = st.territories[pd.to];
-  const b = B.createBattle({
-    attacker: pd.units, defender: T.units, terrain: TB[pd.to].terrain, fortress: TB[pd.to].fortress,
-    seed: rndInt(st.rng, 2 ** 31), attHpMult: pd.attHpMult, defHpMult: pd.defHpMult,
-    attackerId: pd.attacker, defenderId: T.owner, territory: pd.to, from: pd.from,
-    names: { A: st.players[pd.attacker].name, D: pn(st, T.owner) },
-  });
-  st.battle = b;
-  if (st.settings.battleMode === 'auto') {
-    // chosen at game start: the engine plays both sides, deterministically, and applies the result
-    const before = { A: total(pd.units), D: total(T.units) };
-    B.autoResolve(b);
-    const sa = B.survivors(b, 'A'), sd = B.survivors(b, 'D');
-    log(st, `Battle at ${tn(pd.to)} resolved automatically: attackers lose ${before.A - total(sa)}, defenders lose ${before.D - total(sd)}.`);
-    finishBattle(st);
-    return;
-  }
-  st.phase = 'battle';
-}
-
-function capture(st, units) {
-  const pd = st.pending, T = st.territories[pd.to];
-  const prev = T.owner;
-  T.owner = pd.attacker;
-  T.units = { ...units };
-  T.locked = { ...units };
-  log(st, `${st.players[pd.attacker].name} captures ${tn(pd.to)}${prev >= 0 ? ` from ${pn(st, prev)}` : ''}.`);
-  st.pending = null; st.battle = null; st.pendingMinigame = null;
-  st.phase = 'main';
-  checkWin(st);
-}
-
-function doBattle(st, a) {
-  if (st.phase !== 'battle') return 'No battle is in progress.';
-  const b = st.battle;
-  let err = null;
-  switch (a.type) {
-    case 'BATTLE_MOVE': err = B.perform(b, { type: 'move', stack: a.stack, x: a.x, y: a.y }); break;
-    case 'BATTLE_ATTACK': err = B.perform(b, { type: 'attack', stack: a.stack, target: a.target }); break;
-    case 'BATTLE_HOLD': err = B.perform(b, { type: 'hold', stack: a.stack }); break;
-    case 'BATTLE_END_TURN': err = B.perform(b, { type: 'end' }); break;
-    case 'BATTLE_RETREAT': err = B.perform(b, { type: 'retreat' }); break;
-    case 'BATTLE_AUTO': B.autoResolve(b); break;
-  }
-  if (err) return err;
-  if (b.result) finishBattle(st);
-  return null;
-}
-
-function finishBattle(st) {
-  const b = st.battle, pd = st.pending;
-  const T = st.territories[pd.to], F = st.territories[pd.from];
-  const sa = B.survivors(b, 'A'), sd = B.survivors(b, 'D');
-  const out = b.result.outcome;
-  if (out === 'A') {
-    log(st, `Victory for ${b.names.A} at ${tn(pd.to)}.`);
-    capture(st, sa);
-    return;
-  }
-  T.units = sd;
-  for (const k of UNIT_KEYS) T.locked[k] = Math.min(T.locked[k], T.units[k]);
-  if (out === 'D') {
-    log(st, `${b.names.D} hold ${tn(pd.to)}; the attackers are destroyed.`);
-  } else {
-    for (const k of UNIT_KEYS) { F.units[k] += sa[k]; F.locked[k] += sa[k]; }
-    log(st, `${b.names.A} fall back to ${tn(pd.from)} with ${fmtUnits(sa)}.`);
-  }
-  st.pending = null; st.battle = null;
-  st.phase = 'main';
-  checkWin(st);
 }
