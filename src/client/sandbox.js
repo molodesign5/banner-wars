@@ -13,6 +13,9 @@ import { playMinigame } from './minigameView.js';
 import { mountOverlays } from './overlays.js';
 import { createSpriteStore, DEFAULT_SPRITE_MANIFEST  } from './sprites.js';
 import { createAudio } from './audio.js';
+import { PLAYER_COLORS } from '../shared/data.js';
+import { applyAction, generateHexMap } from '../shared/rules.js';
+import { MapView } from './mapView.js';
 export const sprites = createSpriteStore();
 sprites.preload();
 
@@ -307,3 +310,107 @@ function mountSpritePreview() {
 }
 
 mountSpritePreview();
+
+function mountMapSandbox(sprites) {
+  const canvas = document.getElementById('map-sandbox-canvas');
+  if (!canvas) return;
+
+  const seedInput = document.getElementById('map-seed');
+  const countInput = document.getElementById('map-count');
+  const regenBtn = document.getElementById('map-regen');
+  const placeToggle = document.getElementById('map-place-toggle');
+  const rotLabel = document.getElementById('map-rot-label');
+
+  let pendingRot = 0;
+  let state = null;
+  const ui = {
+    selected: null,
+    hover: null,
+    moveTargets: new Set(),
+    attackTargets: new Set(),
+    showMovable: false,
+  };
+
+  const render = () => {
+    if (state) mapView.render(state, ui);
+  };
+
+  const mapView = new MapView(
+    canvas,
+    {
+      onClick: (id, slot) => {
+        if (!state) return;
+        if (id) {
+          ui.selected = ui.selected === id ? null : id;
+          render();
+          return;
+        }
+        if (slot && mapView.placingTile) {
+          state.tilePlacedThisTurn = false;
+          const res = applyAction(state, {
+            type: 'PLACE_TILE',
+            q: slot.q,
+            r: slot.r,
+            rot: pendingRot,
+          });
+          if (res.ok) {
+            state = res.state;
+            ui.selected = state.lastPlacedTileId;
+            render();
+          }
+        }
+      },
+      onHover: (id, _ev, slot) => {
+        ui.hover = id;
+        mapView.hoverSlot = slot;
+        render();
+      },
+      onLeave: () => {
+        ui.hover = null;
+        mapView.hoverSlot = null;
+        render();
+      },
+    },
+    sprites
+  );
+
+  mapView.placingTile = Boolean(placeToggle?.checked);
+
+  const rebuild = () => {
+    const seed = Number.parseInt(seedInput?.value ?? '1', 10) || 1;
+    const count = Math.max(1, Math.min(60, Number.parseInt(countInput?.value ?? '24', 10) || 24));
+    state = {
+      phase: 'play',
+      current: 0,
+      actionCount: 0,
+      tilePlacedThisTurn: false,
+      players: PLAYER_COLORS.map((c) => ({ name: c.name, color: c.hex })),
+      territories: {},
+      adj: {},
+    };
+    generateHexMap(state, count, seed);
+    ui.selected = null;
+    ui.hover = null;
+    mapView.hoverSlot = null;
+    render();
+  };
+
+  regenBtn?.addEventListener('click', rebuild);
+  seedInput?.addEventListener('change', rebuild);
+  countInput?.addEventListener('change', rebuild);
+  placeToggle?.addEventListener('change', () => {
+    mapView.placingTile = placeToggle.checked;
+    mapView.hoverSlot = null;
+    render();
+  });
+  window.addEventListener('keydown', (ev) => {
+    if (ev.key === 'r' || ev.key === 'R') {
+      pendingRot = (pendingRot + 1) % 6;
+      if (rotLabel) rotLabel.textContent = `Rotation: ${pendingRot} (press R)`;
+    }
+  });
+
+  rebuild();
+}
+
+mountMapSandbox(sprites);

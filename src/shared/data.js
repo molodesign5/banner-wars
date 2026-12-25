@@ -6,9 +6,22 @@ export const MAX_GARRISON = 40;
 
 export const UNIT_KEYS = ['i', 'c', 'a'];
 export const UNITS = {
-  i: { name: 'Infantry',  short: 'Inf', cost: 3, atk: 4, move: 2, range: 1 },
-  c: { name: 'Cavalry',   short: 'Cav', cost: 5, atk: 5, move: 4, range: 1 },
-  a: { name: 'Artillery', short: 'Art', cost: 6, atk: 6, move: 1, range: 3 },
+  i: { name: 'Shieldbearers', short: 'Shd', cost: 3, atk: 4, move: 2, range: 1 },
+  c: { name: 'Lancers',       short: 'Lnc', cost: 5, atk: 5, move: 4, range: 1 },
+  a: { name: 'Bombards',      short: 'Bmb', cost: 6, atk: 6, move: 1, range: 3 },
+};
+
+export const TERRAIN_LABELS = {
+  plain: 'meadows',
+  p: 'meadows',
+  forest: 'elderwood',
+  f: 'elderwood',
+  hill: 'highland',
+  h: 'highland',
+  river: 'fordwater',
+  w: 'fordwater',
+  fortress: 'citadel',
+  railway: 'caravan road',
 };
 
 export const PLAYER_COLORS = [
@@ -21,7 +34,7 @@ export const PLAYER_COLORS = [
 ];
 export const NEUTRAL_COLOR = '#9a9378';
 
-// id, name, x, y, terrain, income, region, flags (F = fortress, R = railway)
+// id, name, x, y, terrain, income, region, flags (F = fortress / citadel, R = railway / caravan road)
 const RAW = [
   ['T01', 'Hollowmere',  165, 125, 'hill',   1, 'frost', ''],
   ['T02', 'Greywatch',   302, 108, 'plain',  2, 'frost', 'F'],
@@ -68,11 +81,11 @@ export const REGION_BY_ID = Object.fromEntries(REGIONS.map(r => [r.id, r]));
 
 export const EVENT_CHANCE = 0.6;
 export const EVENTS = [
-  { id: 'raiders',   weight: 3, title: 'Raiders' },
-  { id: 'harvest',   weight: 2, title: 'Bumper harvest' },
-  { id: 'drought',   weight: 2, title: 'Drought' },
-  { id: 'deserters', weight: 2, title: 'Deserters' },
-  { id: 'merchant',  weight: 2, title: 'Travelling merchant' },
-  { id: 'storm',     weight: 2, title: 'Great storm' },
-  { id: 'relief',    weight: 2, title: 'Volunteers rally' },
+  { id: 'raiders',   weight: 3, title: 'Ashland Reavers' },
+  { id: 'harvest',   weight: 2, title: 'Golden Tithe' },
+  { id: 'drought',   weight: 2, title: 'Blighted Fields' },
+  { id: 'deserters', weight: 2, title: 'Broken Oaths' },
+  { id: 'merchant',  weight: 2, title: 'Guild Caravan' },
+  { id: 'storm',     weight: 2, title: 'Iron Tempest' },
+  { id: 'relief',    weight: 2, title: 'Sworn Levy' },
 ];

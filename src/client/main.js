@@ -9,6 +9,7 @@ import { mountOverlays } from './overlays.js';
 import { NEUTRAL_COLOR } from '../shared/data.js';
 import { createSpriteStore } from './sprites.js';
 import { createAudio } from './audio.js';
+import { TERRAIN_LABELS } from '../shared/data.js';
 
 export const sprites = createSpriteStore();
 sprites.preload();
@@ -97,22 +98,44 @@ function mapUi() {
 }
 function renderMap() { if (session) map.render(session.state, mapUi()); }
 
-function onMapHover(id, ev) {
+function onMapHover(id, ev, slot = null) {
   const tip = $('#tooltip');
-  if (id !== ui.hover) { ui.hover = id; renderMap(); }
+  const prevSlot = mapView.hoverSlot;
+  const slotChanged =
+    (prevSlot?.q ?? null) !== (slot?.q ?? null) ||
+    (prevSlot?.r ?? null) !== (slot?.r ?? null);
+
+  if (id !== ui.hover || slotChanged) {
+    ui.hover = id;
+    mapView.hoverSlot = slot;
+    renderMap();
+  }
   if (!id || !session) { tip.hidden = true; return; }
+
   const st = session.state, t = TB[id], s = st.territories[id];
   const owner = s.owner >= 0 ? st.players[s.owner].name : 'Neutral';
-  tip.innerHTML = `<b>${esc(t.name)}</b><br>${esc(owner)} \u2022 ${esc(fmtUnits(s.units))}<br><span class="muted">${esc(t.terrain)}, income ${t.income}${t.fortress ? ', fortress' : ''}${t.railway ? ', railway' : ''}</span>`;
+  const terrainName = TERRAIN_LABELS[t.terrain] ?? t.terrain;
+  const fortLabel = t.fortress ? `, ${TERRAIN_LABELS.fortress}` : '';
+  const roadLabel = t.railway ? `, ${TERRAIN_LABELS.railway}` : '';
+
+  tip.innerHTML = `<b>${esc(t.name)}</b><br>${esc(owner)} \u2022 ${esc(fmtUnits(s.units))}<br><span class="muted">${esc(terrainName)}, income ${t.income}${fortLabel}${roadLabel}</span>`;
   tip.hidden = false;
   tip.style.left = Math.min(window.innerWidth - 250, ev.clientX + 16) + 'px';
   tip.style.top = (ev.clientY + 16) + 'px';
 }
 
-function onMapClick(id) {
+function onMapClick(id, slot = null) {
   const st = session && session.state;
   if (!humanMain(st)) return;
-  if (!id) { ui.selected = null; renderAll(); return; }
+  if (!id) {
+    if (slot && mapView.placingTile) {
+      session.dispatch({ type: 'PLACE_TILE', q: slot.q, r: slot.r });
+      return;
+    }
+    ui.selected = null;
+    renderAll();
+    return;
+  }
   const me = st.current;
   const from = ui.selected;
   if (from && from !== id && st.territories[from].owner === me && ADJ[from].includes(id)) {

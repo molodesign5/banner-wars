@@ -5,6 +5,7 @@ import * as B from '../shared/battle.js';
 import { drawTile, drawUnitStack } from './drawHelpers.js';
 
 const TILE_SPRITE = {
+  p: 'meadow',
   f: 'forest',
   h: 'hill',
   w: 'water',
@@ -197,7 +198,9 @@ export class BattleView {
       ctx.setLineDash([]);
     }
 
-    const unitKey = UNIT_SPRITE[s.type] ?? s.type;
+    const baseKey = UNIT_SPRITE[s.type] ?? s.type;
+    const roleSuffix = s.side === 'A' ? '_atk' : '_def';
+    const unitKey = `${baseKey}${roleSuffix}`;
     drawUnitStack(
       ctx,
       unitKey,

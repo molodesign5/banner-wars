@@ -5,61 +5,114 @@ const DEFAULT_FALLBACK_COLOR = '#8c7a5b';
 const RASTER_SIZE = 128;
 const SVG_NS = ['http:', '', 'www.w3.org', '2000', 'svg'].join('/');
 
+const INFANTRY_BASE = (crest) => `<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 64 64">
+  <path d="M32 5 L53 13 V30 C53 45 42 54 32 60 C22 54 11 45 11 30 V13 Z"
+        fill="{{COLOR}}" stroke="#1b1f24" stroke-width="3.4" stroke-linejoin="round"/>
+  <path d="M32 10 L48 16 V30 C48 41 40 49 32 54 C24 49 16 41 16 30 V16 Z"
+        fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1.6"/>
+  ${crest}
+</svg>`;
+
+const CAVALRY_BASE = (crest) => `<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 64 64">
+  <circle cx="32" cy="32" r="27" fill="{{COLOR}}" stroke="#1b1f24" stroke-width="3.4"/>
+  <path d="M18 48 L21 31 L16 25 L26 15 L31 9 L35 16 L46 23 L48 31 L40 34 L35 29 L33 36 L43 48 Z"
+        fill="#f2ecd8" stroke="#1b1f24" stroke-width="2.8" stroke-linejoin="round"/>
+  <path d="M24 18 L21 29 M28 14 L25 27" stroke="#b9b09a" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="34" cy="21" r="2.1" fill="#1b1f24"/>
+  ${crest}
+</svg>`;
+
+const ARTILLERY_BASE = (crest) => `<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 64 64">
+  <circle cx="32" cy="32" r="27" fill="{{COLOR}}" stroke="#1b1f24" stroke-width="3.4"/>
+  <path d="M14 33 L46 19 L50 28 L19 41 Z"
+        fill="#d7dde2" stroke="#1b1f24" stroke-width="2.8" stroke-linejoin="round"/>
+  <ellipse cx="48" cy="23.5" rx="2.6" ry="5" transform="rotate(-23 48 23.5)"
+           fill="#262b31" stroke="#1b1f24" stroke-width="2"/>
+  <circle cx="28" cy="43" r="9.5" fill="#e5b43c" stroke="#1b1f24" stroke-width="2.8"/>
+  <circle cx="28" cy="43" r="3" fill="#1b1f24"/>
+  ${crest}
+</svg>`;
+
+// Attacker: crossed gold chevron spearhead at top; Defender: silver tower crown at top
+const ATK_CREST = `<path d="M23 11 L32 4 L41 11" fill="none" stroke="#f6cf63" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>`;
+const DEF_CREST = `<path d="M23 12 V7 H27 V10 H30 V7 H34 V10 H37 V7 H41 V12 Z" fill="#e6edf3" stroke="#1b1f24" stroke-width="1.8" stroke-linejoin="round"/>`;
+
+const SWORDS_ART = `
+  <path d="M20 43 L44 19 M44 43 L20 19" stroke="#f2ecd8" stroke-width="4.2" stroke-linecap="round"/>
+  <path d="M18 36 L28 46 M46 36 L36 46" stroke="#e5b43c" stroke-width="3.2" stroke-linecap="round"/>`;
+
 export const DEFAULT_SPRITE_MANIFEST = {
-  infantry: `<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 64 64">
-    <path d="M32 6 L52 14 V31 C52 45 42 54 32 59 C22 54 12 45 12 31 V14 Z"
-          fill="{{COLOR}}" stroke="#1b1f24" stroke-width="3.5" stroke-linejoin="round"/>
-    <path d="M21 43 L43 19 M43 43 L21 19"
-          stroke="#f2ecd8" stroke-width="4" stroke-linecap="round"/>
-    <path d="M19 37 L27 45 M45 37 L37 45"
-          stroke="#e5b43c" stroke-width="3.2" stroke-linecap="round"/>
-  </svg>`,
+  infantry: INFANTRY_BASE(SWORDS_ART),
+  infantry_atk: INFANTRY_BASE(SWORDS_ART + ATK_CREST),
+  infantry_def: INFANTRY_BASE(SWORDS_ART + DEF_CREST),
 
-  cavalry: `<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 64 64">
-    <circle cx="32" cy="32" r="26" fill="{{COLOR}}" stroke="#1b1f24" stroke-width="3.5"/>
-    <path d="M20 48 L22 33 L18 27 L27 17 L31 12 L34 17 L44 23 L46 31 L39 33 L35 29 L33 36 L41 48 Z"
-          fill="#f2ecd8" stroke="#1b1f24" stroke-width="3" stroke-linejoin="round"/>
-    <circle cx="33" cy="22" r="2" fill="#1b1f24"/>
-  </svg>`,
+  cavalry: CAVALRY_BASE(''),
+  cavalry_atk: CAVALRY_BASE(ATK_CREST),
+  cavalry_def: CAVALRY_BASE(DEF_CREST),
 
-  artillery: `<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 64 64">
-    <circle cx="32" cy="32" r="26" fill="{{COLOR}}" stroke="#1b1f24" stroke-width="3.5"/>
-    <path d="M16 33 L46 21 L49 29 L20 40 Z"
-          fill="#d7dde2" stroke="#1b1f24" stroke-width="3" stroke-linejoin="round"/>
-    <circle cx="29" cy="42" r="9" fill="#e5b43c" stroke="#1b1f24" stroke-width="3"/>
-    <circle cx="29" cy="42" r="3" fill="#1b1f24"/>
+  artillery: ARTILLERY_BASE(''),
+  artillery_atk: ARTILLERY_BASE(ATK_CREST),
+  artillery_def: ARTILLERY_BASE(DEF_CREST),
+
+// src/client/sprites.js — heroic-fantasy terrain & map landmark SVGs inside DEFAULT_SPRITE_MANIFEST
+  meadow: `<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 64 64">
+    <path d="M12 24 Q10 17 7 14 M12 24 Q13 15 14 11 M12 24 Q16 17 19 15"
+          fill="none" stroke="rgba(34,58,28,0.4)" stroke-width="2.1" stroke-linecap="round"/>
+    <path d="M44 21 Q42 15 39 12 M44 21 Q45 13 46 10 M44 21 Q48 15 51 13"
+          fill="none" stroke="rgba(46,74,36,0.34)" stroke-width="2" stroke-linecap="round"/>
+    <path d="M29 36 Q27 29 24 26 M29 36 Q30 27 31 23 M29 36 Q33 29 36 27 M29 36 Q35 32 38 31"
+          fill="none" stroke="rgba(30,52,24,0.42)" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M16 51 Q14 45 11 42 M16 51 Q17 43 18 40 M16 51 Q20 45 23 43"
+          fill="none" stroke="rgba(46,74,36,0.36)" stroke-width="2" stroke-linecap="round"/>
+    <path d="M49 48 Q47 41 44 38 M49 48 Q50 39 51 35 M49 48 Q53 41 56 39"
+          fill="none" stroke="rgba(34,58,28,0.4)" stroke-width="2.1" stroke-linecap="round"/>
+    <path d="M14 23 L15 15 M31 35 L32 26 M50 47 L51 39"
+          fill="none" stroke="rgba(168,204,118,0.32)" stroke-width="1.3" stroke-linecap="round"/>
   </svg>`,
 
   forest: `<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 64 64">
-    <rect x="29" y="45" width="6" height="11" fill="#4a3321" stroke="#1b1f24" stroke-width="2.5"/>
-    <polygon points="32,8 14,32 50,32" fill="#2d5a36" stroke="#1b1f24" stroke-width="3" stroke-linejoin="round"/>
-    <polygon points="32,20 11,46 53,46" fill="#3a7244" stroke="#1b1f24" stroke-width="3" stroke-linejoin="round"/>
+    <rect x="19" y="45" width="5" height="10" fill="#462e1c" stroke="#1b1f24" stroke-width="2.2"/>
+    <polygon points="21.5,14 9,34 34,34" fill="#23482b" stroke="#1b1f24" stroke-width="2.5" stroke-linejoin="round"/>
+    <polygon points="21.5,24 7,46 36,46" fill="#2f5e38" stroke="#1b1f24" stroke-width="2.5" stroke-linejoin="round"/>
+    <rect x="38" y="44" width="6" height="12" fill="#4a311e" stroke="#1b1f24" stroke-width="2.4"/>
+    <polygon points="41,7 25,31 57,31" fill="#2d5a36" stroke="#1b1f24" stroke-width="2.7" stroke-linejoin="round"/>
+    <polygon points="41,19 22,45 60,45" fill="#3d7847" stroke="#1b1f24" stroke-width="2.7" stroke-linejoin="round"/>
+    <path d="M41 11 L33 28 M41 22 L31 42" stroke="rgba(235,245,210,0.22)" stroke-width="1.8"/>
   </svg>`,
 
   hill: `<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 64 64">
-    <path d="M6 50 L24 22 L37 39 L45 28 L58 50 Z"
-          fill="#8f856d" stroke="#1b1f24" stroke-width="3" stroke-linejoin="round"/>
-    <path d="M24 22 L19 31 L25 29 L29 32 Z" fill="#e8e3d5"/>
+    <path d="M4 52 L22 18 L36 39 L46 25 L60 52 Z"
+          fill="#8c8066" stroke="#1b1f24" stroke-width="2.8" stroke-linejoin="round"/>
+    <path d="M22 18 L28 31 L23 36 L27 52 L36 39 Z" fill="#6f644d" opacity="0.65"/>
+    <path d="M22 18 L16 30 L22 27 L27 31 Z" fill="#f2ece0" stroke="#1b1f24" stroke-width="1.4" stroke-linejoin="round"/>
+    <path d="M46 25 L41 33 L46 31 L50 34 Z" fill="#e6dfd0" stroke="#1b1f24" stroke-width="1.4" stroke-linejoin="round"/>
+    <path d="M12 44 L17 39 M44 45 L51 40" stroke="#d9ccb0" stroke-width="1.8" stroke-linecap="round" opacity="0.65"/>
   </svg>`,
 
   water: `<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 64 64">
-    <path d="M8 24 Q20 14 32 24 T56 24" fill="none" stroke="#9ad7f0" stroke-width="4.5" stroke-linecap="round"/>
-    <path d="M8 38 Q20 28 32 38 T56 38" fill="none" stroke="#c8ebfa" stroke-width="4.5" stroke-linecap="round"/>
-    <path d="M12 50 Q22 43 32 50 T52 50" fill="none" stroke="#7ec4e3" stroke-width="4" stroke-linecap="round"/>
+    <path d="M6 21 Q19 11 32 21 T58 21" fill="none" stroke="#8fd0ec" stroke-width="4.2" stroke-linecap="round"/>
+    <path d="M8 35 Q20 26 32 35 T56 35" fill="none" stroke="#d4f1fc" stroke-width="4.2" stroke-linecap="round"/>
+    <path d="M12 49 Q22 42 32 49 T52 49" fill="none" stroke="#6db6d9" stroke-width="3.6" stroke-linecap="round"/>
+    <ellipse cx="22" cy="42" rx="4.5" ry="2.2" fill="#b7ae99" stroke="#1b1f24" stroke-width="1.5"/>
+    <ellipse cx="42" cy="28" rx="4" ry="2" fill="#b7ae99" stroke="#1b1f24" stroke-width="1.5"/>
   </svg>`,
 
   fortress: `<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 64 64">
-    <path d="M12 54 V16 H20 V23 H28 V16 H36 V23 H44 V16 H52 V54 Z"
-          fill="#c9c2b2" stroke="#1b1f24" stroke-width="3.2" stroke-linejoin="round"/>
-    <path d="M26 54 V40 A6 6 0 0 1 38 40 V54 Z" fill="#2b2623" stroke="#1b1f24" stroke-width="2.5"/>
+    <line x1="32" y1="5" x2="32" y2="18" stroke="#1b1f24" stroke-width="2.4"/>
+    <polygon points="32,6 45,10 32,14" fill="#d9534f" stroke="#1b1f24" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M11 55 V18 H19 V24 H25 V17 H39 V24 H45 V18 H53 V55 Z"
+          fill="#cfc7b6" stroke="#1b1f24" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M25 55 V40 A7 7 0 0 1 39 40 V55 Z" fill="#2a2421" stroke="#1b1f24" stroke-width="2.4"/>
+    <path d="M29 40 V54 M35 40 V54 M25 46 H39" stroke="#6c655c" stroke-width="1.4"/>
   </svg>`,
 
-  // Heroic-fantasy supply caravan / stone road marker for Rail Dash targets
-  railway: `<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 64 64">
-    <path d="M12 38 C12 22 52 22 52 38 Z" fill="#efe6cf" stroke="#1b1f24" stroke-width="3" stroke-linejoin="round"/>
-    <rect x="10" y="36" width="44" height="9" rx="2" fill="#7a5130" stroke="#1b1f24" stroke-width="3"/>
-    <circle cx="20" cy="48" r="6" fill="#e5b43c" stroke="#1b1f24" stroke-width="2.8"/>
-    <circle cx="44" cy="48" r="6" fill="#e5b43c" stroke="#1b1f24" stroke-width="2.8"/>
+  caravan: `<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 64 64">
+    <path d="M6 53 H58" stroke="#6c5d45" stroke-width="3.2" stroke-dasharray="7 5" stroke-linecap="round"/>
+    <path d="M12 37 C12 20 52 20 52 37 Z" fill="#f3ebd6" stroke="#1b1f24" stroke-width="2.8" stroke-linejoin="round"/>
+    <path d="M24 23 V36 M40 23 V36" stroke="#c8bc9e" stroke-width="1.8"/>
+    <rect x="10" y="35" width="44" height="9" rx="2" fill="#7a5130" stroke="#1b1f24" stroke-width="2.8"/>
+    <circle cx="20" cy="47" r="6" fill="#e5b43c" stroke="#1b1f24" stroke-width="2.6"/>
+    <circle cx="44" cy="47" r="6" fill="#e5b43c" stroke="#1b1f24" stroke-width="2.6"/>
   </svg>`,
 
   runner: `<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 64 64">
@@ -67,6 +120,47 @@ export const DEFAULT_SPRITE_MANIFEST = {
     <circle cx="36" cy="18" r="8" fill="#d7dde2" stroke="#1b1f24" stroke-width="3"/>
     <path d="M26 28 H44 L40 48 H28 Z" fill="{{COLOR}}" stroke="#1b1f24" stroke-width="3" stroke-linejoin="round"/>
     <path d="M42 32 L56 20" stroke="#f2ecd8" stroke-width="4" stroke-linecap="round"/>
+  </svg>`,
+
+   hexTile: `<svg xmlns="http://w3.org" width="160" height="160" viewBox="0 0 120 120">
+    <defs>
+      <linearGradient id="hexBevel" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.24"/>
+        <stop offset="55%" stop-color="#ffffff" stop-opacity="0"/>
+        <stop offset="100%" stop-color="#14181e" stop-opacity="0.34"/>
+      </linearGradient>
+    </defs>
+    <polygon points="60,4 109,32 109,88 60,116 11,88 11,32"
+             fill="{{COLOR}}" stroke="#1d1a14" stroke-width="4" stroke-linejoin="round"/>
+    <polygon points="60,4 109,32 109,88 60,116 11,88 11,32"
+             fill="url(#hexBevel)"/>
+    <polygon points="60,11 103,35.5 103,84.5 60,109 17,84.5 17,35.5"
+             fill="none" stroke="rgba(248,240,216,0.34)" stroke-width="1.6" stroke-linejoin="round"/>
+  </svg>`,
+
+  hexRingSelect: `<svg xmlns="http://w3.org" width="160" height="160" viewBox="0 0 120 120">
+    <polygon points="60,4 109,32 109,88 60,116 11,88 11,32"
+             fill="rgba(255,248,220,0.16)" stroke="#f6cf63" stroke-width="5.5" stroke-linejoin="round"/>
+  </svg>`,
+
+  hexRingAttack: `<svg xmlns="http://w3.org" width="160" height="160" viewBox="0 0 120 120">
+    <polygon points="60,4 109,32 109,88 60,116 11,88 11,32"
+             fill="rgba(255,120,70,0.2)" stroke="#ff6a45" stroke-width="5" stroke-dasharray="10 6" stroke-linejoin="round"/>
+  </svg>`,
+
+  hexRingMove: `<svg xmlns="http://w3.org" width="160" height="160" viewBox="0 0 120 120">
+    <polygon points="60,4 109,32 109,88 60,116 11,88 11,32"
+             fill="rgba(130,220,255,0.18)" stroke="#7fd8ff" stroke-width="4.5" stroke-linejoin="round"/>
+  </svg>`,
+
+  compassRose: `<svg xmlns="http://w3.org" width="160" height="160" viewBox="0 0 120 120">
+    <circle cx="60" cy="60" r="42" fill="none" stroke="rgba(226,208,162,0.38)" stroke-width="1.8"/>
+    <circle cx="60" cy="60" r="35" fill="none" stroke="rgba(226,208,162,0.25)" stroke-width="1.2" stroke-dasharray="3 4"/>
+    <polygon points="60,10 68,52 60,60 52,52" fill="#e6cf95" stroke="#1b1f24" stroke-width="1.8"/>
+    <polygon points="60,110 68,68 60,60 52,68" fill="#8f7e58" stroke="#1b1f24" stroke-width="1.8"/>
+    <polygon points="10,60 52,52 60,60 52,68" fill="#8f7e58" stroke="#1b1f24" stroke-width="1.8"/>
+    <polygon points="110,60 68,52 60,60 68,68" fill="#c7b280" stroke="#1b1f24" stroke-width="1.8"/>
+    <circle cx="60" cy="60" r="5" fill="#f6cf63" stroke="#1b1f24" stroke-width="1.8"/>
   </svg>`,
 };
 

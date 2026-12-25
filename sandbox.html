@@ -102,6 +102,26 @@
       </div>
       <div id="sprite-preview-grid" style="display: flex; flex-wrap: wrap; gap: 10px;"></div>
     </section>
+    <section id="map-sandbox" style="margin: 16px 0; padding: 12px; border: 1px solid #3a3f45; border-radius: 8px;">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 10px;">
+        <strong>Hex Map Sandbox</strong>
+        <label style="font-size: 13px;">
+          Seed:
+          <input id="map-seed" type="number" value="1" min="0" style="width: 72px;" />
+        </label>
+        <label style="font-size: 13px;">
+          Tiles:
+          <input id="map-count" type="number" value="24" min="1" max="60" style="width: 64px;" />
+        </label>
+        <button id="map-regen" type="button">Generate</button>
+        <label style="font-size: 13px;">
+          <input id="map-place-toggle" type="checkbox" checked />
+          Placement mode
+        </label>
+        <span id="map-rot-label" style="font-size: 13px; opacity: 0.85;">Rotation: 0 (press R)</span>
+      </div>
+      <canvas id="map-sandbox-canvas" width="960" height="600" style="max-width: 100%; height: auto; border-radius: 6px; display: block;"></canvas>
+    </section>
   </div>
   <div id="toast" role="status" hidden></div>
   <script type="module" src="src/client/sandbox.js"></script>
