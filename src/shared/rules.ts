@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Authoritative rules engine. State is plain JSON; `applyAction(state, action)` returns a new
 // state or an error. The UI, an AI, the host peer in an online game, or tests can all drive it.
 //
@@ -6,43 +5,172 @@
 // must overwrite `by` with the identity of the connection that sent the action.
 
 import {
-  TERRITORIES, TB, REGIONS, UNITS, UNIT_KEYS, EVENTS, EVENT_CHANCE,
-  PLAYER_COLORS, MAX_GARRISON,
+  TERRITORIES,
+  TB,
+  REGIONS,
+  UNITS,
+  UNIT_KEYS,
+  PLAYER_COLORS,
+  MAX_GARRISON,
 } from './data.js';
+import type { RegionKey, UnitCounts, UnitKey } from './data.js';
 import { GRID } from './mapgen.js';
-import { rndInt, pick, shuffle } from './rng.js';
+import { rndInt, shuffle } from './rng.js';
+import type { RngState } from './rng.js';
 import { applyPlaceTile, generateHexMap } from './tiles.js';
-export { DRAW_POOL, peekTileTemplate, generateHexMap } from './tiles.js';
+import type { HexTerritoryState, TileTerrain } from './tiles.js';
 import { rollEvent } from './events.js';
-export { EFFECTS, rollEvent } from './events.js'
+import type { ActiveEvent } from './events.js';
 import { createCombatFlow } from './combatFlow.js';
+import type { CombatBattleAction, MinigameType, PendingAttack } from './combatFlow.js';
+import type { BattleState } from './battle.js';
 
+export { DRAW_POOL, peekTileTemplate, generateHexMap } from './tiles.js';
+export { EFFECTS, rollEvent } from './events.js';
+
+// ------------------------------------------------------------------------------------------------
+// Domain Types & Interfaces
+// ------------------------------------------------------------------------------------------------
+export type GamePhase = 'main' | 'battle' | 'minigame' | 'gameover';
+export type BattleMode = 'manual' | 'auto';
+export type MapMode = 'classic' | 'hex';
+
+export interface Player {
+  id: number;
+  name: string;
+  color: string;
+  colorName: string;
+  ai: boolean;
+  gold: number;
+  alive: boolean;
+}
+
+export interface TerritoryMeta {
+  name?: string;
+  terrain: TileTerrain | string;
+  income?: number;
+  region?: RegionKey | string | null;
+  fortress?: boolean;
+  railway?: boolean;
+}
+
+export interface TerritoryState extends Partial<Omit<HexTerritoryState, 'owner' | 'units' | 'locked'>> {
+  owner: number;
+  units: UnitCounts;
+  locked: UnitCounts;
+}
+
+export interface GameState {
+  v: number;
+  seed: number;
+  rng: RngState;
+  round: number;
+  phase: GamePhase;
+  current: number;
+  order: number[];
+  orderIdx: number;
+  players: Player[];
+  territories: Record<string, TerritoryState>;
+  adj?: Record<string, string[]>;
+  tilePlacedThisTurn: boolean;
+  lastPlacedTileId?: string;
+  modifiers: {
+    storm: boolean;
+    discount: number;
+    incomeDelta: Partial<Record<RegionKey, number>>;
+  };
+  event: ActiveEvent | null;
+  pending: PendingAttack | null;
+  pendingMinigame: {
+    game: MinigameType;
+    seed: number;
+    player: number;
+  } | null;
+  battle: BattleState | null;
+  log: string[];
+  winner: number | null;
+  settings: {
+    winPct: number;
+    maxRounds: number;
+    battleMode: BattleMode;
+    mapMode: MapMode;
+  };
+  actionCount: number;
+}
+
+export interface CreateGameOptions {
+  players: Array<{ name?: string; ai?: boolean }>;
+  seed?: number;
+  winPct?: number;
+  maxRounds?: number;
+  battleMode?: BattleMode;
+  mapMode?: MapMode;
+}
+
+export type GameAction =
+  | { type: 'RECRUIT'; by: number; territory: string; unit: UnitKey; count?: number }
+  | { type: 'MOVE' | 'ATTACK'; by: number; from: string; to: string; units: Partial<UnitCounts> }
+  | { type: 'END_TURN'; by: number }
+  | { type: 'MINIGAME_RESULT'; by: number; inputs: unknown }
+  | { type: 'MINIGAME_SKIP'; by: number }
+  | { type: 'PLACE_TILE'; by: number; q: number; r: number; rot?: number }
+  | (CombatBattleAction & { by: number });
+
+export type ApplyActionResult =
+  | { ok: true; state: GameState }
+  | { ok: false; error: string };
+
+export interface IncomeBreakdown {
+  base: number;
+  bonus: number;
+  catchup: number;
+  total: number;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Constants & Helpers
+// ------------------------------------------------------------------------------------------------
 export const NEUTRAL = -1;
 export const ADJ = GRID.adj;
 
-export const total = u => u.i + u.c + u.a;
-export const movable = t => ({ i: t.units.i - t.locked.i, c: t.units.c - t.locked.c, a: t.units.a - t.locked.a });
-export const fmtUnits = u => UNIT_KEYS.filter(k => u[k] > 0).map(k => `${u[k]} ${UNITS[k].short}`).join(', ') || 'none';
-export const unitCost = (st, k) => Math.max(1, UNITS[k].cost - st.modifiers.discount);
+export const total = (u: UnitCounts): number => u.i + u.c + u.a;
 
-const zero = () => ({ i: 0, c: 0, a: 0 });
-const pn = (st, id) => (id < 0 ? 'Neutral forces' : st.players[id].name);
-const meta = (st, id) => (st?.territories?.[id]?.name ? st.territories[id] : TB[id]);
-const neighborsOf = (st, id) => st.adj?.[id] ?? ADJ[id] ?? [];
-const tn = (st, id) => meta(st, id)?.name ?? id;
-function log(st, msg) { st.log.push(msg); if (st.log.length > 120) st.log.shift(); }
+export const movable = (t: TerritoryState): UnitCounts => ({
+  i: t.units.i - t.locked.i,
+  c: t.units.c - t.locked.c,
+  a: t.units.a - t.locked.a,
+});
 
+export const fmtUnits = (u: UnitCounts): string =>
+  UNIT_KEYS.filter(k => u[k] > 0)
+    .map(k => `${u[k]} ${UNITS[k].short}`)
+    .join(', ') || 'none';
+
+export const unitCost = (st: GameState, k: UnitKey): number =>
+  Math.max(1, UNITS[k].cost - st.modifiers.discount);
+
+const zero = (): UnitCounts => ({ i: 0, c: 0, a: 0 });
+const pn = (st: GameState, id: number): string => (id < 0 ? 'Neutral forces' : st.players[id].name);
+const meta = (st: GameState, id: string): TerritoryMeta =>
+  st?.territories?.[id]?.name ? (st.territories[id] as TerritoryMeta) : TB[id];
+const neighborsOf = (st: GameState, id: string): readonly string[] => st.adj?.[id] ?? ADJ[id] ?? [];
+const tn = (st: GameState, id: string): string => meta(st, id)?.name ?? id;
+
+function log(st: GameState, msg: string): void {
+  st.log.push(msg);
+  if (st.log.length > 120) st.log.shift();
+}
 
 const { advanceAttack, doMinigame, doBattle } = createCombatFlow({
-  log,
-  checkWin,
-  meta,
+  log: (st, msg) => log(st as GameState, msg),
+  checkWin: st => checkWin(st as GameState),
+  meta: (st, id) => meta(st as GameState, id) as { name?: string; terrain: string; fortress?: boolean },
   formatUnits: fmtUnits,
 });
 
-// ---------------------------------------------------------------------------------------------
-// Setup
-// ---------------------------------------------------------------------------------------------
+// ------------------------------------------------------------------------------------------------
+// Setup & Turn Lifecycle
+// ------------------------------------------------------------------------------------------------
 /**
  * battleMode: 'manual' (tactical battles are played out) or 'auto' (every battle is auto-resolved
  * by the engine, chosen when the game starts). Mini-games still apply in both modes.
@@ -54,13 +182,14 @@ export function createGame({
   maxRounds = 80,
   battleMode = 'manual',
   mapMode = 'classic',
-}) {
-  seed = (seed ?? Math.floor(Math.random() * 2 ** 31)) | 0;
-  const resolvedMapMode = mapMode === 'hex' ? 'hex' : 'classic';
-  const st = {
+}: CreateGameOptions): GameState {
+  const resolvedSeed = (seed ?? Math.floor(Math.random() * 2 ** 31)) | 0;
+  const resolvedMapMode: MapMode = mapMode === 'hex' ? 'hex' : 'classic';
+
+  const st: GameState = {
     v: 1,
-    seed,
-    rng: { s: seed },
+    seed: resolvedSeed,
+    rng: { s: resolvedSeed },
     round: 1,
     phase: 'main',
     current: 0,
@@ -71,7 +200,7 @@ export function createGame({
       name: p.name || `Player ${i + 1}`,
       color: PLAYER_COLORS[i].hex,
       colorName: PLAYER_COLORS[i].name,
-      ai: !!p.ai,
+      ai: Boolean(p.ai),
       gold: 12,
       alive: true,
     })),
@@ -94,7 +223,7 @@ export function createGame({
   };
 
   if (resolvedMapMode === 'hex') {
-    generateHexMap(st, 24, seed);
+    generateHexMap(st as Parameters<typeof generateHexMap>[0], 24, resolvedSeed);
   } else {
     for (const t of TERRITORIES) {
       st.territories[t.id] = { owner: NEUTRAL, units: zero(), locked: zero() };
@@ -104,6 +233,7 @@ export function createGame({
   const ids = shuffle(st.rng, Object.keys(st.territories));
   const P = st.players.length;
   const per = Math.floor(20 / P);
+
   ids.forEach((id, idx) => {
     const owner = idx < per * P ? Math.floor(idx / per) : NEUTRAL;
     const units = zero();
@@ -121,7 +251,10 @@ export function createGame({
     };
   });
 
-  st.order = shuffle(st.rng, st.players.map(p => p.id));
+  st.order = shuffle(
+    st.rng,
+    st.players.map(p => p.id)
+  );
   st.orderIdx = 0;
   st.current = st.order[0];
   log(st, `A new war begins with ${P} banners. Control ${Math.ceil(ids.length * winPct)} territories to win.`);
@@ -129,14 +262,16 @@ export function createGame({
   return st;
 }
 
-export function controllerOf(st) {
+export function controllerOf(st: GameState): number | null {
   if (st.phase === 'main') return st.current;
-  if (st.phase === 'minigame') return st.pendingMinigame.player;
-  if (st.phase === 'battle') return st.battle.turn === 'A' ? st.battle.attackerId : st.battle.defenderId;
+  if (st.phase === 'minigame') return st.pendingMinigame?.player ?? null;
+  if (st.phase === 'battle' && st.battle) {
+    return (st.battle.turn === 'A' ? st.battle.attackerId : st.battle.defenderId) ?? null;
+  }
   return null;
 }
 
-export function computeIncome(st, pid) {
+export function computeIncome(st: GameState, pid: number): IncomeBreakdown {
   const entries = Object.entries(st.territories);
   let base = 1;
   let owned = 0;
@@ -147,7 +282,8 @@ export function computeIncome(st, pid) {
     if (s.owner !== pid) continue;
     owned++;
     const info = meta(st, id);
-    const delta = info?.region ? (st.modifiers.incomeDelta[info.region] || 0) : 0;
+    const regionKey = info?.region as RegionKey | undefined;
+    const delta = regionKey ? (st.modifiers.incomeDelta[regionKey] ?? 0) : 0;
     base += Math.max(0, (info?.income ?? 1) + delta);
   }
 
@@ -164,19 +300,25 @@ export function computeIncome(st, pid) {
   return { base, bonus, catchup, total: base + bonus + catchup };
 }
 
-function beginTurn(st) {
+function beginTurn(st: GameState): void {
   const p = st.players[st.current];
   const inc = computeIncome(st, p.id);
   p.gold += inc.total;
-  for (const t of Object.values(st.territories)) if (t.owner === p.id) t.locked = zero();
-  const extra = [inc.bonus ? `region bonus ${inc.bonus}` : '', inc.catchup ? 'catch-up +2' : ''].filter(Boolean).join(', ');
+  for (const t of Object.values(st.territories)) {
+    if (t.owner === p.id) t.locked = zero();
+  }
+  const extra = [inc.bonus ? `region bonus ${inc.bonus}` : '', inc.catchup ? 'catch-up +2' : '']
+    .filter(Boolean)
+    .join(', ');
   log(st, `Round ${st.round}: ${p.name} collects ${inc.total} gold${extra ? ` (${extra})` : ''}.`);
 }
 
-function nextTurn(st) {
+function nextTurn(st: GameState): void {
   for (let guard = 0; guard < 64; guard++) {
     st.orderIdx++;
-    if (st.orderIdx >= st.order.length) { if (!newRound(st)) return; }
+    if (st.orderIdx >= st.order.length) {
+      if (!newRound(st)) return;
+    }
     const pid = st.order[st.orderIdx];
     if (!st.players[pid].alive) continue;
     st.current = pid;
@@ -185,27 +327,38 @@ function nextTurn(st) {
   }
 }
 
-function newRound(st) {
+function newRound(st: GameState): boolean {
   st.round++;
-  if (st.round > st.settings.maxRounds) { endByCap(st); return false; }
-  st.order = shuffle(st.rng, st.players.filter(p => p.alive).map(p => p.id));
+  if (st.round > st.settings.maxRounds) {
+    endByCap(st);
+    return false;
+  }
+  st.order = shuffle(
+    st.rng,
+    st.players.filter(p => p.alive).map(p => p.id)
+  );
   st.orderIdx = 0;
   st.modifiers = { storm: false, discount: 0, incomeDelta: {} };
-  rollEvent(st, log);
+  rollEvent(st as Parameters<typeof rollEvent>[0], (_s, msg) => log(st, msg));
   return true;
 }
 
-function endByCap(st) {
-  const counts = st.players.map(p => Object.values(st.territories).filter(t => t.owner === p.id).length);
+function endByCap(st: GameState): void {
+  const counts = st.players.map(
+    p => Object.values(st.territories).filter(t => t.owner === p.id).length
+  );
   let best = 0;
-  st.players.forEach((p, i) => { if (counts[i] > counts[best]) best = i; });
-  st.winner = best; st.phase = 'gameover';
+  st.players.forEach((_p, i) => {
+    if (counts[i] > counts[best]) best = i;
+  });
+  st.winner = best;
+  st.phase = 'gameover';
   log(st, `The round limit is reached. ${st.players[best].name} holds the most land and wins.`);
 }
 
-function checkWin(st) {
+function checkWin(st: GameState): void {
   const entries = Object.values(st.territories);
-  const counts = new Array(st.players.length).fill(0);
+  const counts = new Array<number>(st.players.length).fill(0);
   for (const t of entries) {
     if (t.owner >= 0) counts[t.owner]++;
   }
@@ -219,118 +372,65 @@ function checkWin(st) {
   const need = Math.ceil(entries.length * st.settings.winPct);
   const top = alive.find(p => counts[p.id] >= need);
   if (alive.length <= 1 || top) {
-    const w = top || alive[0];
+    const w = top ?? alive[0];
     st.winner = w.id;
     st.phase = 'gameover';
     log(st, `${w.name} wins the war!`);
   }
 }
 
-// ---------------------------------------------------------------------------------------------
-// Random events (rolled once at the start of each round after the first)
-// ---------------------------------------------------------------------------------------------
-function removeUnits(t, n) {
-  let left = n;
-  for (const k of ['i', 'a', 'c']) {
-    const take = Math.min(left, t.units[k]);
-    t.units[k] -= take; left -= take;
-  }
-  for (const k of UNIT_KEYS) t.locked[k] = Math.min(t.locked[k], t.units[k]);
-}
-
-const EFFECTS = {
-  raiders(st) {
-    const c = TERRITORIES.filter(t => st.territories[t.id].owner >= 0 && total(st.territories[t.id].units) >= 3);
-    if (!c.length) return null;
-    const t = pick(st.rng, c), s = st.territories[t.id];
-    const tot = total(s.units);
-    const kill = Math.min(tot - 1, Math.max(1, Math.floor(tot * 0.3)));
-    removeUnits(s, kill);
-    return `Raiders hit ${t.name}; ${pn(st, s.owner)} loses ${kill} units.`;
-  },
-  harvest(st) {
-    const r = pick(st.rng, REGIONS);
-    st.modifiers.incomeDelta[r.id] = (st.modifiers.incomeDelta[r.id] || 0) + 1;
-    return `${r.name} enjoys a bumper harvest: +1 income per territory this round.`;
-  },
-  drought(st) {
-    const r = pick(st.rng, REGIONS);
-    st.modifiers.incomeDelta[r.id] = (st.modifiers.incomeDelta[r.id] || 0) - 1;
-    return `Drought strikes ${r.name}: \u22121 income per territory this round.`;
-  },
-  deserters(st) {
-    const alive = st.players.filter(p => p.alive);
-    const tot = id => TERRITORIES.reduce((n, t) => n + (st.territories[t.id].owner === id ? total(st.territories[t.id].units) : 0), 0);
-    let top = alive[0];
-    for (const p of alive) if (tot(p.id) > tot(top.id)) top = p;
-    const mine = TERRITORIES.filter(t => st.territories[t.id].owner === top.id);
-    let big = mine[0];
-    for (const t of mine) if (total(st.territories[t.id].units) > total(st.territories[big.id].units)) big = t;
-    const s = st.territories[big.id], n = total(s.units);
-    const kill = Math.min(n - 1, Math.max(1, Math.floor(n * 0.1)));
-    if (kill <= 0) return null;
-    removeUnits(s, kill);
-    return `Deserters slip away from ${big.name}: ${top.name} loses ${kill} units.`;
-  },
-  merchant(st) {
-    st.modifiers.discount = 1;
-    return 'A merchant caravan arrives: recruiting costs 1 less per unit this round.';
-  },
-  storm(st) {
-    st.modifiers.storm = true;
-    return 'A great storm rolls in: cavalry cannot move or attack this round.';
-  },
-  relief(st) {
-    const alive = st.players.filter(p => p.alive);
-    const cnt = p => TERRITORIES.filter(t => st.territories[t.id].owner === p.id).length;
-    const min = Math.min(...alive.map(cnt));
-    const p = pick(st.rng, alive.filter(x => cnt(x) === min));
-    const mine = TERRITORIES.filter(t => st.territories[t.id].owner === p.id);
-    if (!mine.length) return null;
-    const t = pick(st.rng, mine);
-    st.territories[t.id].units.i += 3;
-    return `Volunteers rally to ${p.name}: +3 infantry appear in ${t.name}.`;
-  },
-};
-
-// ---------------------------------------------------------------------------------------------
+// ------------------------------------------------------------------------------------------------
 // Actions
-// ---------------------------------------------------------------------------------------------
-export function applyAction(state, action) {
+// ------------------------------------------------------------------------------------------------
+export function applyAction(state: GameState, action: GameAction): ApplyActionResult {
   if (state.phase === 'gameover') return { ok: false, error: 'The game is over.' };
   const st = structuredClone(state);
-  let err;
-  try { err = handle(st, action || {}); } catch (e) { err = 'Internal error: ' + e.message; }
+  let err: string | null;
+  try {
+    err = handle(st, action);
+  } catch (e) {
+    err = 'Internal error: ' + (e instanceof Error ? e.message : String(e));
+  }
   if (err) return { ok: false, error: err };
   st.actionCount++;
   return { ok: true, state: st };
 }
 
-function handle(st, a) {
-  if (a.by !== controllerOf(st)) return 'It is not your turn.';
+function handle(st: GameState, a: GameAction): string | null {
+  if (!a || a.by !== controllerOf(st)) return 'It is not your turn.';
   switch (a.type) {
-    case 'RECRUIT': return doRecruit(st, a);
-    case 'MOVE': return doMove(st, a, false);
-    case 'ATTACK': return doMove(st, a, true);
+    case 'RECRUIT':
+      return doRecruit(st, a);
+    case 'MOVE':
+      return doMove(st, a, false);
+    case 'ATTACK':
+      return doMove(st, a, true);
     case 'END_TURN':
       if (st.phase !== 'main') return 'Finish the current action first.';
       log(st, `${st.players[st.current].name} ends their turn.`);
       nextTurn(st);
       st.tilePlacedThisTurn = false;
       return null;
-    case 'MINIGAME_RESULT': return doMinigame(st, a, false);
-    case 'MINIGAME_SKIP': return doMinigame(st, a, true);
-    case 'BATTLE_MOVE': case 'BATTLE_ATTACK': case 'BATTLE_HOLD':
-    case 'BATTLE_END_TURN': case 'BATTLE_RETREAT': case 'BATTLE_AUTO':
-      return doBattle(st, a);
+    case 'MINIGAME_RESULT':
+      return doMinigame(st as Parameters<typeof doMinigame>[0], a, false);
+    case 'MINIGAME_SKIP':
+      return doMinigame(st as Parameters<typeof doMinigame>[0], { inputs: [] }, true);
+    case 'BATTLE_MOVE':
+    case 'BATTLE_ATTACK':
+    case 'BATTLE_HOLD':
+    case 'BATTLE_END_TURN':
+    case 'BATTLE_RETREAT':
+    case 'BATTLE_AUTO':
+      return doBattle(st as Parameters<typeof doBattle>[0], a);
     case 'PLACE_TILE':
-      return applyPlaceTile(st, a);
-    default: return 'Unknown action.';
+      return applyPlaceTile(st as Parameters<typeof applyPlaceTile>[0], a);
+    default:
+      return 'Unknown action.';
   }
 }
 
-function cleanUnits(u) {
-  const out = {};
+function cleanUnits(u: Partial<UnitCounts> | undefined): UnitCounts | null {
+  const out = zero();
   for (const k of UNIT_KEYS) {
     const n = Number(u && u[k] !== undefined ? u[k] : 0);
     if (!Number.isInteger(n) || n < 0 || n > MAX_GARRISON) return null;
@@ -339,7 +439,7 @@ function cleanUnits(u) {
   return out;
 }
 
-function doRecruit(st, a) {
+function doRecruit(st: GameState, a: Extract<GameAction, { type: 'RECRUIT' }>): string | null {
   if (st.phase !== 'main') return 'Not available right now.';
   const t = st.territories[a.territory];
   if (!t || t.owner !== st.current) return 'You can only recruit in your own territories.';
@@ -349,24 +449,33 @@ function doRecruit(st, a) {
   const cost = unitCost(st, a.unit) * n;
   const p = st.players[st.current];
   if (p.gold < cost) return 'Not enough gold.';
-  if (total(t.units) + n > MAX_GARRISON) return `A territory can hold at most ${MAX_GARRISON} units.`;
+  if (total(t.units) + n > MAX_GARRISON) {
+    return `A territory can hold at most ${MAX_GARRISON} units.`;
+  }
   p.gold -= cost;
   t.units[a.unit] += n;
-  log(st, `${p.name} recruits ${n} ${UNITS[a.unit].short} in ${tn(a.territory)}.`);
+  log(st, `${p.name} recruits ${n} ${UNITS[a.unit].short} in ${tn(st, a.territory)}.`);
   return null;
 }
 
-function doMove(st, a, isAttack) {
+function doMove(
+  st: GameState,
+  a: Extract<GameAction, { type: 'MOVE' | 'ATTACK' }>,
+  isAttack: boolean
+): string | null {
   if (st.phase !== 'main') return 'Not available right now.';
   const me = st.current;
-  const F = st.territories[a.from], T = st.territories[a.to];
+  const F = st.territories[a.from];
+  const T = st.territories[a.to];
   if (!F || !T) return 'Unknown territory.';
   if (F.owner !== me) return 'The source territory is not yours.';
   if (!neighborsOf(st, a.from).includes(a.to)) return 'Those territories are not adjacent.';
   if (isAttack && T.owner === me) return 'You cannot attack your own territory.';
   if (!isAttack && T.owner !== me) return 'The destination is not yours.';
+
   const u = cleanUnits(a.units);
   if (!u) return 'Invalid units.';
+
   const mv = movable(F);
   let sum = 0;
   for (const k of UNIT_KEYS) {
@@ -376,20 +485,38 @@ function doMove(st, a, isAttack) {
   if (sum < 1) return 'Select at least one unit.';
   if (sum >= total(F.units)) return 'Leave at least one unit behind.';
   if (st.modifiers.storm && u.c > 0) return 'A storm grounds the cavalry this round.';
-  if (!isAttack && total(T.units) + sum > MAX_GARRISON) return `A territory can hold at most ${MAX_GARRISON} units.`;
+  if (!isAttack && total(T.units) + sum > MAX_GARRISON) {
+    return `A territory can hold at most ${MAX_GARRISON} units.`;
+  }
+
   for (const k of UNIT_KEYS) F.units[k] -= u[k];
   const p = st.players[me];
+
   if (!isAttack) {
-    for (const k of UNIT_KEYS) { T.units[k] += u[k]; T.locked[k] += u[k]; }
-    log(st, `${p.name} moves ${fmtUnits(u)} from ${tn(a.from)} to ${tn(a.to)}.`);
+    for (const k of UNIT_KEYS) {
+      T.units[k] += u[k];
+      T.locked[k] += u[k];
+    }
+    log(st, `${p.name} moves ${fmtUnits(u)} from ${tn(st, a.from)} to ${tn(st, a.to)}.`);
     return null;
   }
-  const queue = [];
+
+  const queue: MinigameType[] = [];
   const targetMeta = meta(st, a.to);
   if (targetMeta.railway) queue.push('rail');
   if (targetMeta.fortress) queue.push('citadel');
-  st.pending = { from: a.from, to: a.to, attacker: me, units: u, queue, defHpMult: 1, attHpMult: 1, instant: false };
-  log(st, `${p.name} attacks ${tn(a.to)} (${pn(st, T.owner)}) from ${tn(a.from)} with ${fmtUnits(u)}.`);
-  advanceAttack(st);
+
+  st.pending = {
+    from: a.from,
+    to: a.to,
+    attacker: me,
+    units: u,
+    queue,
+    defHpMult: 1,
+    attHpMult: 1,
+    instant: false,
+  };
+  log(st, `${p.name} attacks ${tn(st, a.to)} (${pn(st, T.owner)}) from ${tn(st, a.from)} with ${fmtUnits(u)}.`);
+  advanceAttack(st as Parameters<typeof advanceAttack>[0]);
   return null;
 }

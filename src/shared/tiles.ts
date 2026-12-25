@@ -1,4 +1,3 @@
-// @ts-nocheck
 import {
   checkEdgeMatch,
   DEFAULT_EDGES,
@@ -7,8 +6,58 @@ import {
   isValidPlacement,
   openPlacementSlots,
 } from './hex.js';
+import type { HexEdges } from './hex.js';
+import type { UnitCounts } from './data.js';
 
-export const DRAW_POOL = [
+// ------------------------------------------------------------------------------------------------
+// Domain Types & Interfaces
+// ------------------------------------------------------------------------------------------------
+export type TileTerrain = 'plain' | 'forest' | 'hill' | 'river';
+
+export interface TileTemplate {
+  readonly terrain: TileTerrain;
+  readonly income: number;
+  readonly fortress: boolean;
+  readonly railway: boolean;
+  readonly name: string;
+  readonly edges: HexEdges;
+}
+
+export interface HexTerritoryState {
+  id: string;
+  name: string;
+  q: number;
+  r: number;
+  rot: number;
+  edges: HexEdges;
+  terrain: TileTerrain;
+  income: number;
+  region: string | null;
+  fortress: boolean;
+  railway: boolean;
+  owner: number;
+  units: UnitCounts;
+  locked: UnitCounts;
+}
+
+export interface HexMapGameState {
+  current: number;
+  territories: Record<string, HexTerritoryState>;
+  adj?: Record<string, string[]>;
+  tilePlacedThisTurn?: boolean;
+  lastPlacedTileId?: string;
+}
+
+export interface PlaceTileParams {
+  q: number;
+  r: number;
+  rot?: number;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Tile Pool & Placement Logic
+// ------------------------------------------------------------------------------------------------
+export const DRAW_POOL: readonly TileTemplate[] = [
   { terrain: 'plain',  income: 2, fortress: false, railway: false, name: 'Greenmarch', edges: ['land', 'land', 'land', 'land', 'land', 'land'] },
   { terrain: 'forest', income: 1, fortress: false, railway: false, name: 'Mossglade',  edges: ['land', 'land', 'land', 'land', 'land', 'land'] },
   { terrain: 'hill',   income: 2, fortress: false, railway: false, name: 'Cragwatch',  edges: ['land', 'land', 'land', 'land', 'land', 'land'] },
@@ -17,13 +66,17 @@ export const DRAW_POOL = [
   { terrain: 'plain',  income: 3, fortress: false, railway: true,  name: 'Tradeway',   edges: ['road', 'land', 'land', 'road', 'land', 'land'] },
 ];
 
-export function peekTileTemplate(territories, q, r) {
+export function peekTileTemplate(
+  territories: Readonly<Record<string, unknown>>,
+  q: number,
+  r: number
+): TileTemplate {
   const count = Object.keys(territories).length;
   const hash = Math.abs((count * 73856093) ^ (q * 19349663) ^ (r * 83492791));
   return DRAW_POOL[hash % DRAW_POOL.length];
 }
 
-export function applyPlaceTile(st, action) {
+export function applyPlaceTile(st: HexMapGameState, action: PlaceTileParams): string | null {
   const { q, r, rot = 0 } = action;
   if (!isValidPlacement(st.territories, q, r)) {
     return 'Tile must touch an existing hex edge.';
@@ -66,7 +119,11 @@ export function applyPlaceTile(st, action) {
   return null;
 }
 
-export function generateHexMap(state, targetCount = 24, seed = 1) {
+export function generateHexMap(
+  state: HexMapGameState,
+  targetCount = 24,
+  seed = 1
+): Record<string, HexTerritoryState> {
   state.territories = {
     X1: {
       id: 'X1',
@@ -89,6 +146,8 @@ export function generateHexMap(state, targetCount = 24, seed = 1) {
   for (let step = 1; step < targetCount * 3 && Object.keys(state.territories).length < targetCount; step++) {
     const placed = new Set(Object.values(state.territories).map(t => hexKey(t.q, t.r)));
     const frontier = openPlacementSlots(placed);
+    if (!frontier.length) break;
+
     const pickIdx =
       Math.abs((seed * 2654435761) ^ (step * 73856093) ^ (frontier.length * 19349663)) %
       frontier.length;
@@ -96,7 +155,7 @@ export function generateHexMap(state, targetCount = 24, seed = 1) {
     const template = peekTileTemplate(state.territories, q, r);
     const startRot = (seed + step) % 6;
 
-    let chosenRot = null;
+    let chosenRot: number | null = null;
     for (let offset = 0; offset < 6; offset++) {
       const candidate = (startRot + offset) % 6;
       if (checkEdgeMatch(state.territories, q, r, template.edges, candidate).ok) {
@@ -108,7 +167,7 @@ export function generateHexMap(state, targetCount = 24, seed = 1) {
 
     state.tilePlacedThisTurn = false;
     const err = applyPlaceTile(state, { q, r, rot: chosenRot });
-    if (!err) {
+    if (!err && state.lastPlacedTileId) {
       const id = state.lastPlacedTileId;
       state.territories[id].owner = -1;
       state.territories[id].locked = { i: 0, c: 0, a: 0 };

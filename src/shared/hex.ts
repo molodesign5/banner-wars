@@ -1,9 +1,49 @@
-// @ts-nocheck
-// src/shared/hex.js
+// src/shared/hex.ts
 export const SQRT3 = 1.7320508075688772;
 
+export interface AxialCoord {
+  q: number;
+  r: number;
+}
+
+export interface PixelPoint {
+  x: number;
+  y: number;
+}
+
+export type HexEdgeType = 'land' | 'water' | 'river' | 'road' | (string & {});
+export type HexEdges = readonly [
+  HexEdgeType,
+  HexEdgeType,
+  HexEdgeType,
+  HexEdgeType,
+  HexEdgeType,
+  HexEdgeType,
+];
+
+export interface HexTileRecord {
+  id?: string;
+  q?: number;
+  r?: number;
+  edges?: readonly HexEdgeType[];
+  rot?: number;
+}
+
+export interface EdgeConflict {
+  dir: number;
+  mine: HexEdgeType;
+  theirs: HexEdgeType;
+  neighborId?: string;
+}
+
+export interface EdgeMatchResult {
+  ok: boolean;
+  touching: number;
+  conflicts: EdgeConflict[];
+}
+
 // Pointy-top axial neighbor directions (edge-sharing, clockwise from East)
-export const HEX_DIRS = [
+export const HEX_DIRS: ReadonlyArray<readonly [number, number]> = [
   [1, 0],
   [1, -1],
   [0, -1],
@@ -12,16 +52,28 @@ export const HEX_DIRS = [
   [0, 1],
 ];
 
-export const hexKey = (q, r) => `${q},${r}`;
+export const hexKey = (q: number, r: number): string => `${q},${r}`;
 
-export function axialToPixel(q, r, radius, originX = 0, originY = 0) {
+export function axialToPixel(
+  q: number,
+  r: number,
+  radius: number,
+  originX = 0,
+  originY = 0
+): PixelPoint {
   return {
     x: originX + radius * SQRT3 * (q + r / 2),
     y: originY + radius * 1.5 * r,
   };
 }
 
-export function pixelToAxial(px, py, radius, originX = 0, originY = 0) {
+export function pixelToAxial(
+  px: number,
+  py: number,
+  radius: number,
+  originX = 0,
+  originY = 0
+): AxialCoord {
   const x = px - originX;
   const y = py - originY;
   const qf = ((SQRT3 / 3) * x - (1 / 3) * y) / radius;
@@ -29,7 +81,7 @@ export function pixelToAxial(px, py, radius, originX = 0, originY = 0) {
   return axialRound(qf, rf);
 }
 
-export function axialRound(qf, rf) {
+export function axialRound(qf: number, rf: number): AxialCoord {
   const sf = -qf - rf;
   let q = Math.round(qf);
   let r = Math.round(rf);
@@ -44,13 +96,13 @@ export function axialRound(qf, rf) {
   return { q, r };
 }
 
-export function hexNeighbors(q, r) {
+export function hexNeighbors(q: number, r: number): AxialCoord[] {
   return HEX_DIRS.map(([dq, dr]) => ({ q: q + dq, r: r + dr }));
 }
 
 // Valid Carcassonne-style placement slots: empty hexes touching at least one placed hex
-export function openPlacementSlots(placedKeys) {
-  const open = new Map();
+export function openPlacementSlots(placedKeys: ReadonlySet<string>): AxialCoord[] {
+  const open = new Map<string, AxialCoord>();
   for (const key of placedKeys) {
     const [q, r] = key.split(',').map(Number);
     for (const n of hexNeighbors(q, r)) {
@@ -61,9 +113,11 @@ export function openPlacementSlots(placedKeys) {
   return [...open.values()];
 }
 
-export function deriveHexAdjacency(territoriesById) {
-  const byCoord = new Map();
-  const adj = {};
+export function deriveHexAdjacency(
+  territoriesById: Readonly<Record<string, HexTileRecord>>
+): Record<string, string[]> {
+  const byCoord = new Map<string, string>();
+  const adj: Record<string, string[]> = {};
 
   for (const [id, t] of Object.entries(territoriesById)) {
     adj[id] = [];
@@ -82,36 +136,49 @@ export function deriveHexAdjacency(territoriesById) {
   return adj;
 }
 
-export function isValidPlacement(territoriesById, q, r) {
+export function isValidPlacement(
+  territoriesById: Readonly<Record<string, HexTileRecord>>,
+  q: number,
+  r: number
+): boolean {
   if (!Number.isInteger(q) || !Number.isInteger(r)) return false;
-  const placed = new Set();
+  const placed = new Set<string>();
   for (const t of Object.values(territoriesById)) {
     if (t.q !== undefined && t.r !== undefined) placed.add(hexKey(t.q, t.r));
   }
   const target = hexKey(q, r);
   if (placed.has(target)) return false;
-  return hexNeighbors(q, r).some((n) => placed.has(hexKey(n.q, n.r)));
+  return hexNeighbors(q, r).some(n => placed.has(hexKey(n.q, n.r)));
 }
 
-// Append to src/shared/hex.js (pure JS, no DOM)
-export const DEFAULT_EDGES = ['land', 'land', 'land', 'land', 'land', 'land'];
+export const DEFAULT_EDGES: HexEdges = ['land', 'land', 'land', 'land', 'land', 'land'];
 
-export function edgeAt(edges, rot, dir) {
-  const list = edges || DEFAULT_EDGES;
+export function edgeAt(
+  edges: readonly HexEdgeType[] | undefined,
+  rot: number,
+  dir: number
+): HexEdgeType {
+  const list = edges ?? DEFAULT_EDGES;
   const r = ((rot % 6) + 6) % 6;
   const idx = (((dir - r) % 6) + 6) % 6;
-  return list[idx];
+  return list[idx] ?? 'land';
 }
 
-export function checkEdgeMatch(territoriesById, q, r, edges, rot = 0) {
-  const byCoord = new Map();
-  for (const t of Object.values(territoriesById)) {
+export function checkEdgeMatch(
+  territoriesById: Readonly<Record<string, HexTileRecord>>,
+  q: number,
+  r: number,
+  edges: readonly HexEdgeType[] | undefined,
+  rot = 0
+): EdgeMatchResult {
+  const byCoord = new Map<string, HexTileRecord>();
+  for (const [id, t] of Object.entries(territoriesById)) {
     if (t.q !== undefined && t.r !== undefined) {
-      byCoord.set(hexKey(t.q, t.r), t);
+      byCoord.set(hexKey(t.q, t.r), { ...t, id: t.id ?? id });
     }
   }
 
-  const conflicts = [];
+  const conflicts: EdgeConflict[] = [];
   let touching = 0;
 
   for (let dir = 0; dir < 6; dir++) {
@@ -121,7 +188,7 @@ export function checkEdgeMatch(territoriesById, q, r, edges, rot = 0) {
     touching++;
 
     const mine = edgeAt(edges, rot, dir);
-    const theirs = edgeAt(neighbor.edges, neighbor.rot || 0, (dir + 3) % 6);
+    const theirs = edgeAt(neighbor.edges, neighbor.rot ?? 0, (dir + 3) % 6);
     if (mine !== theirs) {
       conflicts.push({ dir, mine, theirs, neighborId: neighbor.id });
     }
