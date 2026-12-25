@@ -11,6 +11,15 @@ import {
 import { BattleView } from './battleView.js';
 import { playMinigame } from './minigameView.js';
 import { mountOverlays } from './overlays.js';
+import { createSpriteStore, DEFAULT_SPRITE_MANIFEST  } from './sprites.js';
+import { createAudio } from './audio.js';
+export const sprites = createSpriteStore();
+sprites.preload();
+
+export const audio = createAudio();
+const SVG_NS = ['http:', '', 'www.w3.org', '2000', 'svg'].join('/');
+
+audio.bindUnlockListeners(window);
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -77,7 +86,7 @@ $('#b-load').addEventListener('click', () => {
 let live = null;
 let aiTimer = 0;
 
-const battleView = new BattleView($('#battleOverlay'), { dispatch: applyBattleAction });
+const battleView = new BattleView($('#battleOverlay'), { dispatch: applyBattleAction }, sprites);
 
 function delay() { const s = $('#b-speed').value; return s === 'instant' ? 0 : s === 'fast' ? 70 : 420; }
 
@@ -258,3 +267,43 @@ presetSel.value = 'Even infantry fight';
 
 // handy for debugging from the browser console
 window.sandbox = { runBattle, battleStats, botInputs, verifyRun, tierOf, rewardOf };
+
+// New sprite preview section
+function mountSpritePreview() {
+  const grid = document.getElementById('sprite-preview-grid');
+  const picker = document.getElementById('sprite-preview-color');
+  if (!grid || !picker) return;
+
+  const render = () => {
+    const color = picker.value;
+    grid.innerHTML = '';
+
+    for (const [key, template] of Object.entries(DEFAULT_SPRITE_MANIFEST)) {
+      const normalized = template
+        .replace(/xmlns="[^"]*"/, `xmlns="${SVG_NS}"`)
+        .replaceAll('{{COLOR}}', color);
+
+      const card = document.createElement('figure');
+      card.style.cssText =
+        'margin:0; width:88px; padding:8px 6px; text-align:center; background:#1c2128; border:1px solid #30363d; border-radius:6px; color:#e6edf3; font:12px/1.2 system-ui,sans-serif;';
+
+      const img = document.createElement('img');
+      img.width = 56;
+      img.height = 56;
+      img.alt = key;
+      img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(normalized)}`;
+
+      const caption = document.createElement('figcaption');
+      caption.textContent = key;
+      caption.style.marginTop = '6px';
+
+      card.append(img, caption);
+      grid.append(card);
+    }
+  };
+
+  picker.addEventListener('input', render);
+  render();
+}
+
+mountSpritePreview();

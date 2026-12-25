@@ -7,6 +7,15 @@ import { BattleView } from './battleView.js';
 import { playMinigame } from './minigameView.js';
 import { mountOverlays } from './overlays.js';
 import { NEUTRAL_COLOR } from '../shared/data.js';
+import { createSpriteStore } from './sprites.js';
+import { createAudio } from './audio.js';
+
+export const sprites = createSpriteStore();
+sprites.preload();
+export const audio = createAudio();
+
+audio.bindUnlockListeners(window);
+sprites.preload();
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -73,7 +82,7 @@ const map = new MapView($('#map'), {
   onHover: (id, ev) => onMapHover(id, ev),
   onLeave: () => { ui.hover = null; $('#tooltip').hidden = true; renderMap(); },
 });
-const battleView = new BattleView($('#battleOverlay'), { dispatch: doDispatch });
+const battleView = new BattleView($('#battleOverlay'), { dispatch: doDispatch }, sprites);
 
 function mapUi() {
   const st = session.state;

@@ -4,6 +4,13 @@ import { TERRITORIES, MAP_W, MAP_H, NEUTRAL_COLOR } from '../shared/data.js';
 import { GRID, CELL } from '../shared/mapgen.js';
 import { hash2 } from '../shared/rng.js';
 import { total, movable } from '../shared/rules.js';
+import { drawTile } from './drawHelpers.js';
+
+const MAP_TERRAIN_SPRITE = {
+  forest: 'forest',
+  hill: 'hill',
+  river: 'water',
+};
 
 const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -103,54 +110,106 @@ export class MapView {
       ctx.stroke();
     }
   }
-
+  
   drawTerritory(ctx, st, t, ui) {
     const s = st.territories[t.id];
     const color = s.owner >= 0 ? st.players[s.owner].color : NEUTRAL_COLOR;
     const x = t.x, y = t.y;
     ctx.save();
     ctx.lineJoin = 'round';
-    // terrain glyph
-    ctx.fillStyle = 'rgba(20,30,20,0.35)'; ctx.strokeStyle = 'rgba(20,30,20,0.35)'; ctx.lineWidth = 2;
-    if (t.terrain === 'forest') {
-      for (const dx of [-40, -32, -24]) { ctx.beginPath(); ctx.moveTo(x + dx, y + 26); ctx.lineTo(x + dx + 5, y + 14); ctx.lineTo(x + dx + 10, y + 26); ctx.closePath(); ctx.fill(); }
-    } else if (t.terrain === 'hill') {
-      ctx.beginPath(); ctx.arc(x - 36, y + 26, 9, Math.PI, 0); ctx.stroke();
-      ctx.beginPath(); ctx.arc(x - 24, y + 26, 7, Math.PI, 0); ctx.stroke();
-    } else if (t.terrain === 'river') {
-      for (const dy of [16, 23]) { ctx.beginPath(); ctx.moveTo(x - 44, y + dy); ctx.quadraticCurveTo(x - 38, y + dy - 5, x - 32, y + dy); ctx.quadraticCurveTo(x - 26, y + dy + 5, x - 20, y + dy); ctx.stroke(); }
+
+    // Terrain glyph (left of badge)
+    const terrainKey = MAP_TERRAIN_SPRITE[t.terrain];
+    if (terrainKey) {
+      drawTile(ctx, terrainKey, x - 44, y + 10, 22, this.sprites, (c) => {
+        c.fillStyle = 'rgba(20,30,20,0.35)';
+        c.strokeStyle = 'rgba(20,30,20,0.35)';
+        c.lineWidth = 2;
+        if (t.terrain === 'forest') {
+          for (const dx of [-40, -32, -24]) {
+            c.beginPath();
+            c.moveTo(x + dx, y + 26);
+            c.lineTo(x + dx + 5, y + 14);
+            c.lineTo(x + dx + 10, y + 26);
+            c.closePath();
+            c.fill();
+          }
+        } else if (t.terrain === 'hill') {
+          c.beginPath(); c.arc(x - 36, y + 26, 9, Math.PI, 0); c.stroke();
+          c.beginPath(); c.arc(x - 24, y + 26, 7, Math.PI, 0); c.stroke();
+        } else if (t.terrain === 'river') {
+          for (const dy of [16, 23]) {
+            c.beginPath();
+            c.moveTo(x - 44, y + dy);
+            c.quadraticCurveTo(x - 38, y + dy - 5, x - 32, y + dy);
+            c.quadraticCurveTo(x - 26, y + dy + 5, x - 20, y + dy);
+            c.stroke();
+          }
+        }
+      });
     }
+
+    // Fortress icon (right of badge)
     if (t.fortress) {
-      ctx.fillStyle = 'rgba(25,25,35,0.6)';
-      ctx.fillRect(x + 24, y + 14, 16, 12);
-      for (const dx of [24, 30, 36]) ctx.fillRect(x + dx, y + 10, 4, 5);
+      drawTile(ctx, 'fortress', x + 23, y + 9, 18, this.sprites, (c) => {
+        c.fillStyle = 'rgba(25,25,35,0.6)';
+        c.fillRect(x + 24, y + 14, 16, 12);
+        for (const dx of [24, 30, 36]) c.fillRect(x + dx, y + 10, 4, 5);
+      });
     }
+
+    // Railway icon (below badge)
     if (t.railway) {
-      ctx.strokeStyle = 'rgba(25,25,35,0.55)'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(x - 20, y + 33); ctx.lineTo(x + 20, y + 33); ctx.moveTo(x - 20, y + 37); ctx.lineTo(x + 20, y + 37); ctx.stroke();
-      ctx.setLineDash([2, 5]); ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.moveTo(x - 20, y + 35); ctx.lineTo(x + 20, y + 35); ctx.stroke();
-      ctx.setLineDash([]);
+      drawTile(ctx, 'railway', x - 20, y + 27, 16, this.sprites, (c) => {
+        c.strokeStyle = 'rgba(25,25,35,0.55)';
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.moveTo(x - 20, y + 33); c.lineTo(x + 20, y + 33);
+        c.moveTo(x - 20, y + 37); c.lineTo(x + 20, y + 37);
+        c.stroke();
+        c.setLineDash([2, 5]);
+        c.lineWidth = 5;
+        c.beginPath();
+        c.moveTo(x - 20, y + 35); c.lineTo(x + 20, y + 35);
+        c.stroke();
+        c.setLineDash([]);
+      });
     }
-    // name
+
+    // Name
     ctx.font = '600 12px Georgia, "Times New Roman", serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(10,18,24,0.7)';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = 'rgba(10,18,24,0.7)';
     ctx.strokeText(t.name, x, y - 22);
-    ctx.fillStyle = '#f2ecd8'; ctx.fillText(t.name, x, y - 22);
-    // badge
+    ctx.fillStyle = '#f2ecd8';
+    ctx.fillText(t.name, x, y - 22);
+
+    // Badge
     const sel = t.id === ui.selected;
-    ctx.beginPath(); ctx.arc(x, y + 2, 15, 0, Math.PI * 2);
+    ctx.beginPath();
+    ctx.arc(x, y + 2, 15, 0, Math.PI * 2);
     const dark = mix(hexRgb(color), [10, 14, 20], 0.35);
-    ctx.fillStyle = `rgb(${dark.map(Math.round).join(',')})`; ctx.fill();
-    ctx.lineWidth = sel ? 3.5 : 2; ctx.strokeStyle = sel ? '#f4c658' : 'rgba(255,255,255,0.85)'; ctx.stroke();
-    ctx.fillStyle = '#fff'; ctx.font = '700 14px system-ui, sans-serif';
+    ctx.fillStyle = `rgb(${dark.map(Math.round).join(',')})`;
+    ctx.fill();
+    ctx.lineWidth = sel ? 3.5 : 2;
+    ctx.strokeStyle = sel ? '#f4c658' : 'rgba(255,255,255,0.85)';
+    ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.font = '700 14px system-ui, sans-serif';
     ctx.fillText(String(total(s.units)), x, y + 3);
+
     if (ui.showMovable && s.owner === st.current && total(movable(s)) > 0 && total(s.units) > 1) {
-      ctx.beginPath(); ctx.arc(x + 12, y - 10, 4, 0, Math.PI * 2);
-      ctx.fillStyle = '#f4c658'; ctx.fill();
-      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x + 12, y - 10, 4, 0, Math.PI * 2);
+      ctx.fillStyle = '#f4c658';
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+      ctx.stroke();
     }
     ctx.restore();
   }
+
 }

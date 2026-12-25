@@ -2,6 +2,7 @@
 // input is recorded as [frame, key]; the log is returned so the authority can replay it.
 
 import { Runner, GAMES } from '../shared/minigames.js';
+import { drawBox } from './drawHelpers.js';
 
 const W = 720, H = 360, GY = 270, PX = 150;
 
@@ -89,16 +90,16 @@ export function playMinigame({ game, seed, color = '#d2473f' }) {
 }
 
 // ------------------------------------------------------------------------------------------------
-function draw(ctx, r, game, color, phase, elapsed, now) {
+function draw(ctx, r, game, color, phase, elapsed, now, sprites = null) {
   const cam = r.x - PX;
   if (game === 'rail') sceneRail(ctx, r, cam); else sceneCitadel(ctx, r, cam);
   for (const o of r.obs) {
     const sx = o.x - cam;
     if (sx > W + 60 || sx + o.w < -60) continue;
-    drawObstacle(ctx, o, sx, game);
+    drawObstacle(ctx, o, sx, game, sprites);
   }
-  drawGoal(ctx, r, cam, game);
-  drawPlayer(ctx, r, color);
+  drawGoal(ctx, r, cam, game, sprites);
+  drawPlayer(ctx, r, color, sprites);
   hud(ctx, r, phase, elapsed);
 }
 

@@ -92,6 +92,16 @@
       </form>
       <div id="miniOut" class="sb-panel"><p class="muted">Play it yourself, or let the bot run it. Every run is replayed through the verifier, exactly as the host does in a real game.</p></div>
     </section>
+    <section id="sprite-preview" style="margin: 16px 0; padding: 12px; border: 1px solid #3a3f45; border-radius: 8px;">
+      <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 10px;">
+        <strong>Sprite Preview</strong>
+        <label style="font-size: 13px;">
+          Faction color:
+          <input id="sprite-preview-color" type="color" value="#b83b3b" />
+        </label>
+      </div>
+      <div id="sprite-preview-grid" style="display: flex; flex-wrap: wrap; gap: 10px;"></div>
+    </section>
   </div>
   <div id="toast" role="status" hidden></div>
   <script type="module" src="src/client/sandbox.js"></script>

@@ -2,6 +2,22 @@
 
 import { UNITS } from '../shared/data.js';
 import * as B from '../shared/battle.js';
+import { drawTile, drawUnitStack } from './drawHelpers.js';
+
+const TILE_SPRITE = {
+  f: 'forest',
+  h: 'hill',
+  w: 'water',
+};
+
+const UNIT_SPRITE = {
+  i: 'infantry',
+  infantry: 'infantry',
+  c: 'cavalry',
+  cavalry: 'cavalry',
+  a: 'artillery',
+  artillery: 'artillery',
+};
 
 const TILE = 84;
 const TILE_COL = { p: ['#7f9c64', '#789460'], f: ['#47714a', '#426a45'], h: ['#a58f60', '#9d8859'], w: ['#2f6f91', '#2b6887'] };
@@ -19,17 +35,25 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
  *                        the rules engine, the sandbox applies it directly to the battle.
  */
 export class BattleView {
-  constructor(root, api) {
+  constructor(root, api, sprites = null) {
     this.root = root;
     this.api = api;
     this.canvas = root.querySelector('#bCanvas');
     this.ctx = this.canvas.getContext('2d');
     this.sel = null;
     this.b = null; this.vm = null;
+    this.sprites = sprites;
+    this.unsubSprites = sprites?.subscribe(() => {
+      if (this.b) this.draw();
+    }) ?? null;
     this.canvas.addEventListener('click', ev => this.onClick(ev));
     root.querySelector('#bEnd').addEventListener('click', () => this.act({ type: 'BATTLE_END_TURN' }));
     root.querySelector('#bRetreat').addEventListener('click', () => this.act({ type: 'BATTLE_RETREAT' }));
     root.querySelector('#bAuto').addEventListener('click', () => this.act({ type: 'BATTLE_AUTO' }));
+  }
+  
+  destroy() {
+    this.unsubSprites?.();
   }
 
   act(a) {
@@ -95,26 +119,50 @@ export class BattleView {
   draw() {
     const ctx = this.ctx, b = this.b;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
     for (let y = 0; y < b.h; y++) {
       for (let x = 0; x < b.w; x++) {
         const t = b.tiles[y][x];
+        const px = x * TILE, py = y * TILE;
+
+        // Keep the checkerboard base fill underneath so transparent PNGs sit on ground.
         ctx.fillStyle = TILE_COL[t][(x + y) % 2];
-        ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
-        const cx = x * TILE + TILE / 2, cy = y * TILE + TILE / 2;
-        ctx.fillStyle = 'rgba(15,25,15,0.32)'; ctx.strokeStyle = 'rgba(15,25,15,0.32)'; ctx.lineWidth = 3;
-        if (t === 'f') {
-          for (const [dx, dy] of [[-18, 14], [4, 18], [20, 8]]) {
-            ctx.beginPath(); ctx.moveTo(cx + dx - 9, cy + dy); ctx.lineTo(cx + dx, cy + dy - 22); ctx.lineTo(cx + dx + 9, cy + dy); ctx.closePath(); ctx.fill();
-          }
-        } else if (t === 'h') {
-          ctx.beginPath(); ctx.arc(cx - 10, cy + 14, 20, Math.PI, 0); ctx.stroke();
-          ctx.beginPath(); ctx.arc(cx + 14, cy + 16, 14, Math.PI, 0); ctx.stroke();
-        } else if (t === 'w') {
-          ctx.strokeStyle = 'rgba(200,235,250,0.4)';
-          for (const dy of [-12, 6, 24]) { ctx.beginPath(); ctx.moveTo(cx - 26, cy + dy); ctx.quadraticCurveTo(cx - 13, cy + dy - 8, cx, cy + dy); ctx.quadraticCurveTo(cx + 13, cy + dy + 8, cx + 26, cy + dy); ctx.stroke(); }
+        ctx.fillRect(px, py, TILE, TILE);
+
+        const spriteKey = TILE_SPRITE[t];
+        if (spriteKey) {
+          drawTile(ctx, spriteKey, px, py, TILE, this.sprites, (c, fx, fy, fw, fh) => {
+            const cx = fx + fw / 2, cy = fy + fh / 2;
+            c.fillStyle = 'rgba(15,25,15,0.32)';
+            c.strokeStyle = 'rgba(15,25,15,0.32)';
+            c.lineWidth = 3;
+            if (t === 'f') {
+              for (const [dx, dy] of [[-18, 14], [4, 18], [20, 8]]) {
+                c.beginPath();
+                c.moveTo(cx + dx - 9, cy + dy);
+                c.lineTo(cx + dx, cy + dy - 22);
+                c.lineTo(cx + dx + 9, cy + dy);
+                c.closePath();
+                c.fill();
+              }
+            } else if (t === 'h') {
+              c.beginPath(); c.arc(cx - 10, cy + 14, 20, Math.PI, 0); c.stroke();
+              c.beginPath(); c.arc(cx + 14, cy + 16, 14, Math.PI, 0); c.stroke();
+            } else if (t === 'w') {
+              c.strokeStyle = 'rgba(200,235,250,0.4)';
+              for (const dy of [-12, 6, 24]) {
+                c.beginPath();
+                c.moveTo(cx - 26, cy + dy);
+                c.quadraticCurveTo(cx - 13, cy + dy - 8, cx, cy + dy);
+                c.quadraticCurveTo(cx + 13, cy + dy + 8, cx + 26, cy + dy);
+                c.stroke();
+              }
+            }
+          });
         }
       }
     }
+
     ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.lineWidth = 1;
     for (let i = 0; i <= b.w; i++) { ctx.beginPath(); ctx.moveTo(i * TILE, 0); ctx.lineTo(i * TILE, b.h * TILE); ctx.stroke(); }
     for (let j = 0; j <= b.h; j++) { ctx.beginPath(); ctx.moveTo(0, j * TILE); ctx.lineTo(b.w * TILE, j * TILE); ctx.stroke(); }
@@ -135,28 +183,68 @@ export class BattleView {
   drawStack(ctx, s, selected, hitNow, hitMove, b) {
     const cx = s.x * TILE + TILE / 2, cy = s.y * TILE + TILE / 2 - 4;
     const active = s.side === b.turn;
+    const colour = this.sideColor(s.side);
+    const radius = 29;
+
     ctx.save();
     ctx.globalAlpha = active && s.attacked ? 0.55 : 1;
+
     if (hitNow || hitMove) {
-      ctx.lineWidth = hitNow ? 5 : 3; ctx.strokeStyle = hitNow ? '#ff4a3d' : 'rgba(255,150,70,0.9)';
+      ctx.lineWidth = hitNow ? 5 : 3;
+      ctx.strokeStyle = hitNow ? '#ff4a3d' : 'rgba(255,150,70,0.9)';
       ctx.setLineDash(hitNow ? [] : [6, 5]);
-      ctx.beginPath(); ctx.arc(cx, cy, 36, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(cx, cy, 36, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
     }
-    ctx.beginPath(); ctx.arc(cx, cy, 29, 0, Math.PI * 2);
-    ctx.fillStyle = this.sideColor(s.side); ctx.fill();
-    ctx.lineWidth = selected ? 5 : 3; ctx.strokeStyle = selected ? '#f6cf63' : 'rgba(255,255,255,0.9)'; ctx.stroke();
+
+    const unitKey = UNIT_SPRITE[s.type] ?? s.type;
+    drawUnitStack(
+      ctx,
+      unitKey,
+      colour,
+      cx - radius,
+      cy - radius,
+      radius * 2,
+      this.sprites,
+      (c) => {
+        c.beginPath();
+        c.arc(cx, cy, radius, 0, Math.PI * 2);
+        c.fillStyle = colour;
+        c.fill();
+      }
+    );
+
+    // Selection/team ring stays on top of either the sprite or the fallback disc.
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.lineWidth = selected ? 5 : 3;
+    ctx.strokeStyle = selected ? '#f6cf63' : 'rgba(255,255,255,0.9)';
+    ctx.stroke();
+
+    // Corner type badge
     ctx.fillStyle = 'rgba(8,14,20,0.55)';
     ctx.beginPath(); ctx.arc(cx - 20, cy - 20, 11, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = '700 12px system-ui, sans-serif'; ctx.fillText(GLYPH[s.type], cx - 20, cy - 20);
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 12px system-ui, sans-serif';
+    ctx.fillText(GLYPH[s.type], cx - 20, cy - 20);
+
+    // Stack count
     ctx.font = '800 24px system-ui, sans-serif';
-    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.strokeText(String(B.count(s)), cx, cy + 1);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+    ctx.strokeText(String(B.count(s)), cx, cy + 1);
     ctx.fillText(String(B.count(s)), cx, cy + 1);
+
+    // HP bar
     const max = s.n0 * 10, w = 52;
-    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(cx - w / 2, cy + 33, w, 7);
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillRect(cx - w / 2, cy + 33, w, 7);
     const frac = Math.max(0, Math.min(1, s.hp / max));
     ctx.fillStyle = frac > 0.5 ? '#58c27d' : frac > 0.25 ? '#e5b43c' : '#dc5a4b';
     ctx.fillRect(cx - w / 2, cy + 33, w * frac, 7);
+
     ctx.restore();
   }
 
