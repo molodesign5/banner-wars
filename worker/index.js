@@ -1,0 +1,78 @@
+// Worker entry: creates rooms and routes WebSocket upgrades to the right Room Durable Object.
+//
+//   POST /api/rooms           { pubKey, maxPeers? }  ->  { code }     (host's identity key becomes the room's host)
+//   GET  /ws/room/:code       WebSocket upgrade       ->  Room DO
+//
+// Integrate your existing Turnstile / rate-limit / session code in `guard()` below.
+
+import { isValidPubKey } from '../src/shared/crypto.js';
+export { Room } from './room.js';
+
+const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I
+const CODE_RE = /^[A-HJ-NP-Z2-9]{5}$/;
+
+function newCode() {
+  const b = crypto.getRandomValues(new Uint8Array(5));
+  return Array.from(b, x => ALPHABET[x % ALPHABET.length]).join('');
+}
+
+const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
+
+/** Return a Response to block the request (Turnstile, per-IP limits, session token ...), or null to allow. */
+async function guard(request, env, kind) {
+  const origins = (env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
+  const origin = request.headers.get('Origin');
+  if (origins.length && origin && !origins.includes(origin)) return new Response('Forbidden origin', { status: 403 });
+  // TODO: verify Turnstile token for kind === 'create', apply your rate limits and session checks.
+  return null;
+}
+
+/**
+ * ICE servers handed to browsers. Public STUN works for most home networks; strict NATs need TURN.
+ * Replace this with your existing TURN credential minting (short-lived username/credential).
+ */
+async function getIceServers(env) {
+  return [{ urls: ['stun:stun.cloudflare.com:3478'] }];
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (url.pathname === '/api/ice' && request.method === 'GET') {
+      const blocked = await guard(request, env, 'ice');
+      if (blocked) return blocked;
+      return json({ iceServers: await getIceServers(env) });
+    }
+
+    if (url.pathname === '/api/rooms' && request.method === 'POST') {
+      const blocked = await guard(request, env, 'create');
+      if (blocked) return blocked;
+      let body;
+      try { body = await request.json(); } catch { return json({ error: 'Invalid JSON.' }, 400); }
+      if (!(await isValidPubKey(body.pubKey))) return json({ error: 'Invalid public key.' }, 400);
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const code = newCode();
+        const stub = env.ROOM.get(env.ROOM.idFromName(code));
+        const res = await stub.fetch('https://room/init', {
+          method: 'POST',
+          body: JSON.stringify({ code, hostPubKey: body.pubKey, maxPeers: body.maxPeers }),
+        });
+        if (res.status === 200) return json({ code });
+      }
+      return json({ error: 'Could not allocate a room code.' }, 503);
+    }
+
+    const m = url.pathname.match(/^\/ws\/room\/([A-Za-z0-9]{5})$/);
+    if (m) {
+      const code = m[1].toUpperCase();
+      if (!CODE_RE.test(code)) return new Response('Bad room code', { status: 400 });
+      if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket upgrade.', { status: 426 });
+      const blocked = await guard(request, env, 'join');
+      if (blocked) return blocked;
+      return env.ROOM.get(env.ROOM.idFromName(code)).fetch(request);
+    }
+
+    return new Response('Not found', { status: 404 });
+  },
+};

@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 592 338" width="592" height="338" role="img" aria-label="Hex map proposal">
+<rect width="100%" height="100%" fill="#0f2a37"/>
+<defs><radialGradient id="hex" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="#f2ecd8"/><stop offset="1" stop-color="#c9bf9a"/></radialGradient></defs>
+<polygon points="97.0,78.0 52.0,104.0 7.0,78.0 7.0,26.0 52.0,0.0 97.0,26.0" fill="#d2473f" fill-opacity="0.18" stroke="#d2473f" stroke-width="2"/>
+<rect x="23.4" y="23.4" width="57.2" height="57.2" rx="6" fill="url(#hex)" stroke="rgba(10,18,24,0.5)" stroke-width="1.5" transform="rotate(45 52.0 52.0)" opacity="0.85"/>
+<text x="52.0" y="78.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9" fill="#f4c658">tile</text>
+<polygon points="187.1,78.0 142.1,104.0 97.0,78.0 97.0,26.0 142.1,0.0 187.1,26.0" fill="#3d86d8" fill-opacity="0.18" stroke="#3d86d8" stroke-width="2"/>
+<rect x="113.464" y="23.4" width="57.2" height="57.2" rx="6" fill="url(#hex)" stroke="rgba(10,18,24,0.5)" stroke-width="1.5" transform="rotate(45 142.064 52.0)" opacity="0.85"/>
+<polygon points="126.064,60.0 132.064,48.0 138.064,60.0" fill="rgba(20,40,20,0.5)"/>
+<polygon points="136.064,60.0 142.064,48.0 148.064,60.0" fill="rgba(20,40,20,0.5)"/>
+<polygon points="146.064,60.0 152.064,48.0 158.064,60.0" fill="rgba(20,40,20,0.5)"/>
+<text x="142.064" y="78.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9" fill="#f4c658">tile</text>
+<polygon points="277.2,78.0 232.1,104.0 187.1,78.0 187.1,26.0 232.1,0.0 277.2,26.0" fill="#2fa56b" fill-opacity="0.18" stroke="#2fa56b" stroke-width="2"/>
+<rect x="203.528" y="23.4" width="57.2" height="57.2" rx="6" fill="url(#hex)" stroke="rgba(10,18,24,0.5)" stroke-width="1.5" transform="rotate(45 232.128 52.0)" opacity="0.85"/>
+<path d="M218.128,60.0 A10,10 0 0,1 238.128,60.0" fill="none" stroke="rgba(20,40,20,0.5)" stroke-width="2"/>
+<text x="232.128" y="78.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9" fill="#f4c658">tile</text>
+<polygon points="367.2,78.0 322.2,104.0 277.2,78.0 277.2,26.0 322.2,0.0 367.2,26.0" fill="#e2a92f" fill-opacity="0.18" stroke="#e2a92f" stroke-width="2"/>
+<rect x="293.592" y="23.4" width="57.2" height="57.2" rx="6" fill="url(#hex)" stroke="rgba(10,18,24,0.5)" stroke-width="1.5" transform="rotate(45 322.192 52.0)" opacity="0.85"/>
+<text x="322.192" y="78.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9" fill="#f4c658">tile</text>
+<polygon points="457.3,78.0 412.3,104.0 367.2,78.0 367.2,26.0 412.3,0.0 457.3,26.0" fill="#8d5fcb" fill-opacity="0.18" stroke="#8d5fcb" stroke-width="2"/>
+<rect x="383.65599999999995" y="23.4" width="57.2" height="57.2" rx="6" fill="url(#hex)" stroke="rgba(10,18,24,0.5)" stroke-width="1.5" transform="rotate(45 412.256 52.0)" opacity="0.85"/>
+<path d="M398.256,52.0 Q408.256,46.0 416.256,52.0 Q424.256,58.0 426.256,52.0" fill="none" stroke="rgba(70,120,150,0.7)" stroke-width="2"/>
+<text x="412.256" y="78.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9" fill="#f4c658">tile</text>
+<polygon points="547.4,78.0 502.3,104.0 457.3,78.0 457.3,26.0 502.3,0.0 547.4,26.0" fill="#2db3b0" fill-opacity="0.18" stroke="#2db3b0" stroke-width="2"/>
+<rect x="473.71999999999997" y="23.4" width="57.2" height="57.2" rx="6" fill="url(#hex)" stroke="rgba(10,18,24,0.5)" stroke-width="1.5" transform="rotate(45 502.32 52.0)" opacity="0.85"/>
+<text x="502.32" y="78.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9" fill="#f4c658">tile</text>
+<polygon points="142.1,156.0 97.0,182.0 52.0,156.0 52.0,104.0 97.0,78.0 142.1,104.0" fill="#d2473f" fill-opacity="0.18" stroke="#d2473f" stroke-width="2"/>
+<rect x="68.43199999999999" y="101.4" width="57.2" height="57.2" rx="6" fill="url(#hex)" stroke="rgba(10,18,24,0.5)" stroke-width="1.5" transform="rotate(45 97.032 130.0)" opacity="0.85"/>
+<text x="97.032" y="156.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9" fill="#f4c658">tile</text>
+<polygon points="232.1,156.0 187.1,182.0 142.1,156.0 142.1,104.0 187.1,78.0 232.1,104.0" fill="#3d86d8" fill-opacity="0.18" stroke="#3d86d8" stroke-width="2"/>
+<rect x="158.496" y="101.4" width="57.2" height="57.2" rx="6" fill="url(#hex)" stroke="rgba(10,18,24,0.5)" stroke-width="1.5" transform="rotate(45 187.096 130.0)" opacity="0.85"/>
+<polygon points="171.096,138.0 177.096,126.0 183.096,138.0" fill="rgba(20,40,20,0.5)"/>
+<polygon points="181.096,138.0 187.096,126.0 193.096,138.0" fill="rgba(20,40,20,0.5)"/>
+<polygon points="191.096,138.0 197.096,126.0 203.096,138.0" fill="rgba(20,40,20,0.5)"/>
+<text x="187.096" y="156.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9" fill="#f4c658">tile</text>
+<polygon points="322.2,156.0 277.2,182.0 232.1,156.0 232.1,104.0 277.2,78.0 322.2,104.0" fill="#2fa56b" fill-opacity="0.18" stroke="#2fa56b" stroke-width="2"/>
+<rect x="248.55999999999997" y="101.4" width="57.2" height="57.2" rx="6" fill="url(#hex)" stroke="rgba(10,18,24,0.5)" stroke-width="1.5" transform="rotate(45 277.15999999999997 130.0)" opacity="0.85"/>
+<path d="M263.15999999999997,138.0 A10,10 0 0,1 283.15999999999997,138.0" fill="none" stroke="rgba(20,40,20,0.5)" stroke-width="2"/>
+<text x="277.15999999999997" y="156.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9" fill="#f4c658">tile</text>
+<polygon points="412.3,156.0 367.2,182.0 322.2,156.0 322.2,104.0 367.2,78.0 412.3,104.0" fill="#e2a92f" fill-opacity="0.18" stroke="#e2a92f" stroke-width="2"/>
+<rect x="338.62399999999997" y="101.4" width="57.2" height="57.2" rx="6" fill="url(#hex)" stroke="rgba(10,18,24,0.5)" stroke-width="1.5" transform="rotate(45 367.224 130.0)" opacity="0.85"/>
+<text x="367.224" y="156.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9" fill="#f4c658">tile</text>
+<polygon points="502.3,156.0 457.3,182.0 412.3,156.0 412.3,104.0 457.3,78.0 502.3,104.0" fill="#8d5fcb" fill-opacity="0.18" stroke="#8d5fcb" stroke-width="2"/>
+<rect x="428.68799999999993" y="101.4" width="57.2" height="57.2" rx="6" fill="url(#hex)" stroke="rgba(10,18,24,0.5)" stroke-width="1.5" transform="rotate(45 457.28799999999995 130.0)" opacity="0.85"/>
+<path d="M443.28799999999995,130.0 Q453.28799999999995,124.0 461.28799999999995,130.0 Q469.28799999999995,136.0 471.28799999999995,130.0" fill="none" stroke="rgba(70,120,150,0.7)" stroke-width="2"/>
+<text x="457.28799999999995" y="156.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9" fill="#f4c658">tile</text>
+<polygon points="592.4,156.0 547.4,182.0 502.3,156.0 502.3,104.0 547.4,78.0 592.4,104.0" fill="#2db3b0" fill-opacity="0.18" stroke="#2db3b0" stroke-width="2"/>
+<rect x="518.752" y="101.4" width="57.2" height="57.2" rx="6" fill="url(#hex)" stroke="rgba(10,18,24,0.5)" stroke-width="1.5" transform="rotate(45 547.352 130.0)" opacity="0.85"/>
+<text x="547.352" y="156.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9" fill="#f4c658">tile</text>
+<polygon points="97.0,234.0 52.0,260.0 7.0,234.0 7.0,182.0 52.0,156.0 97.0,182.0" fill="#d2473f" fill-opacity="0.18" stroke="#d2473f" stroke-width="2"/>
+<rect x="23.4" y="179.4" width="57.2" height="57.2" rx="6" fill="url(#hex)" stroke="rgba(10,18,24,0.5)" stroke-width="1.5" transform="rotate(45 52.0 208.0)" opacity="0.85"/>
+<text x="52.0" y="234.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9" fill="#f4c658">tile</text>
+<polygon points="187.1,234.0 142.1,260.0 97.0,234.0 97.0,182.0 142.1,156.0 187.1,182.0" fill="#3d86d8" fill-opacity="0.18" stroke="#3d86d8" stroke-width="2"/>
+<rect x="113.464" y="179.4" width="57.2" height="57.2" rx="6" fill="url(#hex)" stroke="rgba(10,18,24,0.5)" stroke-width="1.5" transform="rotate(45 142.064 208.0)" opacity="0.85"/>
+<polygon points="126.064,216.0 132.064,204.0 138.064,216.0" fill="rgba(20,40,20,0.5)"/>
+<polygon points="136.064,216.0 142.064,204.0 148.064,216.0" fill="rgba(20,40,20,0.5)"/>
+<polygon points="146.064,216.0 152.064,204.0 158.064,216.0" fill="rgba(20,40,20,0.5)"/>
+<text x="142.064" y="234.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9" fill="#f4c658">tile</text>
+<polygon points="277.2,234.0 232.1,260.0 187.1,234.0 187.1,182.0 232.1,156.0 277.2,182.0" fill="#2fa56b" fill-opacity="0.18" stroke="#2fa56b" stroke-width="2"/>
+<rect x="203.528" y="179.4" width="57.2" height="57.2" rx="6" fill="url(#hex)" stroke="rgba(10,18,24,0.5)" stroke-width="1.5" transform="rotate(45 232.128 208.0)" opacity="0.85"/>
+<path d="M218.128,216.0 A10,10 0 0,1 238.128,216.0" fill="none" stroke="rgba(20,40,20,0.5)" stroke-width="2"/>
+<text x="232.128" y="234.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9" fill="#f4c658">tile</text>
+<polygon points="367.2,234.0 322.2,260.0 277.2,234.0 277.2,182.0 322.2,156.0 367.2,182.0" fill="#e2a92f" fill-opacity="0.18" stroke="#e2a92f" stroke-width="2"/>
+<rect x="293.592" y="179.4" width="57.2" height="57.2" rx="6" fill="url(#hex)" stroke="rgba(10,18,24,0.5)" stroke-width="1.5" transform="rotate(45 322.192 208.0)" opacity="0.85"/>
+<text x="322.192" y="234.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9" fill="#f4c658">tile</text>
+<polygon points="457.3,234.0 412.3,260.0 367.2,234.0 367.2,182.0 412.3,156.0 457.3,182.0" fill="#8d5fcb" fill-opacity="0.18" stroke="#8d5fcb" stroke-width="2"/>
+<rect x="383.65599999999995" y="179.4" width="57.2" height="57.2" rx="6" fill="url(#hex)" stroke="rgba(10,18,24,0.5)" stroke-width="1.5" transform="rotate(45 412.256 208.0)" opacity="0.85"/>
+<path d="M398.256,208.0 Q408.256,202.0 416.256,208.0 Q424.256,214.0 426.256,208.0" fill="none" stroke="rgba(70,120,150,0.7)" stroke-width="2"/>
+<text x="412.256" y="234.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9" fill="#f4c658">tile</text>
+<polygon points="547.4,234.0 502.3,260.0 457.3,234.0 457.3,182.0 502.3,156.0 547.4,182.0" fill="#2db3b0" fill-opacity="0.18" stroke="#2db3b0" stroke-width="2"/>
+<rect x="473.71999999999997" y="179.4" width="57.2" height="57.2" rx="6" fill="url(#hex)" stroke="rgba(10,18,24,0.5)" stroke-width="1.5" transform="rotate(45 502.32 208.0)" opacity="0.85"/>
+<text x="502.32" y="234.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9" fill="#f4c658">tile</text>
+<polygon points="142.1,312.0 97.0,338.0 52.0,312.0 52.0,260.0 97.0,234.0 142.1,260.0" fill="#d2473f" fill-opacity="0.18" stroke="#d2473f" stroke-width="2"/>
+<rect x="68.43199999999999" y="257.4" width="57.2" height="57.2" rx="6" fill="url(#hex)" stroke="rgba(10,18,24,0.5)" stroke-width="1.5" transform="rotate(45 97.032 286.0)" opacity="0.85"/>
+<text x="97.032" y="312.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9" fill="#f4c658">tile</text>
+<polygon points="232.1,312.0 187.1,338.0 142.1,312.0 142.1,260.0 187.1,234.0 232.1,260.0" fill="#3d86d8" fill-opacity="0.18" stroke="#3d86d8" stroke-width="2"/>
+<rect x="158.496" y="257.4" width="57.2" height="57.2" rx="6" fill="url(#hex)" stroke="rgba(10,18,24,0.5)" stroke-width="1.5" transform="rotate(45 187.096 286.0)" opacity="0.85"/>
+<polygon points="171.096,294.0 177.096,282.0 183.096,294.0" fill="rgba(20,40,20,0.5)"/>
+<polygon points="181.096,294.0 187.096,282.0 193.096,294.0" fill="rgba(20,40,20,0.5)"/>
+<polygon points="191.096,294.0 197.096,282.0 203.096,294.0" fill="rgba(20,40,20,0.5)"/>
+<text x="187.096" y="312.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9" fill="#f4c658">tile</text>
+<polygon points="322.2,312.0 277.2,338.0 232.1,312.0 232.1,260.0 277.2,234.0 322.2,260.0" fill="#2fa56b" fill-opacity="0.18" stroke="#2fa56b" stroke-width="2"/>
+<rect x="248.55999999999997" y="257.4" width="57.2" height="57.2" rx="6" fill="url(#hex)" stroke="rgba(10,18,24,0.5)" stroke-width="1.5" transform="rotate(45 277.15999999999997 286.0)" opacity="0.85"/>
+<path d="M263.15999999999997,294.0 A10,10 0 0,1 283.15999999999997,294.0" fill="none" stroke="rgba(20,40,20,0.5)" stroke-width="2"/>
+<text x="277.15999999999997" y="312.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9" fill="#f4c658">tile</text>
+<polygon points="412.3,312.0 367.2,338.0 322.2,312.0 322.2,260.0 367.2,234.0 412.3,260.0" fill="#e2a92f" fill-opacity="0.18" stroke="#e2a92f" stroke-width="2"/>
+<rect x="338.62399999999997" y="257.4" width="57.2" height="57.2" rx="6" fill="url(#hex)" stroke="rgba(10,18,24,0.5)" stroke-width="1.5" transform="rotate(45 367.224 286.0)" opacity="0.85"/>
+<text x="367.224" y="312.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9" fill="#f4c658">tile</text>
+<polygon points="502.3,312.0 457.3,338.0 412.3,312.0 412.3,260.0 457.3,234.0 502.3,260.0" fill="#8d5fcb" fill-opacity="0.18" stroke="#8d5fcb" stroke-width="2"/>
+<rect x="428.68799999999993" y="257.4" width="57.2" height="57.2" rx="6" fill="url(#hex)" stroke="rgba(10,18,24,0.5)" stroke-width="1.5" transform="rotate(45 457.28799999999995 286.0)" opacity="0.85"/>
+<path d="M443.28799999999995,286.0 Q453.28799999999995,280.0 461.28799999999995,286.0 Q469.28799999999995,292.0 471.28799999999995,286.0" fill="none" stroke="rgba(70,120,150,0.7)" stroke-width="2"/>
+<text x="457.28799999999995" y="312.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9" fill="#f4c658">tile</text>
+<polygon points="592.4,312.0 547.4,338.0 502.3,312.0 502.3,260.0 547.4,234.0 592.4,260.0" fill="#2db3b0" fill-opacity="0.18" stroke="#2db3b0" stroke-width="2"/>
+<rect x="518.752" y="257.4" width="57.2" height="57.2" rx="6" fill="url(#hex)" stroke="rgba(10,18,24,0.5)" stroke-width="1.5" transform="rotate(45 547.352 286.0)" opacity="0.85"/>
+<text x="547.352" y="312.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9" fill="#f4c658">tile</text>
+<text x="12" y="22" font-family="system-ui,sans-serif" font-size="11" fill="rgba(242,236,216,0.6)">Hex grid retained · Carcassonne-like inner tiles · player can seed initial tiles</text>
+</svg>

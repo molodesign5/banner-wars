@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 260" width="720" height="260" role="img" aria-label="Rail Dash mini-game mockup">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b3a5a"/><stop offset="1" stop-color="#0f2a37"/></linearGradient>
+  </defs>
+  <rect width="720" height="260" fill="url(#sky)"/>
+  <!-- ground -->
+  <rect y="190" width="720" height="70" fill="#3a2f22"/>
+  <rect y="190" width="720" height="6" fill="#5a4a33"/>
+  <!-- rails -->
+  <g stroke="#9a8a6a" stroke-width="3">
+    <line x1="0" y1="205" x2="720" y2="205"/>
+    <line x1="0" y1="225" x2="720" y2="225"/>
+  </g>
+  <g stroke="#6a5a40" stroke-width="2">
+    <line x1="40" y1="205" x2="40" y2="225"/><line x1="120" y1="205" x2="120" y2="225"/>
+    <line x1="200" y1="205" x2="200" y2="225"/><line x1="280" y1="205" x2="280" y2="225"/>
+    <line x1="360" y1="205" x2="360" y2="225"/><line x1="440" y1="205" x2="440" y2="225"/>
+    <line x1="520" y1="205" x2="520" y2="225"/><line x1="600" y1="205" x2="600" y2="225"/>
+    <line x1="680" y1="205" x2="680" y2="225"/>
+  </g>
+  <!-- gap -->
+  <rect x="250" y="190" width="64" height="70" fill="#0f2a37"/>
+  <rect x="250" y="190" width="64" height="4" fill="#5a4a33"/>
+  <!-- crate -->
+  <rect x="420" y="160" width="28" height="30" fill="#8a6a40" stroke="#0a1218" stroke-width="2"/>
+  <line x1="420" y1="175" x2="448" y2="175" stroke="#0a1218" stroke-width="1.5"/>
+  <line x1="434" y1="160" x2="434" y2="190" stroke="#0a1218" stroke-width="1.5"/>
+  <!-- runner -->
+  <g transform="translate(120,150)">
+    <circle cx="9" cy="8" r="7" fill="#f2ecd8" stroke="#0a1218" stroke-width="2"/>
+    <rect x="0" y="16" width="18" height="22" rx="3" fill="#d2473f" stroke="#0a1218" stroke-width="2"/>
+    <rect x="-2" y="38" width="7" height="12" rx="2" fill="#0a1218"/>
+    <rect x="13" y="38" width="7" height="12" rx="2" fill="#0a1218"/>
+  </g>
+  <!-- HUD -->
+  <text x="16" y="24" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#f2ecd8">Rail Dash</text>
+  <text x="16" y="44" font-family="system-ui,sans-serif" font-size="12" fill="#f4c658">Lives: ♥♥♥   Progress 32%</text>
+  <rect x="16" y="52" width="200" height="6" rx="3" fill="rgba(255,255,255,0.15)"/>
+  <rect x="16" y="52" width="64" height="6" rx="3" fill="#f4c658"/>
+  <text x="704" y="24" text-anchor="end" font-family="system-ui,sans-serif" font-size="11" fill="rgba(242,236,216,0.6)">Jump: Space</text>
+</svg>

@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Proposed creatures">
+  <rect width="640" height="360" fill="#0f2a37"/>
+  <defs>
+    <radialGradient id="badge" cx="0.35" cy="0.3" r="0.8">
+      <stop offset="0" stop-color="#f2ecd8"/><stop offset="1" stop-color="#d6cdaf"/>
+    </radialGradient>
+  </defs>
+  <!-- Archer -->
+  <g transform="translate(80,90)">
+    <circle r="46" fill="url(#badge)" stroke="#0a1218" stroke-width="3"/>
+    <g fill="none" stroke="#0a1218" stroke-width="3" stroke-linecap="round">
+      <path d="M-18,-22 Q-28,0 -18,22"/>
+      <line x1="-18" y1="0" x2="20" y2="0"/>
+      <polygon points="20,0 12,-5 12,5" fill="#0a1218"/>
+    </g>
+    <text y="62" text-anchor="middle" font-family="Georgia,serif" font-size="13" font-weight="600" fill="#f2ecd8">Archer</text>
+  </g>
+  <!-- Mage -->
+  <g transform="translate(240,90)">
+    <circle r="46" fill="url(#badge)" stroke="#0a1218" stroke-width="3"/>
+    <g fill="#0a1218">
+      <path d="M-10,-24 Q0,-32 10,-24 L8,18 Q0,22 -8,18 Z" fill="#4a3a6a"/>
+      <circle cx="0" cy="-10" r="7" fill="#d6cdaf"/>
+      <rect x="-2" y="-2" width="4" height="20" rx="1"/>
+      <circle cx="0" cy="-26" r="5" fill="#e2a92f"/>
+      <line x1="0" y1="-21" x2="0" y2="-13" stroke="#e2a92f" stroke-width="2"/>
+    </g>
+    <text y="62" text-anchor="middle" font-family="Georgia,serif" font-size="13" font-weight="600" fill="#f2ecd8">Mage</text>
+  </g>
+  <!-- Griffin rider (redrawn) -->
+  <g transform="translate(400,90)">
+    <circle r="46" fill="url(#badge)" stroke="#0a1218" stroke-width="3"/>
+    <g fill="#0a1218">
+      <!-- griffin body -->
+      <ellipse cx="2" cy="10" rx="20" ry="9"/>
+      <path d="M-18,6 Q-26,-6 -20,-16 Q-12,-8 -14,4" fill="#0a1218"/>
+      <!-- eagle head -->
+      <circle cx="-10" cy="-6" r="7" fill="#d6cdaf"/>
+      <path d="M-17,-6 L-24,-8 L-17,-10 Z" fill="#e2a92f"/>
+      <circle cx="-8" cy="-7" r="1.5" fill="#0a1218"/>
+      <!-- wings -->
+      <path d="M-4,-4 Q-14,-18 -2,-22 Q4,-12 2,-2" fill="#8a7a55" stroke="#0a1218" stroke-width="1.5"/>
+      <path d="M10,-2 Q20,-16 8,-20 Q2,-10 6,-1" fill="#8a7a55" stroke="#0a1218" stroke-width="1.5"/>
+      <!-- legs -->
+      <rect x="-14" y="16" width="4" height="12" rx="2"/>
+      <rect x="8" y="16" width="4" height="12" rx="2"/>
+      <!-- rider -->
+      <circle cx="0" cy="-14" r="5" fill="#d6cdaf"/>
+      <rect x="-3" y="-9" width="6" height="9" rx="2" fill="#8a7a55"/>
+    </g>
+    <text y="62" text-anchor="middle" font-family="Georgia,serif" font-size="13" font-weight="600" fill="#f2ecd8">Griffin rider</text>
+  </g>
+  <!-- Troll -->
+  <g transform="translate(560,90)">
+    <circle r="46" fill="url(#badge)" stroke="#0a1218" stroke-width="3"/>
+    <g fill="#0a1218">
+      <circle cx="0" cy="-6" r="16"/>
+      <rect x="-10" y="8" width="20" height="18" rx="4"/>
+      <rect x="-16" y="-2" width="6" height="8" rx="2"/>
+      <rect x="10" y="-2" width="6" height="8" rx="2"/>
+      <rect x="-4" y="10" width="3" height="6"/>
+      <rect x="1" y="10" width="3" height="6"/>
+    </g>
+    <text y="62" text-anchor="middle" font-family="Georgia,serif" font-size="13" font-weight="600" fill="#f2ecd8">Troll</text>
+  </g>
+  <!-- Dragon -->
+  <g transform="translate(80,250)">
+    <circle r="46" fill="url(#badge)" stroke="#0a1218" stroke-width="3"/>
+    <g fill="#0a1218">
+      <ellipse cx="2" cy="10" rx="20" ry="9"/>
+      <path d="M-18,6 Q-26,-4 -22,-14 Q-16,-6 -14,4" fill="#0a1218"/>
+      <path d="M20,6 Q28,-4 24,-14 Q18,-6 16,4" fill="#0a1218"/>
+      <ellipse cx="-16" cy="-4" rx="8" ry="5" transform="rotate(-20 -16 -4)"/>
+      <circle cx="-18" cy="-6" r="2" fill="#e2a92f"/>
+      <path d="M-10,16 Q-18,24 -8,22" fill="none" stroke="#0a1218" stroke-width="3"/>
+      <path d="M6,16 Q14,24 4,22" fill="none" stroke="#0a1218" stroke-width="3"/>
+    </g>
+    <text y="62" text-anchor="middle" font-family="Georgia,serif" font-size="13" font-weight="600" fill="#f2ecd8">Dragon</text>
+  </g>
+  <!-- Skeleton -->
+  <g transform="translate(240,250)">
+    <circle r="46" fill="url(#badge)" stroke="#0a1218" stroke-width="3"/>
+    <g fill="#0a1218">
+      <circle cx="0" cy="-10" r="12"/>
+      <circle cx="-4" cy="-12" r="2" fill="#f2ecd8"/>
+      <circle cx="4" cy="-12" r="2" fill="#f2ecd8"/>
+      <rect x="-8" y="2" width="16" height="12" rx="2"/>
+      <rect x="-10" y="4" width="4" height="3"/>
+      <rect x="6" y="4" width="4" height="3"/>
+    </g>
+    <text y="62" text-anchor="middle" font-family="Georgia,serif" font-size="13" font-weight="600" fill="#f2ecd8">Skeleton</text>
+  </g>
+  <!-- Golem -->
+  <g transform="translate(400,250)">
+    <circle r="46" fill="url(#badge)" stroke="#0a1218" stroke-width="3"/>
+    <g fill="#8a7a55" stroke="#0a1218" stroke-width="2">
+      <rect x="-16" y="-18" width="32" height="36" rx="4"/>
+      <rect x="-20" y="-8" width="8" height="14" rx="2"/>
+      <rect x="12" y="-8" width="8" height="14" rx="2"/>
+      <rect x="-8" y="18" width="7" height="10" rx="2"/>
+      <rect x="1" y="18" width="7" height="10" rx="2"/>
+    </g>
+    <text y="62" text-anchor="middle" font-family="Georgia,serif" font-size="13" font-weight="600" fill="#f2ecd8">Golem</text>
+  </g>
+  <!-- Scout (redrawn) -->
+  <g transform="translate(560,250)">
+    <circle r="46" fill="url(#badge)" stroke="#0a1218" stroke-width="3"/>
+    <g fill="#0a1218">
+      <path d="M-10,-24 Q0,-30 10,-24 L8,0 Q0,6 -8,0 Z" fill="#3a4a3a"/>
+      <circle cx="0" cy="-14" r="5" fill="#d6cdaf"/>
+      <rect x="-2" y="0" width="4" height="18" rx="2"/>
+      <!-- bow -->
+      <path d="M8,-18 Q18,-8 8,2" fill="none" stroke="#0a1218" stroke-width="2.5"/>
+      <line x1="8" y1="-18" x2="8" y2="2" stroke="#8a7a55" stroke-width="1"/>
+      <line x1="8" y1="-8" x2="22" y2="-8" stroke="#0a1218" stroke-width="2"/>
+      <polygon points="22,-8 16,-11 16,-5" fill="#0a1218"/>
+    </g>
+    <text y="62" text-anchor="middle" font-family="Georgia,serif" font-size="13" font-weight="600" fill="#f2ecd8">Scout</text>
+  </g>
+</svg>
