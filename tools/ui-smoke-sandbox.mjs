@@ -2,7 +2,7 @@
 import { bootPage, makeChecker, sleep, root } from './jsdom-env.mjs';
 const { ok, done } = makeChecker();
 const { window, document, errors } = await bootPage('sandbox.html', { canvasW: 672, canvasH: 504 });
-await import(root + '/src/client/sandbox.js');
+await import(root + '/dist/client/sandbox.js');
 const $ = s => document.querySelector(s);
 const click = el => el.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
 const until = async (cond, what, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { if (cond()) return true; await sleep(10); } console.error('timeout waiting for', what); return false; };

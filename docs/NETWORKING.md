@@ -2,6 +2,8 @@
 
 Aligned with `REFERENCE_checkers_MULTIPLAYER_ARCHITECTURE.md` (your checkers platform on Cloudflare). Section numbers below like "ref 5.5" point into that document.
 
+This document combines implementation notes and future design proposals. Source files are TypeScript in `src/`; `.js` extensions in imports refer to emitted modules under `dist/`. Host/client log sessions, signed protocol, relay Room, encrypted signalling, WebRTC and relay fallback are implemented. Lobby discovery, server-side room guards, TURN credential minting, host migration, timers and real-time sync remain planned or partial. Treat topology sketches and future-step tables as proposals, not shipped features.
+
 **Decision recap**
 
 - The **host's browser is the source of truth**. The server never runs game rules and is never authoritative.
@@ -19,7 +21,7 @@ Aligned with `REFERENCE_checkers_MULTIPLAYER_ARCHITECTURE.md` (your checkers pla
 | Turnstile, per-IP/per-token rate limits, size caps, origin checks, TURN kill switch | **Reuse**; add a per-player concurrent room cap (ref 5.10). |
 | `GameRoom` Durable Object: seats, signal mailbox (TTL 2 min, max 20), retention alarm, optional WebSocket notices | **Reuse, minus the rules.** It no longer replays or validates moves. It becomes seats (public keys), mailbox, relay pipe, optional log mirror. |
 | End-to-end encrypted signalling through the mailbox (`GameRendezvous`) | **Reuse.** Extend from 1 peer pair to host<->each client. |
-| Plain-JS `GameDefinition` contract (ref 2.1) | **Implemented**: `src/shared/gamedef.js` (`initial`, `validate`, `apply`, `outcome`, `serialize`, `digest`) plus `replay()`, covered by tests. |
+| TypeScript `GameDefinition` contract (ref 2.1) | **Implemented**: `src/shared/gamedef.ts` (`initial`, `validate`, `apply`, `outcome`, `serialize`, `digest`) plus `replay()`, covered by tests. |
 | Opponent port (`kind`, `onTurnStart`, `onLocalMove`, `dispose`) | Banner Wars uses a **Session port** instead (`dispatch`, `subscribe`, `state`); equivalent role for N players. |
 | `LogSync`: append-only log, outbox, ack, reconcile (ref 4, 5.4) | **Reuse the model**: log of steps, cumulative acks, resume from last rev. Single writer (host) removes divergence conflicts. |
 | Local-first checkpoint before any network action (ref 3.1) | **Keep**: every peer checkpoints config + step log locally, which is also what enables host migration. |
@@ -80,7 +82,7 @@ idle -> signalling -> negotiating -> connected(webrtc)
 - **Reliability**: one sequence protocol for both paths: host sends steps with `rev`; each client sends cumulative `ack(rev)`; on (re)connect the client sends `hello{lastRev}` and the host replies with the tail. No separate resend/push/reconcile matrix, because there is one writer and one ordered channel per client.
 - **Not carried over**: `MoveOutbox` P2P-resend-then-server-push logic. Client intents are idempotent (`intentId`), the host de-duplicates, so a client simply resends unacknowledged intents after reconnecting.
 
-## 5. Messages (implemented in `src/shared/protocol.js`, validated on both ends)
+## 5. Messages (implemented in `src/shared/protocol.ts`, validated on both ends)
 
 | From -> to | Message | Notes |
 |---|---|---|
@@ -178,29 +180,27 @@ A practical first real-time feature that needs no new stack: **simultaneous mini
 
 ## 9. Mapping onto this repository
 
-| New file | Purpose |
+| File | Status and purpose |
 |---|---|
-| `src/shared/gamedef.js` (**done**) | `GameDefinition` adapter, canonical JSON, digest, replay |
-| `src/shared/protocol.js` (**done**) | message validators (hand-rolled; swap for Zod when a bundler is adopted), intent/step signing payloads |
-| `src/shared/crypto.js` (**done**) | ECDSA P-256 identity, sign, verify (WebCrypto) |
-| `src/client/net/identity.js` | server-signed certificate and session token (port from checkers); key generation itself is in `crypto.js` |
-| `src/client/net/signal.js` | encrypted mailbox rendezvous with trickle ICE (port) |
-| `src/client/net/transport.js` (**done**) | Transport contract + in-memory loopback with loss, drop-link and tamper hooks |
-| `src/client/net/relay.js` (**done**) | `RoomClient`, `RelayClientTransport`, `RelayHostHub` |
-| `src/shared/room-core.js` (**done**) | relay room logic: challenge-response auth, routing rules, limits, retention |
-| `src/client/net/signal.js`, `src/shared/seal.js` (**done**) | identity-bound ephemeral ECDH + AES-GCM encrypted signalling |
-| `src/client/net/webrtc.js` (**done**) | `WebRtcLink`: RTCPeerConnection + ordered data channel, trickle ICE, fragmentation |
-| `src/client/net/fallback.js` (**done**) | `FallbackClientTransport`, `FallbackPeerTransport`: relay first, WebRTC upgrade, fallback, retries |
-| `src/client/net/host-session.js` (**done**) | authority: validates, signs, appends, broadcasts, retransmits, drives AI seats |
-| `src/client/net/remote-session.js` (**done**) | client: signs intents, verifies every step, resumes by rev, same `Session` interface |
-| `src/client/net/lobby.js` | `LobbyProvider` interface plus Lobby DO client |
-| `worker/` (**Room done**) | Worker entry + Room DO (auth, relay, retention); Lobby DO still to do. Plain `fetch` routing for now; Hono + Zod later |
+| `src/shared/gamedef.ts` | Implemented: `GameDefinition` adapter, canonical JSON, digest, replay |
+| `src/shared/protocol.ts` | Implemented: message validators and intent/step signing payloads |
+| `src/shared/crypto.ts` | Implemented: ECDSA P-256 identity, sign, verify (WebCrypto) |
+| `src/client/net/signal.ts` | Implemented: encrypted signalling with trickle ICE |
+| `src/client/net/transport.ts` | Implemented: transport contract + in-memory loopback with loss, drop-link and tamper hooks |
+| `src/client/net/relay.ts` | Implemented: `RoomClient`, `RelayClientTransport`, `RelayHostHub` |
+| `src/shared/room-core.ts` | Implemented: relay room logic, challenge-response auth, routing, limits and retention |
+| `src/shared/seal.ts` | Implemented: identity-bound ephemeral ECDH + AES-GCM encrypted signalling |
+| `src/client/net/webrtc.ts` | Implemented: `WebRtcLink`, ordered data channel, trickle ICE and fragmentation |
+| `src/client/net/fallback.ts` | Implemented: relay-first transport, WebRTC upgrade, fallback and retries |
+| `src/client/net/host-session.ts` | Implemented: authority validates, signs, appends, broadcasts, retransmits and drives AI seats |
+| `src/client/net/remote-session.ts` | Implemented: client signs intents, verifies steps and resumes by revision |
+| `worker/` | Implemented: Worker entry + Room DO; lobby, guards and TURN minting are not implemented |
 
 `session.js` already defines the seam: the UI only uses `state`, `dispatch`, `subscribe`.
 
 ## 10. Tooling choices (from ref 5.9 and 6)
 
-- Milestone 1 is plain ES modules with no build step. Adopt **Vite + TypeScript** when the `net/` and `worker/` code lands, so protocol types and Zod schemas are shared between client and Worker.
+- The repository now uses TypeScript source and emits ES modules to `dist/` with `tsc`. The current build uses `--noCheck`; compiler errors remain and are visible with `npm run typecheck`.
 - **Hono + Zod** in the Worker; **jose** if you want standard tokens; **XState** for the connection lifecycle; **idb** for the local log checkpoint (IndexedDB instead of `localStorage`).
 - **vitest-pool-workers** for Room/Lobby DO tests; keep in-memory fakes for fast unit tests; add `fast-check` replay-equivalence properties on top of the existing `npm test`.
 - Instrument early (Analytics Engine): WebRTC success rate, relay share, migrations, desync/digest mismatches (ref 5.10).
@@ -265,4 +265,4 @@ Not yet covered: behaviour in real browsers and across real NATs (needs TURN cre
 - **Host tab throttling**: background tabs throttle timers; run timers from timestamps and warn the host. A mobile host is the weakest case, which is why migration matters.
 - **Host trust**: signed intents and a signed log give tamper evidence, not prevention. Acceptable for friends/casual play; revisit if ranked play is planned.
 - **Identity**: anonymous keys per browser mean seat reclaim after clearing storage is impossible; the account upgrade path (ref 5.3) would fix this.
-- **Open decision**: none right now. Next up is step 5: the lobby (Lobby Durable Object, lobby UI, join links) so the browser game can create and join rooms.
+- **Open decision**: none right now. Lobby Durable Object, lobby UI and join links remain future work; the current browser UI is still hot-seat and AI only.

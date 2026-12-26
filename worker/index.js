@@ -5,7 +5,7 @@
 //
 // Integrate your existing Turnstile / rate-limit / session code in `guard()` below.
 
-import { isValidPubKey } from '../src/shared/crypto.js';
+import { isValidPubKey } from '../dist/shared/crypto.js';
 export { Room } from './room.js';
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I

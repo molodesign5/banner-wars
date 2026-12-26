@@ -5,7 +5,7 @@ This folder is the only server code. It never runs game rules and never stores g
 | File | Purpose |
 |---|---|
 | `index.js` | Worker entry: `POST /api/rooms` creates a room, `GET /ws/room/:code` upgrades to a WebSocket, `GET /api/ice` returns ICE servers |
-| `room.js` | `Room` Durable Object: thin wrapper (hibernating WebSockets) around `src/shared/room-core.js` |
+| `room.js` | `Room` Durable Object: thin wrapper (hibernating WebSockets) around `src/shared/room-core.ts` |
 | `../wrangler.toml` | Durable Object binding `ROOM`, SQLite-backed migration, `ALLOWED_ORIGINS` var |
 
 ## What the Room does
@@ -20,12 +20,13 @@ This folder is the only server code. It never runs game rules and never stores g
 
 ```
 npm install
+npm run build          # emits shared modules imported by the Worker into dist/
 npm run dev:worker       # wrangler dev (local workerd)
 npm run deploy:worker    # wrangler deploy
 npm run test:worker      # real Worker + Durable Object inside workerd via Miniflare
 ```
 
-Serve the static client from Cloudflare Pages on the same domain and route `/api/*` and `/ws/*` to this Worker (or call it on its own `workers.dev` hostname and set `ALLOWED_ORIGINS`).
+Build before running or deploying the Worker because its shared imports resolve from `dist/`. Serve the static client from Cloudflare Pages with the generated `dist/` folder included and route `/api/*` and `/ws/*` to this Worker (or call it on its own `workers.dev` hostname and set `ALLOWED_ORIGINS`).
 
 ## Where your existing platform code plugs in
 

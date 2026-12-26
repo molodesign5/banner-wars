@@ -1,9 +1,9 @@
 // Run with: npm test
-import { createGame, applyAction, controllerOf, total, ADJ } from '../src/shared/rules.js';
-import { nextAiAction } from '../src/shared/ai.js';
-import { TERRITORIES, UNIT_KEYS } from '../src/shared/data.js';
-import { Runner, simulate, tierOf, cleanInputs } from '../src/shared/minigames.js';
-import { bannerWars, replay, digest, canonical } from '../src/shared/gamedef.js';
+import { createGame, applyAction, controllerOf, total, ADJ } from '../dist/shared/rules.js';
+import { nextAiAction } from '../dist/shared/ai.js';
+import { TERRITORIES, UNIT_KEYS } from '../dist/shared/data.js';
+import { Runner, simulate, tierOf, cleanInputs } from '../dist/shared/minigames.js';
+import { bannerWars, replay, digest, canonical } from '../dist/shared/gamedef.js';
 
 let failed = 0;
 const ok = (cond, msg) => { if (!cond) { failed++; console.error('FAIL:', msg); } };

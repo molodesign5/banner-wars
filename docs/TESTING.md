@@ -1,13 +1,13 @@
 # Testing in isolation
 
-Every layer of Banner Wars can be run on its own, without a game, a map, players or a network. The same engines and views the real game uses are driven by small harnesses, so what you test is what ships.
+Every layer of Banner Wars can be run on its own, without a game, a map, players or a network. The same engines and views the real game uses are driven by small harnesses. TypeScript is emitted to `dist/`; `npm test` builds first.
 
 ## Layers
 
 | Layer | Headless (Node) | In the browser | Live in the game |
 |---|---|---|---|
-| **Battle** (`src/shared/battle.js`) | `npm run bench:battle`, `tools/battle-cli.mjs`, `testbench.js` | **Sandbox page, Battle tab** | tactical battle screen |
-| **Mini-games** (`src/shared/minigames.js`) | `npm run bench:minigame`, `tools/minigame-cli.mjs` | **Sandbox page, Mini-games tab** | Citadel Raid / Rail Dash overlay |
+| **Battle** (`src/shared/battle.ts`) | `npm run bench:battle`, `tools/battle-cli.mjs`, `testbench.ts` | **Sandbox page, Battle tab** | tactical battle screen |
+| **Mini-games** (`src/shared/minigames.ts`) | `npm run bench:minigame`, `tools/minigame-cli.mjs` | **Sandbox page, Mini-games tab** | Citadel Raid / Rail Dash overlay |
 | Rules engine, AI, map | `npm run test:rules` | | game page |
 | Signed host/client sync | `npm run test:net` | | |
 | Relay Room | `npm run test:relay`, `npm run test:worker` (real workerd) | | |
@@ -15,7 +15,7 @@ Every layer of Banner Wars can be run on its own, without a game, a map, players
 | Battle + mini-game benches, auto-resolve mode | `npm run test:bench` | | |
 | UI pages | `npm run test:ui` (jsdom) | | |
 
-`npm test` runs the headless suites that need no extra installs. `test:worker`, `test:webrtc` and `test:ui` need `npm install` (Miniflare, werift, jsdom are dev dependencies).
+`npm test` builds with `tsc --noCheck`, then runs the default headless suites. `npm run typecheck` currently reports outstanding typing errors. `test:worker`, `test:webrtc` and `test:ui` need `npm install` (Miniflare, werift, jsdom are dev dependencies); run `npm run build` before these individual scripts.
 
 ## Sandbox page
 
@@ -50,11 +50,11 @@ When starting a game you can choose **Auto-resolve every battle**. The engine th
 
 ## Design notes: why this works
 
-- **Engines are pure.** `battle.js` and `minigames.js` take plain data and return plain data; no DOM, clock or `Math.random`.
-- **One shared test bench** (`src/shared/testbench.js`) is used by the CLIs, the sandbox page and the tests, so they cannot disagree.
+- **Engines are pure.** `battle.ts` and `minigames.ts` take plain data and return plain data; no DOM, clock or `Math.random`.
+- **One shared test bench** (`src/shared/testbench.ts`) is used by the CLIs, the sandbox page and the tests, so they cannot disagree.
 - **Views take a view model, not the game.** `BattleView.update(battle, { human, ctrl, colors, territoryName })` and `playMinigame({ game, seed })` know nothing about territories or players. The game page and the sandbox are just two callers.
-- **Overlays are mountable** (`src/client/overlays.js`), so any page can host the real views.
-- **Rewards have one source of truth** (`rewardOf()` in `minigames.js`), used by the rules engine, the sandbox and the tests.
+- **Overlays are mountable** (`src/client/overlays.ts`), so any page can host the real views.
+- **Rewards have one source of truth** (`rewardOf()` in `minigames.ts`), used by the rules engine, the sandbox and the tests.
 - **Mini-game bot** (`botInputs`) lives in the test bench and is also used inside full AI games in `test:bench` to check that real rewards are applied.
 
 ## Balance findings from the bench (not tuned yet)
