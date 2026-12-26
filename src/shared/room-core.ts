@@ -9,8 +9,8 @@
 // Topology is a star: clients may only address the host; the host may address one client
 // (by peerId) or everybody ('*').
 
-import { verifySig, isValidPubKey } from './crypto.js';
-import { cleanName } from './protocol.js';
+import { verifySig, isValidPubKey } from './crypto.ts';
+import { cleanName } from './protocol.ts';
 
 export interface RoomLimits {
   maxMessage: number;      // raw frame size (chars)

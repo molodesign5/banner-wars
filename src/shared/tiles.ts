@@ -5,9 +5,9 @@ import {
   hexKey,
   isValidPlacement,
   openPlacementSlots,
-} from './hex.js';
-import type { HexEdges } from './hex.js';
-import type { UnitCounts } from './data.js';
+} from './hex.ts';
+import type { HexEdges } from './hex.ts';
+import type { UnitCounts } from './data.ts';
 
 // ------------------------------------------------------------------------------------------------
 // Domain Types & Interfaces

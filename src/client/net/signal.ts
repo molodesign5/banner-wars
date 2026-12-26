@@ -9,9 +9,9 @@
 //
 // Payload types on the wire: { t:'rtc.key', sid, eph, sig } and { t:'rtc.enc', sid, iv, ct }.
 
-import { canonical } from '../../shared/gamedef.js';
-import { verifySig } from '../../shared/crypto.js';
-import { createEphemeral, deriveKey, seal, open } from '../../shared/seal.js';
+import { canonical } from '../../shared/gamedef.ts';
+import { verifySig } from '../../shared/crypto.ts';
+import { createEphemeral, deriveKey, seal, open } from '../../shared/seal.ts';
 
 export type SignalRole = 'host' | 'client';
 

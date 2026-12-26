@@ -2,20 +2,24 @@
 // It drives the same engines (battle.js, minigames.js) and the same views (BattleView,
 // playMinigame) as the real game, through the shared test bench.
 
-import * as B from '../shared/battle.js';
-import { GAMES, tierOf, rewardOf, rewardTable } from '../shared/minigames.js';
+import * as B from '../shared/battle.ts';
+import { GAMES, tierOf, rewardOf, rewardTable } from '../shared/minigames.ts';
 import {
   battleConfig, makeBattle, summarizeBattle, runBattle, battleStats, SCENARIOS,
   botInputs, verifyRun, minigameStats, describeCourse,
-} from '../shared/testbench.js';
-import { BattleView } from './battleView.js';
-import { playMinigame } from './minigameView.js';
-import { mountOverlays } from './overlays.js';
-import { createSpriteStore, DEFAULT_SPRITE_MANIFEST } from './sprites.js';
-import { createAudio } from './audio.js';
-import { PLAYER_COLORS } from '../shared/data.js';
-import { applyAction, generateHexMap } from '../shared/rules.js';
-import { MapView } from './mapView.js';
+} from '../shared/testbench.ts';
+import { BattleView } from './battleView.ts';
+import { playMinigame } from './minigameView.ts';
+import { mountOverlays } from './overlays.ts';
+import { createSpriteStore, DEFAULT_SPRITE_MANIFEST } from './sprites.ts';
+import { createAudio } from './audio.ts';
+import { PLAYER_COLORS } from '../shared/data.ts';
+import { applyAction, generateHexMap } from '../shared/rules.ts';
+import { MapView } from './mapView.ts';
+import type { BattleState } from '../shared/battle.ts';
+import type { MinigameInput } from '../shared/minigames.ts';
+import type { GameState } from '../shared/rules.ts';
+import type { BattleConfigInput } from '../shared/testbench.ts';
 
 // ------------------------------------------------------------------------------------------------
 // Domain Types & Interfaces
@@ -60,10 +64,10 @@ export interface BattleStatsResult {
 }
 
 export type BattleViewAction =
-  | { type: 'BATTLE_MOVE'; by: Side; stack: unknown; x: number; y: number }
-  | { type: 'BATTLE_ATTACK'; by: Side; stack: unknown; target: unknown }
-  | { type: 'BATTLE_HOLD'; by: Side; stack: unknown }
-  | { type: 'BATTLE_END_TURN' | 'BATTLE_RETREAT' | 'BATTLE_AUTO'; by: Side };
+  | { type: 'BATTLE_MOVE'; by: Side; stack: string; x: number; y: number }
+  | { type: 'BATTLE_ATTACK'; by: Side; stack: string; target: string }
+  | { type: 'BATTLE_HOLD'; by: Side; stack: string }
+  | { type: 'BATTLE_END_TURN' | 'BATTLE_RETREAT' | 'BATTLE_AUTO'; by: number | Side };
 
 export type DispatchResult = { ok: true } | { ok: false; error: string };
 
@@ -75,8 +79,6 @@ export interface MinigameResult {
   kills: number;
   frames: number;
 }
-
-export type MinigameInput = [frame: number, key: string];
 
 export interface HexSlot {
   q: number;
@@ -181,7 +183,7 @@ function readCfg(): BattleConfig {
   }) as BattleConfig;
 }
 
-function writeCfg(raw: Partial<BattleConfig>): void {
+function writeCfg(raw: BattleConfigInput): void {
   const c = battleConfig(raw) as BattleConfig;
   qs<HTMLInputElement>('#a-i').value = String(c.attacker.i);
   qs<HTMLInputElement>('#a-c').value = String(c.attacker.c);
@@ -239,14 +241,14 @@ qs('#b-load').addEventListener('click', () => {
 // ---- the live battle (a thin stand-in for the rules engine: it only applies battle actions) ----
 interface LiveBattleSession {
   cfg: BattleConfig;
-  b: BattleInstance;
+  b: BattleState;
   control: Record<Side, ControlMode>;
 }
 
 let live: LiveBattleSession | null = null;
 let aiTimer: ReturnType<typeof setTimeout> | undefined;
 
-const battleView = new BattleView(qs('#battleOverlay'), { dispatch: applyBattleAction }, sprites);
+const battleView = new BattleView(qs('#battleOverlay'), { dispatch: applyBattleAction as any }, sprites);
 
 function delay(): number {
   const s = qs<HTMLSelectElement>('#b-speed').value as SimSpeed;
@@ -257,7 +259,7 @@ function startLive(cfg: BattleConfig): void {
   clearTimeout(aiTimer);
   live = {
     cfg,
-    b: makeBattle(cfg) as BattleInstance,
+    b: makeBattle(cfg) as BattleState,
     control: {
       A: qs<HTMLSelectElement>('#b-ctrlA').value as ControlMode,
       D: qs<HTMLSelectElement>('#b-ctrlD').value as ControlMode,
@@ -597,7 +599,7 @@ function mountMapSandbox(spriteStore: ReturnType<typeof createSpriteStore>): voi
   const rotLabel = document.getElementById('map-rot-label');
 
   let pendingRot = 0;
-  let state: SandboxMapState | null = null;
+  let state: any = null;
   const ui = {
     selected: null as string | null,
     hover: null as string | null,
@@ -624,10 +626,11 @@ function mountMapSandbox(spriteStore: ReturnType<typeof createSpriteStore>): voi
           state.tilePlacedThisTurn = false;
           const res = applyAction(state, {
             type: 'PLACE_TILE',
+            by: state.current ?? 0,
             q: slot.q,
             r: slot.r,
             rot: pendingRot,
-          }) as { ok: true; state: SandboxMapState } | { ok: false };
+          }) as { ok: true; state: any } | { ok: false };
           if (res.ok) {
             state = res.state;
             ui.selected = state.lastPlacedTileId ?? null;

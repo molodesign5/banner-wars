@@ -8,13 +8,14 @@
 // each client uses a RemoteSession with the same three members over WebRTC data channels
 // (with a WebSocket relay fallback); see docs/NETWORKING.md.
 
-import { applyAction } from '../shared/rules.js';
+import { applyAction } from '../shared/rules.ts';
+import type { GameState, GameAction } from '../shared/rules.ts';
 
 export type SessionDispatchResult<TState = any> =
   | { ok: true; state: TState }
   | { ok: false; error: string };
 
-export interface SessionMeta<TAction = any> {
+export interface SessionMeta<TAction = GameAction> {
   action: TAction;
 }
 
@@ -23,7 +24,7 @@ export type SessionListener<TState = any, TAction = any> = (
   meta: SessionMeta<TAction>,
 ) => void;
 
-export class LocalSession<TState = any, TAction = any> {
+export class LocalSession<TState extends GameState = GameState, TAction = any> {
   state: TState;
   subs: Set<SessionListener<TState, TAction>>;
 
@@ -38,7 +39,7 @@ export class LocalSession<TState = any, TAction = any> {
   }
 
   dispatch(action: TAction): SessionDispatchResult<TState> {
-    const r = applyAction(this.state, action) as SessionDispatchResult<TState>;
+    const r = applyAction(this.state, action as GameAction) as SessionDispatchResult<TState>;
     if (!r.ok) return r;
     this.state = r.state;
     for (const fn of [...this.subs]) fn(this.state, { action });

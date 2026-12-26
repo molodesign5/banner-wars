@@ -2,9 +2,9 @@
 // Used by the sandbox page (sandbox.html), the CLI tools (tools/*-cli.mjs) and the tests, so
 // all of them exercise exactly the engines the real game uses (battle.js, minigames.js).
 
-import * as B from './battle.js';
-import type { BattleOutcome, BattleState, BattleTerrain, UnitCounts, UnitKey } from './battle.js';
-import { Runner, simulate, tierOf, rewardOf, generateCourse, GAMES } from './minigames.js';
+import * as B from './battle.ts';
+import type { BattleOutcome, BattleState, BattleTerrain, UnitCounts, UnitKey } from './battle.ts';
+import { Runner, simulate, tierOf, rewardOf, generateCourse, GAMES } from './minigames.ts';
 import type {
   FrameInput,
   MinigameId,
@@ -13,7 +13,7 @@ import type {
   ObstacleKind,
   RewardTier,
   RunnerResult,
-} from './minigames.js';
+} from './minigames.ts';
 
 // ------------------------------------------------------------------------------------------------
 // Domain Types & Interfaces

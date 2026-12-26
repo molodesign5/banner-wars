@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Banner Wars - Lobby</title>
+  <style>
+    :root {
+      --background: #0a0a0f;
+      --foreground: #e0e0e8;
+      --muted: #6b6b80;
+      --card: #1a1a24;
+      --border: #2a2a3a;
+      --primary: #e5c07b;
+      --accent: #4a90e2;
+    }
+    
+    * { box-sizing: border-box; }
+    
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--background);
+      color: var(--foreground);
+      min-height: 100vh;
+    }
+    
+    .container { max-width: 900px; margin: 0 auto; padding: 20px; }
+    
+    /* Header */
+    header { 
+      text-align: center; 
+      padding: 20px 0; 
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    
+    header h1 { font-size: 1.8rem; margin: 0; }
+    header p { color: var(--muted); margin: 5px 0 0; font-size: 0.9rem; }
+    
+    /* Lobby status */
+    #lobby-status {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 15px;
+      margin-bottom: 20px;
+      min-height: 40px;
+    }
+    
+    #status-connected { display: none; }
+    #status-disconnected { display: block; }
+    #status-connected { display: block; }
+    
+    /* Room list */
+    #room-list { display: grid; gap: 12px; }
+    
+    .room-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 15px;
+      transition: border-color 0.2s;
+    }
+    
+    .room-card:hover { border-color: var(--primary); }
+    
+    .room-card.code { color: var(--primary); font-family: monospace; font-size: 1.2rem; }
+    .room-card.host { color: var(--muted); font-size: 0.85rem; }
+    .room-card.seats { color: var(--muted); font-size: 0.85rem; }
+    .room-card.desc { color: var(--foreground); font-size: 0.9rem; margin-top: 4px; }
+    
+    /* Controls */
+    .controls { 
+      display: grid; 
+      grid-template-columns: 1fr 1fr; 
+      gap: 12px; 
+      margin-top: 20px; 
+    }
+    
+    .control-group { 
+      display: flex; 
+      flex-direction: column; 
+    }
+    
+    .control-group label { 
+      color: var(--muted); 
+      font-size: 0.75rem; 
+      margin-bottom: 4px; 
+    }
+    
+    .control-group input, 
+    .control-group select {
+      background: var(--background);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 8px 12px;
+      color: var(--foreground);
+      font-size: 0.9rem;
+      width: 100%;
+    }
+    
+    button {
+      background: var(--primary);
+      color: #000;
+      border: none;
+      border-radius: 4px;
+      padding: 10px 16px;
+      font-size: 0.95rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    
+    button:hover { opacity: 0.9; }
+    button:disabled { background: var(--muted); cursor: not-allowed; }
+    
+    /* Modal */
+    .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); justify-content: center; align-items: center; }
+    .modal-content { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 30px; width: 90%; max-width: 400px; }
+    .modal h2 { margin-top: 0; }
+    .modal .close { float: right; font-size: 1.5rem; color: var(--muted); cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Banner Wars Lobby</h1>
+      <p id="lobby-desc">Find or create a game session</p>
+    </header>
+    
+    <div id="lobby-status">
+      <div id="status-disconnected">Disconnected - Enter identity key below</div>
+      <div id="status-connected" style="display: none;">Connected - PubKey: <span id="pubkey-display">---</span></div>
+    </div>
+    
+    <!-- Identity Entry (simulated - real implementation uses Cloudflare accounts) -->
+    <div style="background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 20px;">
+      <label style="color: var(--muted); font-size: 0.85rem; margin-bottom: 8px;">Identity PubKey</label>
+      <input type="text" id="pubkey-input" placeholder="Paste your ECDSA P-256 public key" 
+             value="0455b9b2e4a6f3c8d..." 
+             style="width: 100%; padding: 8px; background: var(--background); border: 1px solid var(--border); border-radius: 4px; color: var(--foreground);">
+      <button id="connect-btn">Connect to Lobby</button>
+    </div>
+    
+    <!-- Room Listings -->
+    <div style="background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 20px;">
+      <h3 style="margin-top: 0;">Available Rooms</h3>
+      <p style="color: var(--muted); font-size: 0.85rem; margin-bottom: 12px;">Rooms expire after 30 minutes of inactivity</p>
+      <div id="room-list" class="room-list"></div>
+    </div>
+    
+    <!-- Create Room Form -->
+    <div style="background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 20px;">
+      <h3>Create New Room</h3>
+      <div class="controls">
+        <div class="control-group">
+          <label>Room Code</label>
+          <input type="text" id="room-code" placeholder="ABCDE (auto-generated)" value="ABCDE">
+        </div>
+        <div class="control-group">
+          <label>Host Name</label>
+          <input type="text" id="host-name" value="Player">
+        </div>
+        <div class="control-group">
+          <label>Seats (2-6)</label>
+          <select id="seats">
+            <option value="2">2 players</option>
+            <option value="3">3 players</option>
+            <option value="4" selected>4 players</option>
+            <option value="5">5 players</option>
+            <option value="6">6 players</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label>Settings</label>
+          <input type="text" id="settings" placeholder="e.g. 4v2 conquest" value="Conquest">
+        </div>
+        <button id="create-btn" disabled>Create Room</button>
+      </div>
+    </div>
+    
+    <!-- Instructions -->
+    <div style="background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 15px; margin-top: 20px; font-size: 0.85rem;">
+      <p><strong>How to play:</strong></p>
+      <ol style="color: var(--muted); margin: 0; padding-left: 20px;">
+        <li>Enter your ECDSA P-256 public key (or use the demo key)</li>
+        <li>Click "Connect to Lobby"</li>
+        <li>Browse available rooms or create a new one</li>
+        <li>Click "Join" on a room to start the game</li>
+      </ol>
+    </div>
+  </div>
+
+  <script type="module">
+    // Import the LobbyProvider from the built dist
+    import { LobbyProvider } from './dist/client/lobby.js';
+    
+    // DOM Elements
+    const pubkeyInput = document.getElementById('pubkey-input');
+    const connectBtn = document.getElementById('connect-btn');
+    const lobbyStatus = document.getElementById('lobby-status');
+    const statusConnected = document.getElementById('status-connected');
+    const statusDisconnected = document.getElementById('status-disconnected');
+    const pubkeyDisplay = document.getElementById('pubkey-display');
+    const roomList = document.getElementById('room-list');
+    const createBtn = document.getElementById('create-btn');
+    const roomCodeInput = document.getElementById('room-code');
+    const hostNameInput = document.getElementById('host-name');
+    const seatsSelect = document.getElementById('seats');
+    const settingsInput = document.getElementById('settings');
+    
+    // State
+    let lobbyProvider = null;
+    let identityPubKey = null;
+    
+    // Demo identity key (ECDSA P-256 compressed format)
+    const DEMO_PUB_KEY = '0455b9b2e4a6f3c8d7e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2';
+    
+    // Connect to lobby
+    async function connectLobby() {
+      identityPubKey = pubkeyInput.value.trim() || DEMO_PUB_KEY;
+      pubkeyDisplay.textContent = identityPubKey.substring(0, 20) + '...';
+      
+      try {
+        lobbyProvider = new LobbyProvider({
+          identity: { 
+            pubKey: identityPubKey, 
+            sign: async (payload) => {
+              // In real implementation, this would use WebCrypto to sign
+              // For demo, we simulate the signing
+              return btoa(payload).split('').reverse().join(''); // fake sig
+            },
+            iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }]
+          },
+          onChange: updateRoomListings,
+          onRoomSelected: selectRoom
+        });
+        
+        await lobbyProvider.connect();
+        showConnected();
+        updateRoomListings(lobbyProvider.listings);
+        createBtn.disabled = false;
+        
+      } catch (err) {
+        console.error('Lobby connection failed:', err);
+        alert('Failed to connect to lobby: ' + (err.message || err));
+      }
+    }
+    
+    // Update room listings
+    function updateRoomListings(listings) {
+      roomList.innerHTML = '';
+      
+      if (!listings || listings.length === 0) {
+        roomList.innerHTML = '<p style="color: var(--muted);">No rooms available. Create one above!</p>';
+        return;
+      }
+      
+      listings.forEach(room => {
+        const card = document.createElement('div');
+        card.className = 'room-card';
+        card.innerHTML = `
+          <div class="code">${room.code}</div>
+          <div class="host">Host: ${room.hostName}</div>
+          <div class="seats">${room.seatsOpen} / ${room.seatsTotal} seats</div>
+          <div class="desc">${room.settings || 'No settings'}</div>
+          <button class="join-btn" data-code="${room.code}">Join</button>
+        `;
+        
+        const joinBtn = card.querySelector('.join-btn');
+        joinBtn.addEventListener('click', () => selectRoom(room.code));
+        
+        roomList.appendChild(card);
+      });
+    }
+    
+    // Select room (join or start)
+    async function selectRoom(code) {
+      if (!lobbyProvider) return alert('Not connected to lobby');
+      
+      // Hide any modals, then transition
+      lobbyProvider.selectRoom(code);
+      
+      // In a real implementation, this would navigate to the game page
+      // For demo, show what would happen
+      alert(`Would join room code: ${code}\n\nThis would transition to the game with host-authoritative networking over WebRTC/relay.`);
+    }
+    
+    // Create room
+    async function createRoom() {
+      if (!lobbyProvider) return alert('Not connected to lobby');
+      
+      const code = roomCodeInput.value.trim() || null;
+      const hostName = hostNameInput.value.trim() || 'Player';
+      const seatsOpen = parseInt(seatsSelect.value);
+      const seatsTotal = seatsOpen + 1; // host + guests
+      const settings = settingsInput.value.trim() || 'Conquest';
+      
+      try {
+        await lobbyProvider.publish(code, hostName, seatsOpen, seatsTotal, settings);
+        alert(`Room "${code}" created!\nHost: ${hostName}\nSeats: ${seatsOpen}/${seatsTotal}\nSettings: ${settings}`);
+        updateRoomListings(lobbyProvider.listings);
+      } catch (err) {
+        alert('Failed to create room: ' + (err.message || err));
+      }
+    }
+    
+    // Show connected state
+    function showConnected() {
+      statusDisconnected.style.display = 'none';
+      statusConnected.style.display = 'block';
+      createBtn.disabled = false;
+    }
+    
+    // Event listeners
+    connectBtn.addEventListener('click', connectLobby);
+    createBtn.addEventListener('click', createRoom);
+    
+    // Enter key to create
+    [roomCodeInput, hostNameInput, settingsInput].forEach(input => {
+      input.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') createRoom();
+      });
+    });
+    
+    // Initialize - auto-connect with demo key on load
+    document.addEventListener('DOMContentLoaded', () => {
+      connectBtn.click();
+    });
+  </script>
+</body>
+</html>

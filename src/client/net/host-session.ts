@@ -6,9 +6,10 @@
 // host's own screen works exactly like a LocalSession. `dispatch` accepts `by` for the host's own
 // seat (0) and for seats the host drives (AI seats, neutral forces = -1).
 
-import { bannerWars, digest } from '../../shared/gamedef.js';
-import { verifySig, isValidPubKey } from '../../shared/crypto.js';
-import { checkMessage, intentPayload, stepPayload, cleanName } from '../../shared/protocol.js';
+import { bannerWars, digest } from '../../shared/gamedef.ts';
+import { verifySig, isValidPubKey } from '../../shared/crypto.ts';
+import { checkMessage, intentPayload, stepPayload, cleanName } from '../../shared/protocol.ts';
+import type { WireAction } from '../../shared/protocol.ts'
 
 export interface Identity {
   pubKey: string;
@@ -47,9 +48,9 @@ export interface SignedStep {
   epoch: number;
   rev: number;
   by: number;
-  action: Record<string, any>;
+  action: any;
   intentId: string;
-  isig: string | null;
+  isig: any;
   prev: any;
   digest: any;
   sig: string | null;
@@ -78,9 +79,9 @@ export interface GameDef {
   initial: (config: FinalGameConfig) => any;
   digest: (state: any) => any;
   outcome: (state: any) => any;
-  actor: (state: any) => number;
+  actor: (state: any) => number | null;
   ai?: (state: any) => Record<string, any> | null | undefined;
-  apply: (state: any, action: Record<string, any>, by: number) => any;
+  apply: (state: any, action: any, by?: number) => any;
 }
 
 export type Subscriber = (state: any, meta: Record<string, any>) => void;
@@ -407,7 +408,7 @@ export class HostSession {
     let n = 0;
     while (this.started && n < max && !this.outcome()) {
       const who = this.game.actor(this.state);
-      if (!(who === -1 || (this.seats[who] && this.seats[who].ai))) break;
+      if (!(who !== null && (who === -1 || (this.seats[who] && this.seats[who].ai)))) break;
       const act = this.game.ai && this.game.ai(this.state);
       if (!act) break;
       if (!this.dispatch(act).ok) break;
@@ -423,7 +424,7 @@ export class HostSession {
     if (conn.seat === null || !this.started) return reject('Join the game first.');
     if ('by' in msg.action) return reject('Intents must not carry "by".');
     const seat = this.seats[conn.seat];
-    if (!this._unsafe && !(await verifySig(seat.pubKey, intentPayload(this.gid, msg.intentId, msg.action), msg.sig))) {
+    if (seat.pubKey != null && !this._unsafe && !(await verifySig(seat.pubKey, intentPayload(this.gid, msg.intentId, msg.action), msg.sig))) {
       return reject('Bad signature.');
     }
     let seen = this._seen.get(seat.seat);

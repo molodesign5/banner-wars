@@ -1,8 +1,8 @@
-import { UNIT_KEYS } from './data.js';
-import { rndInt } from './rng.js';
-import * as B from './battle.js';
-import type { BattleState, UnitCounts, UnitKey, RngState } from './battle.js';
-import { simulate, rewardOf, cleanInputs } from './minigames.js';
+import { UNIT_KEYS } from './data.ts';
+import { rndInt } from './rng.ts';
+import * as B from './battle.ts';
+import type { BattleState, UnitCounts, UnitKey, RngState } from './battle.ts';
+import { simulate, rewardOf, cleanInputs } from './minigames.ts';
 
 // ------------------------------------------------------------------------------------------------
 // Domain Types & Interfaces
@@ -79,7 +79,7 @@ export interface CombatFlowDeps {
 const total = (u: UnitCounts): number => u.i + u.c + u.a;
 
 const fmtUnits = (u: UnitCounts): string =>
-  (UNIT_KEYS as UnitKey[])
+  (UNIT_KEYS as readonly UnitKey[])
     .filter(k => u[k] > 0)
     .map(k => `${u[k]} ${k}`)
     .join(', ') || 'none';
@@ -94,7 +94,7 @@ export function createCombatFlow({
   formatUnits = fmtUnits,
 }: CombatFlowDeps) {
   const nameOf = (st: CombatGameState, id: string): string => meta(st, id)?.name ?? id;
-  const keys = UNIT_KEYS as UnitKey[];
+  const keys = UNIT_KEYS as readonly UnitKey[];
 
   function capture(st: CombatGameState, units: UnitCounts): void {
     const pd = st.pending;
@@ -232,7 +232,7 @@ export function createCombatFlow({
       if (!inputs) return 'Invalid input log.';
 
       const res = simulate(mg.game, mg.seed, inputs);
-      const rw = rewardOf(mg.game, res) as {
+      const rw = rewardOf(mg.game, res) as unknown as {
         tier: string;
         gold: number;
         instant?: boolean;

@@ -1,9 +1,11 @@
 // Basic AI that returns ONE legal action at a time for whoever currently has control
 // (an AI player or the neutral garrison). Used for AI slots, neutral defenders and tests.
 
-import { TB, UNIT_KEYS } from './data.js';
-import { ADJ, controllerOf, total, movable, unitCost } from './rules.js';
-import * as B from './battle.js';
+import { TB, UNIT_KEYS } from './data.ts';
+import { ADJ, controllerOf, total, movable, unitCost } from './rules.ts';
+import * as B from './battle.ts';
+import type { GameState } from './rules.ts';
+import type { BattleState } from './battle.ts';
 
 // ------------------------------------------------------------------------------------------------
 // Domain Types & Interfaces
@@ -100,13 +102,13 @@ function enemyAdj(st: AiGameState, id: string, me: number): number {
 }
 
 export function nextAiAction(st: AiGameState): AiAction | null {
-  const by = controllerOf(st) as number | null;
+  const by = controllerOf(st as unknown as GameState) as number | null;
   if (by === null) return null;
 
   if (st.phase === 'minigame') return { type: 'MINIGAME_SKIP', by };
 
   if (st.phase === 'battle') {
-    const a = B.aiAction(st.battle) as RawBattleAiAction;
+    const a = B.aiAction(st.battle as unknown as BattleState) as RawBattleAiAction;
     return { ...BATTLE_MAP[a.type](a), by };
   }
 
@@ -117,10 +119,10 @@ export function nextAiAction(st: AiGameState): AiAction | null {
   const owned = territoryIds(st).filter(id => st.territories[id].owner === me);
   if (!owned.length) return { type: 'END_TURN', by };
 
-  const keys = UNIT_KEYS as UnitKey[];
+  const keys = UNIT_KEYS as readonly UnitKey[];
 
   // 1. Recruit on the most threatened border territory.
-  if (p.gold >= unitCost(st, 'i')) {
+  if (p.gold >= unitCost(st as unknown as GameState, 'i')) {
     let target = owned[0];
     let bestThreat = -Infinity;
 
@@ -136,9 +138,9 @@ export function nextAiAction(st: AiGameState): AiAction | null {
       owned.reduce((n, id) => n + st.territories[id].units[k], 0);
 
     let unit: UnitKey = 'i';
-    if (p.gold >= unitCost(st, 'a') && sum('a') * 2 < sum('i')) {
+    if (p.gold >= unitCost(st as unknown as GameState, 'a') && sum('a') * 2 < sum('i')) {
       unit = 'a';
-    } else if (p.gold >= unitCost(st, 'c') && sum('c') * 3 < sum('i') && !st.modifiers.storm) {
+    } else if (p.gold >= unitCost(st as unknown as GameState, 'c') && sum('c') * 3 < sum('i') && !st.modifiers.storm) {
       unit = 'c';
     }
 

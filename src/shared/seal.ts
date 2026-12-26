@@ -2,7 +2,7 @@
 // Used to encrypt WebRTC signalling (SDP and ICE candidates reveal IP addresses) so that the
 // Room relay only ever sees opaque boxes. Keys are ephemeral: one pair per negotiation.
 
-import { toB64u, fromB64u } from './crypto.js';
+import { toB64u, fromB64u } from './crypto.ts';
 
 export interface EphemeralKeyPair {
   pub: string;
@@ -65,9 +65,9 @@ export async function open<T = unknown>(key: CryptoKey, box: unknown, aad: strin
   }
   const { iv, ct } = box as EncryptedBox;
   const pt = await subtle.decrypt(
-    { name: 'AES-GCM', iv: fromB64u(iv), additionalData: enc.encode(aad) },
+    { name: 'AES-GCM', iv: fromB64u(iv) as BufferSource, additionalData: enc.encode(aad) },
     key,
-    fromB64u(ct)
+    fromB64u(ct)as BufferSource
   );
   return JSON.parse(dec.decode(pt)) as T;
 }

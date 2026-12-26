@@ -1,8 +1,8 @@
 // Plays a mini-game on a canvas. The shared Runner is stepped at a fixed 60 Hz while every
 // input is recorded as [frame, key]; the log is returned so the authority can replay it.
 
-import { Runner, GAMES } from '../shared/minigames.js';
-import { SpriteRenderer } from './drawHelpers.js';
+import { Runner, GAMES } from '../shared/minigames.ts';
+import type { SpriteRenderer } from './drawHelpers.ts';
 
 export type MinigameId = 'rail' | 'citadel';
 export type MinigameInputKey = 'j' | 'a';
@@ -28,6 +28,7 @@ interface Obstacle {
 }
 
 interface RunnerLike {
+  completed: boolean;
   frame: number;
   x: number;
   y: number;

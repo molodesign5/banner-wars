@@ -2,8 +2,8 @@
 // adjacency from which cells touch. Pure arithmetic + integer hashing, so the result is
 // identical on every client and server (important for lockstep / authoritative play).
 
-import { TERRITORIES, MAP_W, MAP_H } from './data.js';
-import { hash2 } from './rng.js';
+import { TERRITORIES, MAP_W, MAP_H } from './data.ts';
+import { hash2 } from './rng.ts';
 
 export const CELL = 3;
 const R0 = 90;

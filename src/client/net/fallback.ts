@@ -10,8 +10,8 @@
 //   path      'relay' | 'webrtc'
 //   onpath    (path) => void
 
-import { SignalSession, newSid } from './signal.js';
-import { WebRtcLink } from './webrtc.js';
+import { SignalSession, newSid } from './signal.ts';
+import { WebRtcLink } from './webrtc.ts';
 
 export type TransportPath = 'relay' | 'webrtc';
 

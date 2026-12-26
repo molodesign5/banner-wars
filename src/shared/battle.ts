@@ -2,8 +2,8 @@
 // Everything here is plain data + pure-ish functions (mutating the battle object passed in),
 // so the same code runs in the browser, a Cloudflare Durable Object or a host peer.
 
-import { UNITS, UNIT_KEYS } from './data.js';
-import { rnd } from './rng.js';
+import { UNITS, UNIT_KEYS } from './data.ts';
+import { rnd } from './rng.ts';
 
 // ------------------------------------------------------------------------------------------------
 // Domain Types & Interfaces
@@ -148,7 +148,7 @@ export function createBattle(o: CreateBattleOptions): BattleState {
   };
 
   const stacks: BattleStack[] = [];
-  const keys = UNIT_KEYS as UnitKey[];
+  const keys = UNIT_KEYS as readonly UnitKey[];
 
   for (const side of ['A', 'D'] as const) {
     const units = side === 'A' ? o.attacker : o.defender;

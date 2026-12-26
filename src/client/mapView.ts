@@ -1,9 +1,12 @@
 // Draws the strategic hex map on a canvas and turns pointer positions into territory ids / open slots.
 
-import { TERRITORIES, MAP_W, MAP_H, NEUTRAL_COLOR } from '../shared/data.js';
-import { total, movable, peekTileTemplate } from '../shared/rules.js';
-import { drawBox, drawTile, SpriteRenderer } from './drawHelpers.js';
-import { axialToPixel, hexKey, openPlacementSlots, pixelToAxial } from '../shared/hex.js';
+import { TERRITORIES, MAP_W, MAP_H, NEUTRAL_COLOR } from '../shared/data.ts';
+import { total, movable, peekTileTemplate } from '../shared/rules.ts';
+import { drawBox, drawTile } from './drawHelpers.ts';
+import { axialToPixel, hexKey, openPlacementSlots, pixelToAxial } from '../shared/hex.ts';
+import type { SpriteRenderer } from './drawHelpers.ts';
+
+type UnitCounts = Record<'i' | 'c' | 'a', number>;
 
 export interface HexSlot {
   q: number;
@@ -26,8 +29,8 @@ export interface TerritoryHex {
 
 export interface MapTerritoryState {
   owner: number;
-  units: Record<string, number>;
-  locked?: Record<string, number>;
+  units: UnitCounts;
+  locked?: UnitCounts;
   rot?: number;
   [key: string]: any;
 }
@@ -93,7 +96,7 @@ const ORIGIN_X = MAP_W / 2;
 const ORIGIN_Y = MAP_H / 2;
 
 // Convert territory list into axial coords (preserves explicit q/r; centers legacy 6x4 fallback around 0,0)
-export function layoutTerritoryHexes(territories: Array<Record<string, any>>): TerritoryHex[] {
+export function layoutTerritoryHexes(territories: readonly Record<string, any>[]): TerritoryHex[] {
   return territories.map((t, idx) => {
     const col = (idx % 6) - 2;
     const row = Math.floor(idx / 6) - 1;
@@ -393,7 +396,7 @@ export class MapView {
     ctx.font = '700 14px system-ui, sans-serif';
     ctx.fillText(String(total(s.units)), x, y + 3);
 
-    if (ui.showMovable && s.owner === st.current && total(movable(s)) > 0 && total(s.units) > 1) {
+    if (ui.showMovable && s.owner === st.current && total(movable(s as any)) > 0 && total(s.units) > 1) {
       ctx.beginPath();
       ctx.arc(x + 12, y - 10, 4, 0, Math.PI * 2);
       ctx.fillStyle = '#f4c658';

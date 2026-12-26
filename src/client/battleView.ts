@@ -1,8 +1,10 @@
 // Renders the tactical battle (8x6 grid) and turns clicks into battle actions.
 
-import { UNITS } from '../shared/data.js';
-import * as B from '../shared/battle.js';
-import { drawTile, drawUnitStack } from './drawHelpers.js';
+import { UNITS } from '../shared/data.ts';
+import * as B from '../shared/battle.ts';
+import { drawTile, drawUnitStack } from './drawHelpers.ts';
+import type { BattleState, BattleStack } from '../shared/battle.ts';
+import type { SpriteRenderer } from './drawHelpers.ts';
 
 // ------------------------------------------------------------------------------------------------
 // Domain Types & Interfaces
@@ -10,33 +12,6 @@ import { drawTile, drawUnitStack } from './drawHelpers.js';
 export type Side = 'A' | 'D';
 export type UnitTypeKey = 'i' | 'c' | 'a';
 export type TerrainTileKey = 'p' | 'f' | 'h' | 'w';
-
-export interface BattleStack {
-  id: string;
-  side: Side;
-  type: UnitTypeKey;
-  x: number;
-  y: number;
-  hp: number;
-  n0: number;
-  moved?: boolean;
-  attacked?: boolean;
-}
-
-export interface BattleState {
-  w: number;
-  h: number;
-  turn: Side;
-  round: number;
-  maxRounds: number;
-  territory: string;
-  terrain: string;
-  fortress?: boolean;
-  tiles: TerrainTileKey[][];
-  stacks: BattleStack[];
-  names: Record<Side, string>;
-  log: string[];
-}
 
 export interface BattleViewModel {
   human: boolean;
@@ -66,7 +41,7 @@ export interface BattleApi {
   dispatch(action: BattleClientAction): DispatchResult | null;
 }
 
-export interface SpriteStoreLike {
+export interface SpriteStoreLike extends SpriteRenderer {
   subscribe(listener: () => void): () => void;
 }
 

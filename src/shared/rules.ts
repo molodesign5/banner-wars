@@ -12,21 +12,21 @@ import {
   UNIT_KEYS,
   PLAYER_COLORS,
   MAX_GARRISON,
-} from './data.js';
-import type { RegionKey, UnitCounts, UnitKey } from './data.js';
-import { GRID } from './mapgen.js';
-import { rndInt, shuffle } from './rng.js';
-import type { RngState } from './rng.js';
-import { applyPlaceTile, generateHexMap } from './tiles.js';
-import type { HexTerritoryState, TileTerrain } from './tiles.js';
-import { rollEvent } from './events.js';
-import type { ActiveEvent } from './events.js';
-import { createCombatFlow } from './combatFlow.js';
-import type { CombatBattleAction, MinigameType, PendingAttack } from './combatFlow.js';
-import type { BattleState } from './battle.js';
+} from './data.ts';
+import type { RegionKey, UnitCounts, UnitKey } from './data.ts';
+import { GRID } from './mapgen.ts';
+import { rndInt, shuffle } from './rng.ts';
+import type { RngState } from './rng.ts';
+import { applyPlaceTile, generateHexMap } from './tiles.ts';
+import type { HexTerritoryState, TileTerrain } from './tiles.ts';
+import { rollEvent } from './events.ts';
+import type { ActiveEvent } from './events.ts';
+import { createCombatFlow } from './combatFlow.ts';
+import type { CombatBattleAction, MinigameType, PendingAttack } from './combatFlow.ts';
+import type { BattleState } from './battle.ts';
 
-export { DRAW_POOL, peekTileTemplate, generateHexMap } from './tiles.js';
-export { EFFECTS, rollEvent } from './events.js';
+export { DRAW_POOL, peekTileTemplate, generateHexMap } from './tiles.ts';
+export { EFFECTS, rollEvent } from './events.ts';
 
 // ------------------------------------------------------------------------------------------------
 // Domain Types & Interfaces

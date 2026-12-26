@@ -1,6 +1,6 @@
-import { REGIONS, UNIT_KEYS, EVENTS, EVENT_CHANCE } from './data.js';
-import type { EventId, RegionKey, UnitCounts, UnitKey } from './data.js';
-import { rnd, pick } from './rng.js';
+import { REGIONS, UNIT_KEYS, EVENTS, EVENT_CHANCE } from './data.ts';
+import type { EventId, RegionKey, UnitCounts, UnitKey } from './data.ts';
+import { rnd, pick } from './rng.ts';
 
 // ------------------------------------------------------------------------------------------------
 // Domain Types & Interfaces

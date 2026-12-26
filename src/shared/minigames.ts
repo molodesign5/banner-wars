@@ -2,7 +2,7 @@
 // The client steps the sim live while recording inputs; the authority replays those inputs
 // with `simulate()` and trusts only its own result. No DOM, no Math.random, no Date.
 
-import { rnd } from './rng.js';
+import { rnd } from './rng.ts';
 
 // ------------------------------------------------------------------------------------------------
 // Domain Types & Interfaces

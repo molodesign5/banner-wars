@@ -62,7 +62,7 @@ export async function verifySig(pubKey: string, data: string, sig: unknown): Pro
   if (typeof sig !== 'string' || sig.length > 200) return false;
   try {
     const key = await importPub(pubKey);
-    return await subtle.verify(SIGN, key, fromB64u(sig), enc.encode(data));
+    return await subtle.verify(SIGN, key, fromB64u(sig) as BufferSource, enc.encode(data));
   } catch {
     return false;
   }

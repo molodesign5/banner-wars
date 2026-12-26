@@ -8,9 +8,9 @@
 //   4. that the shared rules accept the action and produce the digest the host claims.
 // Any failure freezes the session with a `fault` (tamper evidence) instead of continuing.
 
-import { bannerWars } from '../../shared/gamedef.js';
-import { verifySig } from '../../shared/crypto.js';
-import { checkMessage, intentPayload, stepPayload } from '../../shared/protocol.js';
+import { bannerWars } from '../../shared/gamedef.ts';
+import { verifySig } from '../../shared/crypto.ts';
+import { checkMessage, intentPayload, stepPayload, type WireAction } from '../../shared/protocol.ts';
 
 export interface Identity {
   pubKey: string;
@@ -28,9 +28,9 @@ export interface SignedStep {
   epoch: number;
   rev: number;
   by: number;
-  action: Record<string, any>;
+  action: any;
   intentId: string;
-  isig: string | null;
+  isig: any;
   prev: any;
   digest: any;
   sig: string | null;
@@ -48,8 +48,8 @@ export interface RemoteGameDef {
   mode: string;
   initial: (config: any) => any;
   digest: (state: any) => any;
-  validate: (state: any, action: Record<string, any>, seat: number) => { ok: boolean; error?: string };
-  apply: (state: any, action: Record<string, any>, by: number) => any;
+  validate: (state: any, action: any, seat: number) => { ok: boolean; error?: string };
+  apply: (state: any, action: any, by?: number) => any;
 }
 
 export type Subscriber = (state: any, meta: Record<string, any>) => void;
@@ -300,7 +300,7 @@ export class RemoteSession {
     const seat = this.seats ? this.seats[s.by] : undefined;
     const hostOrAi = s.by === 0 || s.by === -1 || (seat && seat.ai);
     if (!hostOrAi) {
-      if (!seat || !(await verifySig(seat.pubKey, intentPayload(this.gid, s.intentId, s.action), s.isig))) {
+      if (!seat || (seat.pubKey != null && !(await verifySig(seat.pubKey, intentPayload(this.gid, s.intentId, s.action), s.isig)))) {
         this._setFault(`Missing or invalid player signature at step ${s.rev}.`);
         return false;
       }

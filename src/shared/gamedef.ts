@@ -3,8 +3,9 @@
 // Pure and deterministic: the same config + the same ordered step log gives the same state on
 // every peer, which is what makes the log-sync model (host appends, everyone replays) work.
 
-import { createGame, applyAction, controllerOf } from './rules.js';
-import { nextAiAction } from './ai.js';
+import { createGame, applyAction, controllerOf } from './rules.ts';
+import { nextAiAction } from './ai.ts';
+import type { GameAction, GameState } from './rules.ts'
 
 // ------------------------------------------------------------------------------------------------
 // Domain Types & Interfaces
@@ -105,18 +106,18 @@ export const bannerWars: GameDefinition = {
   initial: config => createGame(config) as DefinitionState,
 
   /** Which seat must act next (-1 = neutral forces, null = game over). */
-  actor: state => controllerOf(state) as number | null,
+  actor: state => controllerOf(state as unknown as GameState) as number | null,
 
   /** `actor` is the seat identity known to the host (from the connection), never from the step. */
   validate(state, step, actor) {
-    const r = applyAction(state, { ...step, by: actor }) as
+    const r = applyAction(state as unknown as GameState, { ...step, by: actor } as unknown as GameAction) as
       | { ok: true; state: DefinitionState }
       | { ok: false; error: string };
     return r.ok ? { ok: true } : { ok: false, error: r.error };
   },
 
   apply(state, step, actor = step.by) {
-    const r = applyAction(state, { ...step, by: actor }) as
+    const r = applyAction(state as unknown as GameState, { ...step, by: actor } as unknown as GameAction) as
       | { ok: true; state: DefinitionState }
       | { ok: false; error: string };
     if (!r.ok) throw new Error(r.error);

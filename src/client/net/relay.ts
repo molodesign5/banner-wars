@@ -7,8 +7,8 @@
 //
 // `socket` is any WebSocket-like object: send(string), onmessage({data}), onclose(), close().
 
-import { joinPayload } from '../../shared/room-core.js';
-import { FallbackPeerTransport } from './fallback.js';
+import { joinPayload } from '../../shared/room-core.ts';
+import { FallbackPeerTransport } from './fallback.ts';
 
 export interface Identity {
   pubKey: string;

@@ -7,7 +7,7 @@
 //   close()
 // WebRtcTransport, RelayTransport and FallbackTransport (Milestone 2, steps 3-4) implement the same shape.
 
-import { rnd } from '../../shared/rng.js';
+import { rnd } from '../../shared/rng.ts';
 
 export type LinkDir = 'ab' | 'ba';
 export type TamperFn = ((msg: any) => any) | null;

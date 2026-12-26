@@ -1,13 +1,15 @@
-import { createGame, controllerOf, total, movable, fmtUnits, unitCost, computeIncome, ADJ } from '../shared/rules.js';
-import { nextAiAction } from '../shared/ai.js';
-import { TB, REGION_BY_ID, UNITS, UNIT_KEYS, PLAYER_COLORS, TERRITORIES, NEUTRAL_COLOR, TERRAIN_LABELS } from '../shared/data.js';
-import { LocalSession } from './session.js';
-import { MapView } from './mapView.js';
-import { BattleView } from './battleView.js';
-import { playMinigame } from './minigameView.js';
-import { mountOverlays } from './overlays.js';
-import { createSpriteStore } from './sprites.js';
-import { createAudio } from './audio.js';
+import { createGame, controllerOf, total, movable, fmtUnits, unitCost, computeIncome, ADJ } from '../shared/rules.ts';
+import { nextAiAction } from '../shared/ai.ts';
+import { TB, REGION_BY_ID, UNITS, UNIT_KEYS, PLAYER_COLORS, TERRITORIES, NEUTRAL_COLOR, TERRAIN_LABELS } from '../shared/data.ts';
+import { LocalSession } from './session.ts';
+import { MapView } from './mapView.ts';
+import { BattleView } from './battleView.ts';
+import { playMinigame } from './minigameView.ts';
+import { mountOverlays } from './overlays.ts';
+import { createSpriteStore } from './sprites.ts';
+import { createAudio } from './audio.ts';
+import type { BattleState } from '../shared/battle.ts'
+import type { GameState, TerritoryState } from '../shared/rules.ts'
 
 // ------------------------------------------------------------------------------------------------
 // Domain Types & Interfaces
@@ -41,46 +43,6 @@ export interface TerritoryMeta {
   region?: string;
   fortress?: boolean;
   railway?: boolean;
-}
-
-export interface TerritoryState extends Partial<TerritoryMeta> {
-  owner: number;
-  units: UnitCounts;
-  locked: UnitCounts;
-}
-
-export interface BattleState {
-  attackerId: number;
-  defenderId: number;
-  territory: string;
-}
-
-export interface GameState {
-  phase: GamePhase;
-  current: number;
-  round: number;
-  winner: number;
-  actionCount: number;
-  players: Player[];
-  territories: Record<string, TerritoryState>;
-  adj?: Record<string, string[]>;
-  tilePlacedThisTurn?: boolean;
-  event?: { title: string; text: string } | null;
-  battle?: BattleState;
-  pending?: { to: string };
-  pendingMinigame?: { game: MinigameType; seed: number; player: number };
-  settings: {
-    battleMode: BattleMode;
-    mapMode: MapMode;
-    maxRounds: number;
-    winPct: number;
-  };
-  modifiers: {
-    storm: boolean;
-    discount: number;
-    incomeDelta: Record<string, number>;
-  };
-  log: string[];
 }
 
 export type GameAction =
@@ -231,7 +193,7 @@ const map = new MapView(
   sprites
 );
 
-const battleView = new BattleView(qs('#battleOverlay'), { dispatch: doDispatch }, sprites);
+const battleView = new BattleView(qs('#battleOverlay'), { dispatch: doDispatch as any }, sprites);
 
 function mapUi(st: GameState) {
   const o = {
@@ -287,7 +249,7 @@ function onMapHover(id: string | null, ev: MouseEvent, slot: HexSlot | null = nu
   const t = tileMeta(st, id);
   const s = st.territories[id];
   const owner = s.owner >= 0 ? st.players[s.owner].name : 'Neutral';
-  const terrainName = TERRAIN_LABELS[t.terrain] ?? t.terrain;
+  const terrainName = (TERRAIN_LABELS as Record<string, string>)[t.terrain] ?? t.terrain;
   const fortLabel = t.fortress ? `, ${TERRAIN_LABELS.fortress}` : '';
   const roadLabel = t.railway ? `, ${TERRAIN_LABELS.railway}` : '';
 
@@ -364,8 +326,8 @@ function renderTurn(st: GameState): void {
   if (st.modifiers.discount) chips.push(`<span class="chip warn">Merchant: recruits −${st.modifiers.discount}</span>`);
 
   for (const [rid, d] of Object.entries(st.modifiers.incomeDelta)) {
-    if (d && REGION_BY_ID[rid]) {
-      chips.push(`<span class="chip warn">${esc(REGION_BY_ID[rid].name)} income ${d > 0 ? '+' : '−'}${Math.abs(d)}</span>`);
+    if (d && (REGION_BY_ID as Record<string, { name: string }>)[rid]) {
+      chips.push(`<span class="chip warn">${esc((REGION_BY_ID as Record<string, { name: string }>)[rid].name)} income ${d > 0 ? '+' : '−'}${Math.abs(d)}</span>`);
     }
   }
 
@@ -388,16 +350,17 @@ function renderSel(st: GameState): void {
   const t = tileMeta(st, ui.selected);
   const s = st.territories[ui.selected];
   const owner = s.owner >= 0 ? st.players[s.owner].name : 'Neutral garrison';
-  const regionLabel = t.region && REGION_BY_ID[t.region] ? REGION_BY_ID[t.region].name : 'Frontier';
+  const regions = REGION_BY_ID as Record<string, { name: string }>;
+  const regionLabel = t.region && regions[t.region] ? regions[t.region].name : 'Frontier';
 
-  const rows = (UNIT_KEYS as UnitKey[])
+  const rows = ([...UNIT_KEYS])
     .map(
       k =>
         `<div class="urow"><span>${UNITS[k].name}</span><span>${s.units[k]}${s.locked[k] ? ` <span class="muted">(${s.locked[k]} locked)</span>` : ''}</span></div>`
     )
     .join('');
 
-  const terrainLabel = TERRAIN_LABELS[t.terrain] ?? t.terrain;
+  const terrainLabel = (TERRAIN_LABELS as Record<string, string>)[t.terrain] ?? t.terrain;
   const tags = [
     terrainLabel,
     t.fortress ? `${TERRAIN_LABELS.fortress} (Citadel Raid)` : '',
@@ -411,7 +374,7 @@ function renderSel(st: GameState): void {
     const p = st.players[st.current];
     recruit =
       '<div class="muted" style="margin-top:8px">Recruit here</div>' +
-      (UNIT_KEYS as UnitKey[])
+      ([...UNIT_KEYS])
         .map(k => {
           const c = unitCost(st, k);
           return `<div class="recruit"><span>${UNITS[k].name} <span class="muted">${c} gold</span></span>
@@ -459,15 +422,17 @@ function renderOverlays(st: GameState): void {
   if (st.phase === 'battle' && st.battle) {
     const b = st.battle;
     const ctrl = controllerOf(st);
-    battleView.update(b, {
-      ctrl,
-      human: !isAi(st, ctrl),
-      colors: {
-        A: st.players[b.attackerId].color,
-        D: b.defenderId >= 0 ? st.players[b.defenderId].color : NEUTRAL_COLOR,
-      },
-      territoryName: tileMeta(st, b.territory).name,
-    });
+    if (ctrl !== null && b.attackerId !== undefined && b.defenderId !== undefined && b.territory !== undefined) {
+      battleView.update(b, {
+        ctrl,
+        human: !isAi(st, ctrl),
+        colors: {
+          A: st.players[b.attackerId].color,
+          D: b.defenderId >= 0 ? st.players[b.defenderId].color : NEUTRAL_COLOR,
+        },
+        territoryName: tileMeta(st, b.territory).name,
+      });
+    }
   } else {
     battleView.hide();
   }
@@ -538,6 +503,7 @@ function runAiStep(): void {
   }
 
   const by = controllerOf(st);
+  if (by === null) return;
   const fallback: GameAction =
     st.phase === 'battle'
       ? { type: 'BATTLE_END_TURN', by }
@@ -604,7 +570,7 @@ function openMoveDialog(from: string, to: string): void {
     return;
   }
 
-  const keys = UNIT_KEYS as UnitKey[];
+  const keys = [...UNIT_KEYS];
   const vals: UnitCounts = { i: 0, c: 0, a: 0 };
   let room = maxSend;
   for (const k of keys) {
@@ -849,6 +815,7 @@ function showGameOver(st: GameState): void {
   if (ui.over) return;
   ui.over = true;
 
+  if (st.winner === null) return;
   const w = st.players[st.winner];
   const rows = st.players
     .map(p => {

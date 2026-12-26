@@ -45,6 +45,29 @@ export default {
       return json({ iceServers: await getIceServers(env) });
     }
 
+    if (url.pathname === '/api/lobbies' && request.method === 'GET') {
+      const blocked = await guard(request, env, 'lobby list');
+      if (blocked) return blocked;
+      const lobby = env.LOBBY.get(env.LOBBY.idFromName('lobby'));
+      return lobby.fetch(request);
+    }
+
+    if (url.pathname === '/api/lobbies' && request.method === 'POST') {
+      const blocked = await guard(request, env, 'lobby create');
+      if (blocked) return blocked;
+      let body;
+      try { body = await request.json(); } catch { return json({ error: 'Invalid JSON.' }, 400); }
+      if (!(await isValidPubKey(body.pubKey))) return json({ error: 'Invalid public key.' }, 400);
+      const code = newCode();
+      const stub = env.LOBBY.get(env.LOBBY.idFromName('lobby'));
+      const res = await stub.fetch('https://lobby/init', {
+        method: 'POST',
+        body: JSON.stringify({ code, hostPubKey: body.pubKey, hostName: body.hostName, maxPeers: body.maxPeers }),
+      });
+      if (res.status === 200) return json({ code });
+      return json({ error: 'Could not allocate a lobby.' }, 503);
+    }
+
     if (url.pathname === '/api/rooms' && request.method === 'POST') {
       const blocked = await guard(request, env, 'create');
       if (blocked) return blocked;
@@ -71,6 +94,16 @@ export default {
       const blocked = await guard(request, env, 'join');
       if (blocked) return blocked;
       return env.ROOM.get(env.ROOM.idFromName(code)).fetch(request);
+    }
+
+    const n = url.pathname.match(/^\/ws\/lobby\/([A-Za-z0-9]{5})$/);
+    if (n) {
+      const code = n[1].toUpperCase();
+      if (!CODE_RE.test(code)) return new Response('Bad lobby code', { status: 400 });
+      if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket upgrade.', { status: 426 });
+      const blocked = await guard(request, env, 'lobby join');
+      if (blocked) return blocked;
+      return env.LOBBY.get(env.LOBBY.idFromName('lobby')).fetch(request);
     }
 
     return new Response('Not found', { status: 404 });
