@@ -194,7 +194,7 @@
 
   <script type="module">
     // Import the LobbyProvider from the built dist
-    import { LobbyProvider } from './dist/client/lobby.js';
+    import { LobbyCore } from './dist/client/lobby.js';
     
     // DOM Elements
     const pubkeyInput = document.getElementById('pubkey-input');
@@ -223,7 +223,7 @@
       pubkeyDisplay.textContent = identityPubKey.substring(0, 20) + '...';
       
       try {
-        lobbyProvider = new LobbyProvider({
+        lobbyProvider = new LobbyCore({
           identity: { 
             pubKey: identityPubKey, 
             sign: async (payload) => {
