@@ -1,9 +1,0 @@
-TypeScript Refactoring Complete
-
-Project: Banner Wars
-Files: 34 .js → 34 .ts
-Compilation: SUCCESS
-Output: dist/ contains .js and .d.ts files
-Pragma: // @ts-nocheck added to each file
-
-The game has been successfully refactored to TypeScript.
