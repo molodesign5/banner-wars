@@ -1,11 +1,13 @@
 # Banner Wars (Milestone 1: hot-seat prototype)
 
-An original turn-based conquest game for **2 to 6 players** in the browser: a Risk-style map, turn-based tactical battles, two action mini-games and random events. No build step, no dependencies.
+An original turn-based conquest game for **2 to 6 players** in the browser: a Risk-style map, turn-based tactical battles, two action mini-games and random events. The application and shared game logic are written in TypeScript and compiled to `dist/`.
 
 ## Run it
 
 ```
-npm start            # or: node tools/serve.js   -> http://localhost:5173
+npm start            # serves the app at http://localhost:5173 (run npm run build first)
+npm run build        # emit JavaScript modules to dist/
+npm run typecheck    # strictness is currently incomplete; see known compiler errors
 npm test             # engine, network and relay tests (test:rules / test:net / test:relay to run one)
 npm run test:bench   # test bench, auto-resolve mode, mini-game rewards inside real games
 npm run test:rtc     # WebRTC upgrade/fallback against a failure-injecting fake
@@ -14,7 +16,7 @@ npm run test:webrtc  # optional: same stack over a real WebRTC implementation (w
 npm run test:ui      # optional: game page, views and sandbox page in jsdom (needs `npm install`)
 ```
 
-Needs Node 18+ only for the dev server and tests. The game itself is static files, so any static host works (`python -m http.server`, Cloudflare Pages with no build command and output directory `/`, ...). ES modules do not load from `file://`, so open it through a server.
+Needs Node 18+ for the dev server and tests. Build with `npm run build` before serving or running an individual test. The game itself is static files, so any static host works with `dist/` included. ES modules do not load from `file://`, so open it through a server.
 
 ## How to play
 
@@ -34,30 +36,30 @@ Controls in mini-games: Space / Up to jump, X / Enter to attack, or the on-scree
 ```
 index.html, sandbox.html, css/style.css
 src/shared/      pure game logic, no DOM: runs in browser, Node, Cloudflare Workers
-  rules.js         authoritative state machine: applyAction(state, action)
-  battle.js        tactical battle engine + battle AI
-  minigames.js     deterministic runner sim (client plays, authority replays inputs)
-  ai.js            strategic AI (AI seats, neutral garrisons, tests)
-  data.js          units, territories, regions, events, colours  <- re-theme here
-  mapgen.js        territory shapes + adjacency, derived deterministically
-  rng.js           seeded RNG and hashing
-  testbench.js     run battles / mini-games in isolation (used by sandbox, CLIs, tests)
-  gamedef.js       GameDefinition adapter: validate/apply/outcome/serialize/digest + replay
-  crypto.js        ECDSA identities, sign/verify (WebCrypto)
-  protocol.js      wire message validators, intent/step signing payloads
-  room-core.js     relay room logic (auth, routing, limits), used by the Durable Object
-  seal.js          ECDH + AES-GCM helpers
-src/client/      browser only
-  main.js          UI controller (setup, panels, dialogs, AI loop)
-  session.js       LocalSession; the seam where online play plugs in
-  net/             host-session.js (authority), remote-session.js (client), transport.js (loopback),
-                   relay.js (RoomClient + relay transports), signal.js (encrypted signalling),
-                   webrtc.js (data channel link), fallback.js (relay-first, WebRTC upgrade)
-  mapView.js, battleView.js, minigameView.js, overlays.js
-  sandbox.js       sandbox page controller
+  rules.ts         authoritative state machine: applyAction(state, action)
+  battle.ts        tactical battle engine + battle AI
+  minigames.ts     deterministic runner sim (client plays, authority replays inputs)
+  ai.ts            strategic AI (AI seats, neutral garrisons, tests)
+  data.ts          units, territories, regions, events, colours  <- re-theme here
+  mapgen.ts        territory shapes + adjacency, derived deterministically
+  rng.ts           seeded RNG and hashing
+  testbench.ts     run battles / mini-games in isolation (used by sandbox, CLIs, tests)
+  gamedef.ts       GameDefinition adapter: validate/apply/outcome/serialize/digest + replay
+  crypto.ts        ECDSA identities, sign/verify (WebCrypto)
+  protocol.ts      wire message validators, intent/step signing payloads
+  room-core.ts     relay room logic (auth, routing, limits), used by the Durable Object
+  seal.ts          ECDH + AES-GCM helpers
+src/client/      browser only; TypeScript sources compile to dist/client/*.js
+  main.ts          UI controller (setup, panels, dialogs, AI loop)
+  session.ts       LocalSession; the seam where online play plugs in
+  net/             host-session.ts (authority), remote-session.ts (client), transport.ts (loopback),
+                   relay.ts (RoomClient + relay transports), signal.ts (encrypted signalling),
+                   webrtc.ts (data channel link), fallback.ts (relay-first, WebRTC upgrade)
+  mapView.ts, battleView.ts, minigameView.ts, overlays.ts
+  sandbox.ts       sandbox page controller
 worker/          Cloudflare Worker + Room Durable Object (relay only, no game rules); see worker/README.md
 wrangler.toml    Worker config
-tools/           dev server and headless tests
+tools/           dev server and headless tests (run against dist/)
 docs/            BANNER_WARS_GUIDE.md (design), NETWORKING.md (host-authoritative WebRTC/WebSocket plan),
                  REFERENCE_checkers_MULTIPLAYER_ARCHITECTURE.md (your existing platform doc)
 ```
@@ -79,6 +81,10 @@ When you start a game you can pick **Auto-resolve every battle**. The engine pla
 ## Play modes
 
 The network layer is game-agnostic and mode-aware: `HostSession`/`RemoteSession` implement `LogSync` (turn-based) for any `GameDefinition`, and refuse other modes. Real-time and "automatic" (timers, AI takeover, async/persistent games) are designed in `docs/NETWORKING.md` section 8.
+
+## TypeScript status
+
+The TypeScript sources compile to JavaScript with `npm run build`, which currently uses `--noCheck` to emit runnable modules. `npm run typecheck` reports outstanding type errors in the refactor; this is tracked work, so the project is not yet fully typechecked. See [AGENTS.md](AGENTS.md) for repository conventions.
 
 ## Known limits of Milestone 1
 

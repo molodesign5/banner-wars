@@ -3,9 +3,9 @@
 import { bootPage, makeChecker, sleep, root } from './jsdom-env.mjs';
 const { ok, done } = makeChecker();
 const { window, document, errors } = await bootPage('index.html');
-await import(root + '/src/client/main.js');
-const { TERRITORIES, TB } = await import(root + '/src/shared/data.js');
-const { ADJ } = await import(root + '/src/shared/rules.js');
+await import(root + '/dist/client/main.js');
+const { TERRITORIES, TB } = await import(root + '/dist/shared/data.js');
+const { ADJ } = await import(root + '/dist/shared/rules.js');
 const $ = s => document.querySelector(s);
 const click = el => el.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
 let battlesSeen = 0, overlayEverShown = false;

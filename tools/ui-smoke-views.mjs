@@ -2,11 +2,11 @@
 import { bootPage, makeChecker, root } from './jsdom-env.mjs';
 const { ok, done } = makeChecker();
 const { window, document, errors } = await bootPage('sandbox.html', { canvasW: 672, canvasH: 504 });
-const { mountOverlays } = await import(root + '/src/client/overlays.js');
-const { BattleView } = await import(root + '/src/client/battleView.js');
-const { playMinigame } = await import(root + '/src/client/minigameView.js');
-const { makeBattle, battleConfig } = await import(root + '/src/shared/testbench.js');
-const B = await import(root + '/src/shared/battle.js');
+const { mountOverlays } = await import(root + '/dist/client/overlays.js');
+const { BattleView } = await import(root + '/dist/client/battleView.js');
+const { playMinigame } = await import(root + '/dist/client/minigameView.js');
+const { makeBattle, battleConfig } = await import(root + '/dist/shared/testbench.js');
+const B = await import(root + '/dist/shared/battle.js');
 mountOverlays(); mountOverlays();
 ok(document.querySelectorAll('#battleOverlay').length === 1, 'mountOverlays is idempotent');
 

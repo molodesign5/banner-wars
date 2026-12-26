@@ -1,8 +1,8 @@
 // Optional integration test with a REAL WebRTC stack (werift, pure JS) instead of the fake.
 // Setup once:  npm install --save-dev werift      Run:  npm run test:webrtc
 import * as werift from 'werift';
-import { bannerWars } from '../src/shared/gamedef.js';
-import { nextAiAction } from '../src/shared/ai.js';
+import { bannerWars } from '../dist/shared/gamedef.js';
+import { nextAiAction } from '../dist/shared/ai.js';
 import { makeWorld, until, sleep } from './testkit.mjs';
 
 let failed = 0;

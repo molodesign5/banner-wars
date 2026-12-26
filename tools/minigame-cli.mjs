@@ -3,9 +3,9 @@
 //   node tools/minigame-cli.mjs --game citadel --course --seed 7   print the obstacle course
 //   node tools/minigame-cli.mjs --game rail --seed 3 --replay inputs.json   verify a recorded input log
 import fs from 'node:fs';
-import { GAMES } from '../src/shared/minigames.js';
-import { minigameStats, describeCourse, verifyRun } from '../src/shared/testbench.js';
-import { rewardTable } from '../src/shared/minigames.js';
+import { GAMES } from '../dist/shared/minigames.js';
+import { minigameStats, describeCourse, verifyRun } from '../dist/shared/testbench.js';
+import { rewardTable } from '../dist/shared/minigames.js';
 
 const args = process.argv.slice(2);
 const opt = (name, def) => { const i = args.indexOf('--' + name); return i < 0 ? def : (args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : true); };

@@ -1,11 +1,11 @@
 // Shared helpers for the WebRTC / fallback tests: an in-memory Room network and a fake
 // RTCPeerConnection implementation whose failures can be switched on and off.
-import { createIdentity } from '../src/shared/crypto.js';
-import { RoomCore } from '../src/shared/room-core.js';
-import { HostSession } from '../src/client/net/host-session.js';
-import { RemoteSession } from '../src/client/net/remote-session.js';
-import { RoomClient, RelayClientTransport, RelayHostHub } from '../src/client/net/relay.js';
-import { FallbackClientTransport } from '../src/client/net/fallback.js';
+import { createIdentity } from '../dist/shared/crypto.js';
+import { RoomCore } from '../dist/shared/room-core.js';
+import { HostSession } from '../dist/client/net/host-session.js';
+import { RemoteSession } from '../dist/client/net/remote-session.js';
+import { RoomClient, RelayClientTransport, RelayHostHub } from '../dist/client/net/relay.js';
+import { FallbackClientTransport } from '../dist/client/net/fallback.js';
 
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 

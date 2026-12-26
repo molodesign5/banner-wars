@@ -1,12 +1,12 @@
 // Run with: npm run test:relay
 // Drives RoomCore (the Durable Object's logic) with in-memory sockets.
-import { createIdentity } from '../src/shared/crypto.js';
-import { bannerWars } from '../src/shared/gamedef.js';
-import { nextAiAction } from '../src/shared/ai.js';
-import { RoomCore, joinPayload } from '../src/shared/room-core.js';
-import { HostSession } from '../src/client/net/host-session.js';
-import { RemoteSession } from '../src/client/net/remote-session.js';
-import { RoomClient, RelayClientTransport, RelayHostHub } from '../src/client/net/relay.js';
+import { createIdentity } from '../dist/shared/crypto.js';
+import { bannerWars } from '../dist/shared/gamedef.js';
+import { nextAiAction } from '../dist/shared/ai.js';
+import { RoomCore, joinPayload } from '../dist/shared/room-core.js';
+import { HostSession } from '../dist/client/net/host-session.js';
+import { RemoteSession } from '../dist/client/net/remote-session.js';
+import { RoomClient, RelayClientTransport, RelayHostHub } from '../dist/client/net/relay.js';
 
 let failed = 0;
 const ok = (c, m) => { if (!c) { failed++; console.error('FAIL:', m); } else console.log('ok:', m); };

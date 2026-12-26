@@ -1,11 +1,11 @@
 // Run with: npm run test:net
-import { createIdentity, verifySig } from '../src/shared/crypto.js';
-import { bannerWars, canonical, digest } from '../src/shared/gamedef.js';
-import { nextAiAction } from '../src/shared/ai.js';
-import { intentPayload } from '../src/shared/protocol.js';
-import { createLoopbackPair } from '../src/client/net/transport.js';
-import { HostSession } from '../src/client/net/host-session.js';
-import { RemoteSession } from '../src/client/net/remote-session.js';
+import { createIdentity, verifySig } from '../dist/shared/crypto.js';
+import { bannerWars, canonical, digest } from '../dist/shared/gamedef.js';
+import { nextAiAction } from '../dist/shared/ai.js';
+import { intentPayload } from '../dist/shared/protocol.js';
+import { createLoopbackPair } from '../dist/client/net/transport.js';
+import { HostSession } from '../dist/client/net/host-session.js';
+import { RemoteSession } from '../dist/client/net/remote-session.js';
 
 let failed = 0;
 const ok = (c, m) => { if (!c) { failed++; console.error('FAIL:', m); } else console.log('ok:', m); };

@@ -3,8 +3,8 @@ import { Miniflare } from 'miniflare';
 // Setup once:  npm install --save-dev miniflare@4      Run:  npm run test:worker
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createIdentity } from '../src/shared/crypto.js';
-import { RoomClient } from '../src/client/net/relay.js';
+import { createIdentity } from '../dist/shared/crypto.js';
+import { RoomClient } from '../dist/client/net/relay.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const mf = new Miniflare({

@@ -3,7 +3,7 @@
 //   node tools/battle-cli.mjs --a "c=6" --d "i=8,a=2" --terrain forest --fortress --def-hp 0.7
 //   node tools/battle-cli.mjs --scenario all
 //   node tools/battle-cli.mjs --a "i=8,a=2" --d "i=8" --seed 5 --log      (one battle with its log)
-import { battleConfig, battleStats, runBattle, parseUnits, SCENARIOS } from '../src/shared/testbench.js';
+import { battleConfig, battleStats, runBattle, parseUnits, SCENARIOS } from '../dist/shared/testbench.js';
 
 const args = process.argv.slice(2);
 const opt = (name, def) => { const i = args.indexOf('--' + name); return i < 0 ? def : (args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : true); };

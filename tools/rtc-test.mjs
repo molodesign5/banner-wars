@@ -1,12 +1,12 @@
 // Run with: npm run test:rtc
 // Tests the WebRTC upgrade path with a fake RTCPeerConnection (see tools/testkit.mjs).
-import { createIdentity } from '../src/shared/crypto.js';
-import { createEphemeral, deriveKey, seal, open } from '../src/shared/seal.js';
-import { bannerWars } from '../src/shared/gamedef.js';
-import { nextAiAction } from '../src/shared/ai.js';
-import { SignalSession, newSid } from '../src/client/net/signal.js';
-import { WebRtcLink } from '../src/client/net/webrtc.js';
-import { FallbackPeerTransport } from '../src/client/net/fallback.js';
+import { createIdentity } from '../dist/shared/crypto.js';
+import { createEphemeral, deriveKey, seal, open } from '../dist/shared/seal.js';
+import { bannerWars } from '../dist/shared/gamedef.js';
+import { nextAiAction } from '../dist/shared/ai.js';
+import { SignalSession, newSid } from '../dist/client/net/signal.js';
+import { WebRtcLink } from '../dist/client/net/webrtc.js';
+import { FallbackPeerTransport } from '../dist/client/net/fallback.js';
 import { FakeRtcWorld, makeWorld, addClient, settle, until, sleep } from './testkit.mjs';
 
 let failed = 0;
@@ -203,7 +203,7 @@ const digests = w => new Set(w.sessions.map(s => bannerWars.digest(s.state))).si
   ok(!w.clients[0].rs.fault, 'no fault from the noise');
 
   // rtc.* from someone who never said hello is ignored (no transport exists for them)
-  const { RoomClient } = await import('../src/client/net/relay.js');
+  const { RoomClient } = await import('../dist/client/net/relay.js');
   const strangerId = await createIdentity();
   const stranger = new RoomClient({ socket: w.net.socket(), identity: strangerId, name: 'Stranger' });
   await stranger.ready; w.rooms.push(stranger);
@@ -222,7 +222,7 @@ const digests = w => new Set(w.sessions.map(s => bannerWars.digest(s.state))).si
   // host disconnects from the Room and comes back
   w.hostRoom.close(); await settle(w);
   await until(() => w.clients.every(c => c.rs.path === 'relay'), 'clients drop the dead direct link');
-  const { RoomClient, RelayHostHub } = await import('../src/client/net/relay.js');
+  const { RoomClient, RelayHostHub } = await import('../dist/client/net/relay.js');
   const back = new RoomClient({ socket: w.net.socket(), identity: w.hostId, name: 'Host' });
   await back.ready; w.rooms.push(back);
   w.hub = new RelayHostHub(back, w.host, { rtc: w.rtc, identity: w.hostId, connectTimeoutMs: 600, backoffMs: [60, 120], maxAttempts: 3 });

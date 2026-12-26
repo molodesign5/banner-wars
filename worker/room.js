@@ -4,7 +4,7 @@
 // The Room never runs game rules and never stores game state.
 
 import { DurableObject } from 'cloudflare:workers';
-import { RoomCore } from '../src/shared/room-core.js';
+import { RoomCore } from '../dist/shared/room-core.js';
 
 export class Room extends DurableObject {
   constructor(ctx, env) {

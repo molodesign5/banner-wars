@@ -1,13 +1,13 @@
 // Run with: npm run test:bench
-import { createGame, applyAction, controllerOf, total } from '../src/shared/rules.js';
-import { nextAiAction } from '../src/shared/ai.js';
-import { bannerWars, replay } from '../src/shared/gamedef.js';
-import { simulate, tierOf, rewardOf, rewardTable } from '../src/shared/minigames.js';
+import { createGame, applyAction, controllerOf, total } from '../dist/shared/rules.js';
+import { nextAiAction } from '../dist/shared/ai.js';
+import { bannerWars, replay } from '../dist/shared/gamedef.js';
+import { simulate, tierOf, rewardOf, rewardTable } from '../dist/shared/minigames.js';
 import {
   battleConfig, runBattle, battleStats, makeBattle, parseUnits, botInputs, verifyRun,
   minigameStats, describeCourse, SCENARIOS,
-} from '../src/shared/testbench.js';
-import * as B from '../src/shared/battle.js';
+} from '../dist/shared/testbench.js';
+import * as B from '../dist/shared/battle.js';
 
 let failed = 0;
 const ok = (c, m) => { if (!c) { failed++; console.error('FAIL:', m); } else console.log('ok:', m); };
