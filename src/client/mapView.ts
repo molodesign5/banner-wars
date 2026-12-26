@@ -1,21 +1,91 @@
-// @ts-nocheck
 // Draws the strategic hex map on a canvas and turns pointer positions into territory ids / open slots.
 
 import { TERRITORIES, MAP_W, MAP_H, NEUTRAL_COLOR } from '../shared/data.js';
 import { total, movable, peekTileTemplate } from '../shared/rules.js';
-import { drawBox, drawTile } from './drawHelpers.js';
+import { drawBox, drawTile, SpriteRenderer } from './drawHelpers.js';
 import { axialToPixel, hexKey, openPlacementSlots, pixelToAxial } from '../shared/hex.js';
 
-const MAP_TERRAIN_SPRITE = {
+export interface HexSlot {
+  q: number;
+  r: number;
+}
+
+export interface TerritoryHex {
+  id: string;
+  name: string;
+  terrain: string;
+  q: number;
+  r: number;
+  x: number;
+  y: number;
+  rot?: number;
+  fortress?: boolean;
+  railway?: boolean;
+  [key: string]: any;
+}
+
+export interface MapTerritoryState {
+  owner: number;
+  units: Record<string, number>;
+  locked?: Record<string, number>;
+  rot?: number;
+  [key: string]: any;
+}
+
+export interface MapPlayer {
+  color: string;
+  [key: string]: any;
+}
+
+export interface MapGameState {
+  current: number;
+  players: MapPlayer[];
+  territories: Record<string, MapTerritoryState>;
+  [key: string]: any;
+}
+
+export interface MapUiState {
+  selected: string | null;
+  hover: string | null;
+  moveTargets?: Set<string>;
+  attackTargets?: Set<string>;
+  showMovable?: boolean;
+}
+
+export interface MapViewCallbacks {
+  onClick: (id: string | null, slot: HexSlot | null) => void;
+  onHover: (id: string | null, ev: MouseEvent, slot: HexSlot | null) => void;
+  onLeave: () => void;
+}
+
+export interface MapSpriteStore extends SpriteRenderer {
+  subscribe: (listener: () => void) => () => void;
+}
+
+const MAP_TERRAIN_SPRITE: Record<string, string> = {
   plain: 'meadow',
   forest: 'forest',
   hill: 'hill',
   river: 'water',
 };
 
-const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-const PARCHMENT = [214, 205, 176];
+const hexRgb = (h: string): [number, number, number] => [
+  parseInt(h.slice(1, 3), 16),
+  parseInt(h.slice(3, 5), 16),
+  parseInt(h.slice(5, 7), 16),
+];
+
+const mix = (
+  a: [number, number, number],
+  b: [number, number, number],
+  t: number,
+): [number, number, number] => [
+  a[0] + (b[0] - a[0]) * t,
+  a[1] + (b[1] - a[1]) * t,
+  a[2] + (b[2] - a[2]) * t,
+];
+
+const PARCHMENT: [number, number, number] = [214, 205, 176];
 
 export const HEX_R = 64;
 const HEX_BOX = HEX_R * (120 / 56);
@@ -23,33 +93,38 @@ const ORIGIN_X = MAP_W / 2;
 const ORIGIN_Y = MAP_H / 2;
 
 // Convert territory list into axial coords (preserves explicit q/r; centers legacy 6x4 fallback around 0,0)
-export function layoutTerritoryHexes(territories) {
+export function layoutTerritoryHexes(territories: Array<Record<string, any>>): TerritoryHex[] {
   return territories.map((t, idx) => {
     const col = (idx % 6) - 2;
     const row = Math.floor(idx / 6) - 1;
-    const q = t.q !== undefined ? t.q : col - Math.floor(row / 2);
-    const r = t.r !== undefined ? t.r : row;
+    const q: number = t.q !== undefined ? t.q : col - Math.floor(row / 2);
+    const r: number = t.r !== undefined ? t.r : row;
     const { x, y } = axialToPixel(q, r, HEX_R, ORIGIN_X, ORIGIN_Y);
-    return { ...t, q, r, x, y };
+    return { ...(t as TerritoryHex), q, r, x, y };
   });
 }
 
-function traceHexPath(ctx, cx, cy, radius) {
+function traceHexPath(ctx: CanvasRenderingContext2D, cx: number, cy: number, radius: number): void {
   ctx.beginPath();
   for (let i = 0; i < 6; i++) {
     const a = (Math.PI / 180) * (60 * i - 30);
     const px = cx + radius * Math.cos(a);
     const py = cy + radius * Math.sin(a);
-    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
   }
   ctx.closePath();
 }
 
-export function drawPlacementSlots(ctx, territories, hoverSlot) {
-  const placed = new Set(territories.map((t) => hexKey(t.q, t.r)));
+export function drawPlacementSlots(
+  ctx: CanvasRenderingContext2D,
+  territories: Array<{ q: number; r: number }>,
+  hoverSlot: HexSlot | null,
+): void {
+  const placed = new Set(territories.map(t => hexKey(t.q, t.r)));
   for (const slot of openPlacementSlots(placed)) {
     const { x, y } = axialToPixel(slot.q, slot.r, HEX_R, ORIGIN_X, ORIGIN_Y);
-    const active = hoverSlot && hoverSlot.q === slot.q && hoverSlot.r === slot.r;
+    const active = Boolean(hoverSlot && hoverSlot.q === slot.q && hoverSlot.r === slot.r);
     ctx.save();
     traceHexPath(ctx, x, y, HEX_R);
     ctx.fillStyle = active ? 'rgba(246,207,99,0.22)' : 'rgba(242,236,216,0.06)';
@@ -63,78 +138,97 @@ export function drawPlacementSlots(ctx, territories, hoverSlot) {
 }
 
 export class MapView {
-  constructor(canvas, { onClick, onHover, onLeave }, sprites = null) {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+  sprites: MapSpriteStore | null;
+  hexes: TerritoryHex[];
+  hexById: Record<string, TerritoryHex>;
+  hoverSlot: HexSlot | null;
+  placingTile: boolean;
+  lastState: MapGameState | null;
+  lastUi: MapUiState | null;
+  pendingRot: number;
+  unsubSprites: (() => void) | null;
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    { onClick, onHover, onLeave }: MapViewCallbacks,
+    sprites: MapSpriteStore | null = null,
+  ) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Could not initialize 2D canvas context');
+    this.ctx = ctx;
     this.sprites = sprites;
     this.hexes = layoutTerritoryHexes(TERRITORIES);
-    this.hexById = Object.fromEntries(this.hexes.map((h) => [h.id, h]));
+    this.hexById = Object.fromEntries(this.hexes.map(h => [h.id, h]));
     this.hoverSlot = null;
     this.placingTile = false;
     this.lastState = null;
     this.lastUi = null;
     this.pendingRot = 0;
 
-    this.unsubSprites = sprites?.subscribe(() => {
-      if (this.lastState && this.lastUi) this.render(this.lastState, this.lastUi);
-    }) ?? null;
+    this.unsubSprites =
+      sprites?.subscribe(() => {
+        if (this.lastState && this.lastUi) this.render(this.lastState, this.lastUi);
+      }) ?? null;
 
-    const pick = (ev) => {
+    const pick = (ev: MouseEvent): { id: string | null; slot: HexSlot | null } => {
       const { q, r } = this.hexAtEvent(ev);
-      const hit = this.hexes.find((h) => h.q === q && h.r === r) ?? null;
+      const hit = this.hexes.find(h => h.q === q && h.r === r) ?? null;
       const id = hit ? hit.id : null;
       const slot = !hit && this.placingTile && this.isOpenSlot(q, r) ? { q, r } : null;
       return { id, slot };
     };
 
-    canvas.addEventListener('click', (ev) => {
+    canvas.addEventListener('click', ev => {
       const { id, slot } = pick(ev);
       onClick(id, slot);
     });
-    canvas.addEventListener('mousemove', (ev) => {
+    canvas.addEventListener('mousemove', ev => {
       const { id, slot } = pick(ev);
       onHover(id, ev, slot);
     });
     canvas.addEventListener('mouseleave', () => onLeave());
-    canvas.addEventListener('contextmenu', (ev) => {
+    canvas.addEventListener('contextmenu', ev => {
       ev.preventDefault();
       onClick(null, null);
     });
   }
 
-  destroy() {
+  destroy(): void {
     this.unsubSprites?.();
   }
 
-  syncHexes(st) {
+  syncHexes(st: MapGameState): void {
     const merged = Object.entries(st.territories).map(([id, s]) => ({
       ...(this.hexById[id] ?? {}),
       ...s,
       id,
     }));
     this.hexes = layoutTerritoryHexes(merged);
-    this.hexById = Object.fromEntries(this.hexes.map((h) => [h.id, h]));
+    this.hexById = Object.fromEntries(this.hexes.map(h => [h.id, h]));
   }
 
-  hexAtEvent(ev) {
+  hexAtEvent(ev: MouseEvent): HexSlot {
     const rect = this.canvas.getBoundingClientRect();
     const mx = (ev.clientX - rect.left) * (this.canvas.width / rect.width);
     const my = (ev.clientY - rect.top) * (this.canvas.height / rect.height);
     return pixelToAxial(mx, my, HEX_R, ORIGIN_X, ORIGIN_Y);
   }
 
-  territoryAtEvent(ev) {
+  territoryAtEvent(ev: MouseEvent): TerritoryHex | null {
     const { q, r } = this.hexAtEvent(ev);
-    return this.hexes.find((h) => h.q === q && h.r === r) ?? null;
+    return this.hexes.find(h => h.q === q && h.r === r) ?? null;
   }
 
-  isOpenSlot(q, r) {
-    const placed = new Set(this.hexes.map((h) => hexKey(h.q, h.r)));
-    return openPlacementSlots(placed).some((s) => s.q === q && s.r === r);
+  isOpenSlot(q: number, r: number): boolean {
+    const placed = new Set(this.hexes.map(h => hexKey(h.q, h.r)));
+    return openPlacementSlots(placed).some((s: HexSlot) => s.q === q && s.r === r);
   }
 
   /** ui = { selected, hover, moveTargets: Set, attackTargets: Set, showMovable: bool } */
-  render(st, ui) {
+  render(st: MapGameState, ui: MapUiState): void {
     this.lastState = st;
     this.lastUi = ui;
     this.syncHexes(st);
@@ -152,34 +246,40 @@ export class MapView {
     }
   }
 
-  drawSea(ctx) {
+  drawSea(ctx: CanvasRenderingContext2D): void {
     const g = ctx.createLinearGradient(0, 0, 0, MAP_H);
-    g.addColorStop(0, '#173b4b'); g.addColorStop(1, '#0f2a37');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, MAP_W, MAP_H);
-    ctx.strokeStyle = 'rgba(160,210,225,0.07)'; ctx.lineWidth = 1.5;
+    g.addColorStop(0, '#173b4b');
+    g.addColorStop(1, '#0f2a37');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, MAP_W, MAP_H);
+    ctx.strokeStyle = 'rgba(160,210,225,0.07)';
+    ctx.lineWidth = 1.5;
     for (let y = 18; y < MAP_H; y += 34) {
       ctx.beginPath();
       for (let x = 0; x <= MAP_W; x += 16) {
         const yy = y + Math.sin(x * 0.045 + y) * 3;
-        if (x === 0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+        if (x === 0) ctx.moveTo(x, yy);
+        else ctx.lineTo(x, yy);
       }
       ctx.stroke();
     }
     drawBox(ctx, 'compassRose', MAP_W - 118, MAP_H - 118, 96, 96, this.sprites, () => {});
   }
 
-  drawTerritory(ctx, st, t, ui) {
+  drawTerritory(ctx: CanvasRenderingContext2D, st: MapGameState, t: TerritoryHex, ui: MapUiState): void {
     const s = st.territories[t.id];
     const { x, y } = t;
-    const rotStep = s.rot > 5 ? Math.round(s.rot / 60) : (s.rot || 0);
+    const rawRot = s.rot ?? 0;
+    const rotStep = rawRot > 5 ? Math.round(rawRot / 60) : rawRot;
     const rotRad = (((rotStep % 6) + 6) % 6) * (Math.PI / 3);
 
     const color = s.owner >= 0 ? st.players[s.owner].color : NEUTRAL_COLOR;
-    const hexTint = s.owner >= 0
-      ? `rgb(${mix(hexRgb(color), PARCHMENT, 0.24).map(Math.round).join(',')})`
-      : NEUTRAL_COLOR;
+    const hexTint =
+      s.owner >= 0
+        ? `rgb(${mix(hexRgb(color), PARCHMENT, 0.24).map(Math.round).join(',')})`
+        : NEUTRAL_COLOR;
 
-    const fallbackHex = (c) => {
+    const fallbackHex = (c: CanvasRenderingContext2D): void => {
       traceHexPath(c, x, y, HEX_R);
       c.fillStyle = hexTint;
       c.fill();
@@ -208,7 +308,7 @@ export class MapView {
 
     const terrainKey = MAP_TERRAIN_SPRITE[t.terrain];
     if (terrainKey) {
-      drawTile(ctx, terrainKey, x - 44, y + 10, 22, this.sprites, (c) => {
+      drawTile(ctx, terrainKey, x - 44, y + 10, 22, this.sprites, c => {
         c.fillStyle = 'rgba(20,30,20,0.35)';
         c.strokeStyle = 'rgba(20,30,20,0.35)';
         c.lineWidth = 2;
@@ -222,8 +322,12 @@ export class MapView {
             c.fill();
           }
         } else if (t.terrain === 'hill') {
-          c.beginPath(); c.arc(x - 36, y + 26, 9, Math.PI, 0); c.stroke();
-          c.beginPath(); c.arc(x - 24, y + 26, 7, Math.PI, 0); c.stroke();
+          c.beginPath();
+          c.arc(x - 36, y + 26, 9, Math.PI, 0);
+          c.stroke();
+          c.beginPath();
+          c.arc(x - 24, y + 26, 7, Math.PI, 0);
+          c.stroke();
         } else if (t.terrain === 'river') {
           for (const dy of [16, 23]) {
             c.beginPath();
@@ -237,7 +341,7 @@ export class MapView {
     }
 
     if (t.fortress) {
-      drawTile(ctx, 'fortress', x + 23, y + 9, 18, this.sprites, (c) => {
+      drawTile(ctx, 'fortress', x + 23, y + 9, 18, this.sprites, c => {
         c.fillStyle = 'rgba(25,25,35,0.6)';
         c.fillRect(x + 24, y + 14, 16, 12);
         for (const dx of [24, 30, 36]) c.fillRect(x + dx, y + 10, 4, 5);
@@ -245,17 +349,20 @@ export class MapView {
     }
 
     if (t.railway) {
-      drawBox(ctx, 'caravan', x - 14, y + 23, 28, 28, this.sprites, (c) => {
+      drawBox(ctx, 'caravan', x - 14, y + 23, 28, 28, this.sprites, c => {
         c.strokeStyle = 'rgba(25,25,35,0.55)';
         c.lineWidth = 1.5;
         c.beginPath();
-        c.moveTo(x - 20, y + 33); c.lineTo(x + 20, y + 33);
-        c.moveTo(x - 20, y + 37); c.lineTo(x + 20, y + 37);
+        c.moveTo(x - 20, y + 33);
+        c.lineTo(x + 20, y + 33);
+        c.moveTo(x - 20, y + 37);
+        c.lineTo(x + 20, y + 37);
         c.stroke();
         c.setLineDash([2, 5]);
         c.lineWidth = 5;
         c.beginPath();
-        c.moveTo(x - 20, y + 35); c.lineTo(x + 20, y + 35);
+        c.moveTo(x - 20, y + 35);
+        c.lineTo(x + 20, y + 35);
         c.stroke();
         c.setLineDash([]);
       });
@@ -298,7 +405,7 @@ export class MapView {
     ctx.restore();
   }
 
-  drawGhostTile(ctx, st, slot, rot = 0) {
+  drawGhostTile(ctx: CanvasRenderingContext2D, st: MapGameState, slot: HexSlot, rot: number = 0): void {
     const { q, r } = slot;
     const { x, y } = axialToPixel(q, r, HEX_R, ORIGIN_X, ORIGIN_Y);
     const template = peekTileTemplate(st.territories, q, r);
@@ -308,11 +415,21 @@ export class MapView {
     ctx.save();
     ctx.globalAlpha = 0.58;
 
-    drawBox(ctx, 'hexTile', x - HEX_BOX / 2, y - HEX_BOX / 2, HEX_BOX, HEX_BOX, this.sprites, (c) => {
-      traceHexPath(c, x, y, HEX_R);
-      c.fillStyle = tint;
-      c.fill();
-    }, tint);
+    drawBox(
+      ctx,
+      'hexTile',
+      x - HEX_BOX / 2,
+      y - HEX_BOX / 2,
+      HEX_BOX,
+      HEX_BOX,
+      this.sprites,
+      c => {
+        traceHexPath(c, x, y, HEX_R);
+        c.fillStyle = tint;
+        c.fill();
+      },
+      tint,
+    );
 
     ctx.save();
     ctx.translate(x, y);

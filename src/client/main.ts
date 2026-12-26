@@ -148,13 +148,13 @@ const MG_INFO: Record<MinigameType, { title: string; blurb: string; reward: stri
     title: 'Rail Dash',
     blurb: 'A supply train rattles through this territory. Leap across its cars and grab the cargo.',
     reward: 'Reward: gold from the train (up to 8), taken from the defender when there is one.',
-    controls: 'Space / \u2191 to jump (or the on-screen button).',
+    controls: 'Space / ↑ to jump (or the on-screen button).',
   },
   citadel: {
     title: 'Citadel Raid',
     blurb: 'Run the fortress walls, jump hazards and cut down the guards before you reach the gate.',
     reward: 'Reward: a perfect run opens the gates (instant capture). Finishing weakens the garrison by 30%. Failing costs you 15% of your troops.',
-    controls: 'Space / \u2191 to jump, X / Enter to attack (or the on-screen buttons).',
+    controls: 'Space / ↑ to jump, X / Enter to attack (or the on-screen buttons).',
   },
 };
 
@@ -291,7 +291,7 @@ function onMapHover(id: string | null, ev: MouseEvent, slot: HexSlot | null = nu
   const fortLabel = t.fortress ? `, ${TERRAIN_LABELS.fortress}` : '';
   const roadLabel = t.railway ? `, ${TERRAIN_LABELS.railway}` : '';
 
-  tip.innerHTML = `<b>${esc(t.name)}</b><br>${esc(owner)} \u2022 ${esc(fmtUnits(s.units))}<br><span class="muted">${esc(terrainName)}, income ${t.income}${fortLabel}${roadLabel}</span>`;
+  tip.innerHTML = `<b>${esc(t.name)}</b><br>${esc(owner)} • ${esc(fmtUnits(s.units))}<br><span class="muted">${esc(terrainName)}, income ${t.income}${fortLabel}${roadLabel}</span>`;
   tip.hidden = false;
   tip.style.left = `${Math.min(window.innerWidth - 250, ev.clientX + 16)}px`;
   tip.style.top = `${ev.clientY + 16}px`;
@@ -350,7 +350,7 @@ function renderPlayers(st: GameState): void {
     <div class="pcard ${p.id === st.current && st.phase !== 'gameover' ? 'cur' : ''} ${p.alive ? '' : 'dead'}">
       <span class="swatch" style="background:${p.color}"></span>
       <div class="pname">${esc(p.name)}${p.ai ? '<em>AI</em>' : ''}</div>
-      <div class="pstats">${stats[p.id].land} land \u2022 ${stats[p.id].troops} troops \u2022 ${p.gold} gold</div>
+      <div class="pstats">${stats[p.id].land} land • ${stats[p.id].troops} troops • ${p.gold} gold</div>
     </div>`
     )
     .join('');
@@ -361,19 +361,19 @@ function renderTurn(st: GameState): void {
   const chips: string[] = [];
   if (st.settings.battleMode === 'auto') chips.push('<span class="chip">Battles auto-resolved</span>');
   if (st.modifiers.storm) chips.push('<span class="chip warn">Storm: no cavalry</span>');
-  if (st.modifiers.discount) chips.push(`<span class="chip warn">Merchant: recruits \u2212${st.modifiers.discount}</span>`);
+  if (st.modifiers.discount) chips.push(`<span class="chip warn">Merchant: recruits −${st.modifiers.discount}</span>`);
 
   for (const [rid, d] of Object.entries(st.modifiers.incomeDelta)) {
     if (d && REGION_BY_ID[rid]) {
-      chips.push(`<span class="chip warn">${esc(REGION_BY_ID[rid].name)} income ${d > 0 ? '+' : '\u2212'}${Math.abs(d)}</span>`);
+      chips.push(`<span class="chip warn">${esc(REGION_BY_ID[rid].name)} income ${d > 0 ? '+' : '−'}${Math.abs(d)}</span>`);
     }
   }
 
   const mine = humanMain(st);
   const inc = computeIncome(st, p.id).total;
   qs('#turnBox').innerHTML = `
-    <div class="turn-title"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}\u2019s turn</div>
-    <div class="sub">Round ${st.round} of ${st.settings.maxRounds} \u2022 ${p.gold} gold \u2022 income ${inc}/turn \u2022 win at ${Math.ceil(TERRITORIES.length * st.settings.winPct)} territories</div>
+    <div class="turn-title"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}’s turn</div>
+    <div class="sub">Round ${st.round} of ${st.settings.maxRounds} • ${p.gold} gold • income ${inc}/turn • win at ${Math.ceil(TERRITORIES.length * st.settings.winPct)} territories</div>
     <div class="chips">${chips.join('')}</div>
     <button class="btn primary" data-act="end" ${mine ? '' : 'disabled'}>End turn</button>`;
 }
@@ -423,7 +423,7 @@ function renderSel(st: GameState): void {
 
   box.innerHTML = `
     <h3>${esc(t.name)}</h3>
-    <div class="muted">${esc(regionLabel)} \u2022 ${esc(tags)} \u2022 income ${t.income}</div>
+    <div class="muted">${esc(regionLabel)} • ${esc(tags)} • income ${t.income}</div>
     <div class="muted" style="margin:4px 0 6px">Held by <b>${esc(owner)}</b></div>
     ${rows}${recruit}`;
 }
@@ -441,7 +441,7 @@ function renderHint(st: GameState): void {
   let h = '';
   if (st.phase === 'main') {
     if (isAi(st, st.current)) {
-      h = `${st.players[st.current].name} (computer) is thinking\u2026`;
+      h = `${st.players[st.current].name} (computer) is thinking…`;
     } else if (!ui.selected) {
       h = 'Select one of your territories. Gold dots mark territories with troops that can still move.';
     } else {
@@ -834,7 +834,7 @@ function showHelp(): void {
     <ul>
       <li><b>Your turn:</b> you collect gold, then recruit and move in any order, then end your turn. Gold dots on the map mark territories with troops that can still move.</li>
       <li><b>Attack:</b> select your territory, then click a neighbour. Troops that moved or arrived this turn are locked, and one unit must stay behind.</li>
-      <li><b>Battles:</b> each unit type is one stack on an 8\u00d76 grid. Infantry beat artillery, artillery beat cavalry, cavalry beat infantry. Forests protect, hills help attackers, fortresses protect defenders. Retreat or auto-resolve any time. If you chose <i>Auto-resolve every battle</i> when starting the game, the engine plays them for you.</li>
+      <li><b>Battles:</b> each unit type is one stack on an 8×6 grid. Infantry beat artillery, artillery beat cavalry, cavalry beat infantry. Forests protect, hills help attackers, fortresses protect defenders. Retreat or auto-resolve any time. If you chose <i>Auto-resolve every battle</i> when starting the game, the engine plays them for you.</li>
       <li><b>Fortress:</b> attack one and you may play <i>Citadel Raid</i>. A perfect run captures it at once.</li>
       <li><b>Railway:</b> attack one and you may play <i>Rail Dash</i> to seize gold from the supply train.</li>
       <li><b>Regions:</b> own all four territories of a region for +2 gold per turn.</li>

@@ -1,8 +1,42 @@
-// @ts-nocheck
-// src/client/audio.js
+// src/client/audio.ts
 // Browser-only Web Audio cue player with optional file overrides and mute toggle.
 
-const SYNTH_CUES = {
+export interface SynthCueSpec {
+  freq: number;
+  endFreq: number;
+  duration: number;
+  type: OscillatorType;
+  gain: number;
+}
+
+export type CueName =
+  | 'recruit'
+  | 'move'
+  | 'hit'
+  | 'capture'
+  | 'event'
+  | 'jump'
+  | 'attack'
+  | 'coin';
+
+export interface PlayOptions {
+  suppress?: boolean;
+}
+
+export interface AudioPlayer {
+  unlock: () => void;
+  bindUnlockListeners: (target?: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>) => void;
+  loadClip: (cue: string, url: string) => Promise<boolean>;
+  play: (cue: string, options?: PlayOptions) => void;
+  setMuted: (next: boolean) => boolean;
+  isMuted: () => boolean;
+}
+
+type WindowWithWebkitAudio = Window & {
+  webkitAudioContext?: typeof AudioContext;
+};
+
+const SYNTH_CUES: Record<CueName, SynthCueSpec> = {
   recruit: { freq: 330, endFreq: 440, duration: 0.09, type: 'triangle', gain: 0.12 },
   move: { freq: 220, endFreq: 260, duration: 0.07, type: 'sine', gain: 0.1 },
   hit: { freq: 150, endFreq: 65, duration: 0.11, type: 'sawtooth', gain: 0.12 },
@@ -13,28 +47,31 @@ const SYNTH_CUES = {
   coin: { freq: 660, endFreq: 880, duration: 0.09, type: 'triangle', gain: 0.11 },
 };
 
-export function createAudio() {
-  let ctx = null;
+export function createAudio(): AudioPlayer {
+  let ctx: AudioContext | null = null;
   let muted = false;
-  const buffers = new Map();
+  const buffers = new Map<string, AudioBuffer>();
 
-  function ensureContext() {
+  function ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const win = window as WindowWithWebkitAudio;
+    const AudioCtx = window.AudioContext || win.webkitAudioContext;
     if (!AudioCtx) return null;
     if (!ctx) ctx = new AudioCtx();
     return ctx;
   }
 
-  function unlock() {
+  function unlock(): void {
     const audioCtx = ensureContext();
     if (audioCtx && audioCtx.state === 'suspended') {
       audioCtx.resume().catch(() => {});
     }
   }
 
-  function bindUnlockListeners(target = window) {
-    const onGesture = () => {
+  function bindUnlockListeners(
+    target: Pick<EventTarget, 'addEventListener' | 'removeEventListener'> = window,
+  ): void {
+    const onGesture = (): void => {
       unlock();
       target.removeEventListener('pointerdown', onGesture);
       target.removeEventListener('keydown', onGesture);
@@ -43,7 +80,7 @@ export function createAudio() {
     target.addEventListener('keydown', onGesture, { passive: true });
   }
 
-  async function loadClip(cue, url) {
+  async function loadClip(cue: string, url: string): Promise<boolean> {
     const audioCtx = ensureContext();
     if (!audioCtx) return false;
     try {
@@ -56,7 +93,7 @@ export function createAudio() {
     }
   }
 
-  function play(cue, { suppress = false } = {}) {
+  function play(cue: string, { suppress = false }: PlayOptions = {}): void {
     if (muted || suppress) return;
     const audioCtx = ensureContext();
     if (!audioCtx || audioCtx.state !== 'running') return;
@@ -70,7 +107,7 @@ export function createAudio() {
       return;
     }
 
-    const spec = SYNTH_CUES[cue];
+    const spec = (SYNTH_CUES as Partial<Record<string, SynthCueSpec>>)[cue];
     if (!spec) return;
 
     const now = audioCtx.currentTime;
@@ -89,12 +126,12 @@ export function createAudio() {
     osc.stop(now + spec.duration);
   }
 
-  function setMuted(next) {
+  function setMuted(next: boolean): boolean {
     muted = Boolean(next);
     return muted;
   }
 
-  function isMuted() {
+  function isMuted(): boolean {
     return muted;
   }
 

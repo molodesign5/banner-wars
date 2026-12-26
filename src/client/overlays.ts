@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The battle and mini-game overlays as mountable markup, so the game page and the sandbox
 // page share exactly the same DOM (and the views can be created from any page).
 
@@ -37,7 +36,7 @@ const MINI_HTML = `
 </div>`;
 
 /** Idempotent: adds the overlays to `parent` if they are not there yet. */
-export function mountOverlays(parent = document.body) {
+export function mountOverlays(parent: Element = document.body): void {
   if (!parent.querySelector('#battleOverlay')) parent.insertAdjacentHTML('beforeend', BATTLE_HTML);
   if (!parent.querySelector('#miniOverlay')) parent.insertAdjacentHTML('beforeend', MINI_HTML);
 }

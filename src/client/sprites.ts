@@ -1,12 +1,49 @@
-// @ts-nocheck
-// src/client/sprites.js
+// src/client/sprites.ts
 // Browser-only inline SVG sprite store with {{COLOR}} faction tokens and offscreen caching.
+
+export type SpriteDrawFallback = (
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+) => void;
+
+export interface DrawOrFallbackOptions {
+  colour?: string | null;
+  fallback?: SpriteDrawFallback;
+}
+
+export interface PreloadResult {
+  key: string;
+  colour: string | null;
+  ok: boolean;
+}
+
+export type SpriteListener = (key: string, colour: string | null) => void;
+
+export interface SpriteStore {
+  preload: (colours?: Array<string | null>) => Promise<PreloadResult[]>;
+  getTinted: (key: string, colour?: string | null) => HTMLCanvasElement | null;
+  drawOrFallback: (
+    ctx: CanvasRenderingContext2D,
+    key: string,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    options?: DrawOrFallbackOptions,
+  ) => boolean;
+  register: (key: string, svgTemplate: string) => void;
+  subscribe: (fn: SpriteListener) => () => boolean;
+  clearTintCache: () => void;
+}
 
 const DEFAULT_FALLBACK_COLOR = '#8c7a5b';
 const RASTER_SIZE = 128;
 const SVG_NS = ['http:', '', 'www.w3.org', '2000', 'svg'].join('/');
 
-const INFANTRY_BASE = (crest) => `<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 64 64">
+const INFANTRY_BASE = (crest: string): string => `<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 64 64">
   <path d="M32 5 L53 13 V30 C53 45 42 54 32 60 C22 54 11 45 11 30 V13 Z"
         fill="{{COLOR}}" stroke="#1b1f24" stroke-width="3.4" stroke-linejoin="round"/>
   <path d="M32 10 L48 16 V30 C48 41 40 49 32 54 C24 49 16 41 16 30 V16 Z"
@@ -14,7 +51,7 @@ const INFANTRY_BASE = (crest) => `<svg xmlns="http://w3.org" width="128" height=
   ${crest}
 </svg>`;
 
-const CAVALRY_BASE = (crest) => `<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 64 64">
+const CAVALRY_BASE = (crest: string): string => `<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 64 64">
   <circle cx="32" cy="32" r="27" fill="{{COLOR}}" stroke="#1b1f24" stroke-width="3.4"/>
   <path d="M18 48 L21 31 L16 25 L26 15 L31 9 L35 16 L46 23 L48 31 L40 34 L35 29 L33 36 L43 48 Z"
         fill="#f2ecd8" stroke="#1b1f24" stroke-width="2.8" stroke-linejoin="round"/>
@@ -23,7 +60,7 @@ const CAVALRY_BASE = (crest) => `<svg xmlns="http://w3.org" width="128" height="
   ${crest}
 </svg>`;
 
-const ARTILLERY_BASE = (crest) => `<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 64 64">
+const ARTILLERY_BASE = (crest: string): string => `<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 64 64">
   <circle cx="32" cy="32" r="27" fill="{{COLOR}}" stroke="#1b1f24" stroke-width="3.4"/>
   <path d="M14 33 L46 19 L50 28 L19 41 Z"
         fill="#d7dde2" stroke="#1b1f24" stroke-width="2.8" stroke-linejoin="round"/>
@@ -42,7 +79,7 @@ const SWORDS_ART = `
   <path d="M20 43 L44 19 M44 43 L20 19" stroke="#f2ecd8" stroke-width="4.2" stroke-linecap="round"/>
   <path d="M18 36 L28 46 M46 36 L36 46" stroke="#e5b43c" stroke-width="3.2" stroke-linecap="round"/>`;
 
-export const DEFAULT_SPRITE_MANIFEST = {
+export const DEFAULT_SPRITE_MANIFEST: Record<string, string> = {
   infantry: INFANTRY_BASE(SWORDS_ART),
   infantry_atk: INFANTRY_BASE(SWORDS_ART + ATK_CREST),
   infantry_def: INFANTRY_BASE(SWORDS_ART + DEF_CREST),
@@ -55,7 +92,7 @@ export const DEFAULT_SPRITE_MANIFEST = {
   artillery_atk: ARTILLERY_BASE(ATK_CREST),
   artillery_def: ARTILLERY_BASE(DEF_CREST),
 
-// src/client/sprites.js — heroic-fantasy terrain & map landmark SVGs inside DEFAULT_SPRITE_MANIFEST
+  // src/client/sprites.ts — heroic-fantasy terrain & map landmark SVGs inside DEFAULT_SPRITE_MANIFEST
   meadow: `<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 64 64">
     <path d="M12 24 Q10 17 7 14 M12 24 Q13 15 14 11 M12 24 Q16 17 19 15"
           fill="none" stroke="rgba(34,58,28,0.4)" stroke-width="2.1" stroke-linecap="round"/>
@@ -123,7 +160,7 @@ export const DEFAULT_SPRITE_MANIFEST = {
     <path d="M42 32 L56 20" stroke="#f2ecd8" stroke-width="4" stroke-linecap="round"/>
   </svg>`,
 
-   hexTile: `<svg xmlns="http://w3.org" width="160" height="160" viewBox="0 0 120 120">
+  hexTile: `<svg xmlns="http://w3.org" width="160" height="160" viewBox="0 0 120 120">
     <defs>
       <linearGradient id="hexBevel" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="#ffffff" stop-opacity="0.24"/>
@@ -165,7 +202,7 @@ export const DEFAULT_SPRITE_MANIFEST = {
   </svg>`,
 };
 
-function buildSvgDataUrl(template, colour) {
+function buildSvgDataUrl(template: string, colour: string | null): string {
   const fill = colour || DEFAULT_FALLBACK_COLOR;
   const svg = template
     .replace(/xmlns="[^"]*"/, `xmlns="${SVG_NS}"`)
@@ -173,27 +210,28 @@ function buildSvgDataUrl(template, colour) {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
-export function createSpriteStore(manifest = DEFAULT_SPRITE_MANIFEST) {
-  const templates = new Map(Object.entries(manifest));
-  const rasterCache = new Map();
-  const pending = new Set();
-  const listeners = new Set();
+export function createSpriteStore(manifest: Record<string, string> = DEFAULT_SPRITE_MANIFEST): SpriteStore {
+  const templates = new Map<string, string>(Object.entries(manifest));
+  const rasterCache = new Map<string, HTMLCanvasElement>();
+  const pending = new Set<string>();
+  const listeners = new Set<SpriteListener>();
 
-  function notify(key, colour) {
+  function notify(key: string, colour: string | null): void {
     for (const fn of listeners) fn(key, colour);
   }
 
-  function subscribe(fn) {
+  function subscribe(fn: SpriteListener): () => boolean {
     listeners.add(fn);
     return () => listeners.delete(fn);
   }
 
-  function rasterize(key, colour) {
+  function rasterize(key: string, colour: string | null): HTMLCanvasElement | null {
     const template = templates.get(key);
     if (!template || typeof document === 'undefined') return null;
 
     const cacheKey = `${key}|${colour || ''}`;
-    if (rasterCache.has(cacheKey)) return rasterCache.get(cacheKey);
+    const cached = rasterCache.get(cacheKey);
+    if (cached) return cached;
     if (pending.has(cacheKey)) return null;
 
     pending.add(cacheKey);
@@ -203,12 +241,13 @@ export function createSpriteStore(manifest = DEFAULT_SPRITE_MANIFEST) {
       const offscreen = document.createElement('canvas');
       offscreen.width = RASTER_SIZE;
       offscreen.height = RASTER_SIZE;
-      offscreen.getContext('2d').drawImage(img, 0, 0, RASTER_SIZE, RASTER_SIZE);
+      const ctx = offscreen.getContext('2d');
+      if (ctx) ctx.drawImage(img, 0, 0, RASTER_SIZE, RASTER_SIZE);
       rasterCache.set(cacheKey, offscreen);
       pending.delete(cacheKey);
       notify(key, colour);
     };
-    img.onerror = (err) => {
+    img.onerror = err => {
       pending.delete(cacheKey);
       console.warn(`Sprite failed to load: ${key}`, err);
     };
@@ -216,39 +255,47 @@ export function createSpriteStore(manifest = DEFAULT_SPRITE_MANIFEST) {
     return null;
   }
 
-  function preload(colours = [null]) {
-    const jobs = [];
-    for (const key of templates.keys()) {
+  function preload(colours: Array<string | null> = [null]): Promise<PreloadResult[]> {
+    const jobs: Promise<PreloadResult>[] = [];
+    for (const [key, template] of templates.entries()) {
       for (const colour of colours) {
-        const template = templates.get(key);
         const cacheKey = `${key}|${colour || ''}`;
         if (rasterCache.has(cacheKey)) continue;
         jobs.push(
-          new Promise((resolve) => {
+          new Promise<PreloadResult>(resolve => {
             const img = new Image();
             img.decoding = 'async';
             img.onload = () => {
               const offscreen = document.createElement('canvas');
               offscreen.width = RASTER_SIZE;
               offscreen.height = RASTER_SIZE;
-              offscreen.getContext('2d').drawImage(img, 0, 0, RASTER_SIZE, RASTER_SIZE);
+              const ctx = offscreen.getContext('2d');
+              if (ctx) ctx.drawImage(img, 0, 0, RASTER_SIZE, RASTER_SIZE);
               rasterCache.set(cacheKey, offscreen);
               resolve({ key, colour, ok: true });
             };
             img.onerror = () => resolve({ key, colour, ok: false });
             img.src = buildSvgDataUrl(template, colour);
-          })
+          }),
         );
       }
     }
     return Promise.all(jobs);
   }
 
-  function getTinted(key, colour = null) {
+  function getTinted(key: string, colour: string | null = null): HTMLCanvasElement | null {
     return rasterize(key, colour);
   }
 
-  function drawOrFallback(ctx, key, x, y, w, h, { colour = null, fallback } = {}) {
+  function drawOrFallback(
+    ctx: CanvasRenderingContext2D,
+    key: string,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    { colour = null, fallback }: DrawOrFallbackOptions = {},
+  ): boolean {
     const source = getTinted(key, colour);
     if (source) {
       ctx.drawImage(source, x, y, w, h);
@@ -258,14 +305,14 @@ export function createSpriteStore(manifest = DEFAULT_SPRITE_MANIFEST) {
     return false;
   }
 
-  function register(key, svgTemplate) {
+  function register(key: string, svgTemplate: string): void {
     templates.set(key, svgTemplate);
     for (const cacheKey of rasterCache.keys()) {
       if (cacheKey.startsWith(`${key}|`)) rasterCache.delete(cacheKey);
     }
   }
 
-  function clearTintCache() {
+  function clearTintCache(): void {
     rasterCache.clear();
     pending.clear();
   }

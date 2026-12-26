@@ -266,44 +266,52 @@ export class BattleView {
 
         const spriteKey = TILE_SPRITE[t];
         if (spriteKey) {
-          drawTile(ctx, spriteKey, px, py, TILE, this.sprites, (c: CanvasRenderingContext2D, fx: number, fy: number, fw: number, fh: number) => {
-            const cx = fx + fw / 2;
-            const cy = fy + fh / 2;
-            c.fillStyle = 'rgba(15,25,15,0.32)';
-            c.strokeStyle = 'rgba(15,25,15,0.32)';
-            c.lineWidth = 3;
+          drawTile(
+            ctx,
+            spriteKey,
+            px,
+            py,
+            TILE,
+            this.sprites,
+            (c: CanvasRenderingContext2D, fx: number, fy: number, fw: number, fh: number) => {
+              const cx = fx + fw / 2;
+              const cy = fy + fh / 2;
+              c.fillStyle = 'rgba(15,25,15,0.32)';
+              c.strokeStyle = 'rgba(15,25,15,0.32)';
+              c.lineWidth = 3;
 
-            if (t === 'f') {
-              for (const [dx, dy] of [
-                [-18, 14],
-                [4, 18],
-                [20, 8],
-              ] as const) {
+              if (t === 'f') {
+                for (const [dx, dy] of [
+                  [-18, 14],
+                  [4, 18],
+                  [20, 8],
+                ] as const) {
+                  c.beginPath();
+                  c.moveTo(cx + dx - 9, cy + dy);
+                  c.lineTo(cx + dx, cy + dy - 22);
+                  c.lineTo(cx + dx + 9, cy + dy);
+                  c.closePath();
+                  c.fill();
+                }
+              } else if (t === 'h') {
                 c.beginPath();
-                c.moveTo(cx + dx - 9, cy + dy);
-                c.lineTo(cx + dx, cy + dy - 22);
-                c.lineTo(cx + dx + 9, cy + dy);
-                c.closePath();
-                c.fill();
-              }
-            } else if (t === 'h') {
-              c.beginPath();
-              c.arc(cx - 10, cy + 14, 20, Math.PI, 0);
-              c.stroke();
-              c.beginPath();
-              c.arc(cx + 14, cy + 16, 14, Math.PI, 0);
-              c.stroke();
-            } else if (t === 'w') {
-              c.strokeStyle = 'rgba(200,235,250,0.4)';
-              for (const dy of [-12, 6, 24]) {
-                c.beginPath();
-                c.moveTo(cx - 26, cy + dy);
-                c.quadraticCurveTo(cx - 13, cy + dy - 8, cx, cy + dy);
-                c.quadraticCurveTo(cx + 13, cy + dy + 8, cx + 26, cy + dy);
+                c.arc(cx - 10, cy + 14, 20, Math.PI, 0);
                 c.stroke();
+                c.beginPath();
+                c.arc(cx + 14, cy + 16, 14, Math.PI, 0);
+                c.stroke();
+              } else if (t === 'w') {
+                c.strokeStyle = 'rgba(200,235,250,0.4)';
+                for (const dy of [-12, 6, 24]) {
+                  c.beginPath();
+                  c.moveTo(cx - 26, cy + dy);
+                  c.quadraticCurveTo(cx - 13, cy + dy - 8, cx, cy + dy);
+                  c.quadraticCurveTo(cx + 13, cy + dy + 8, cx + 26, cy + dy);
+                  c.stroke();
+                }
               }
-            }
-          });
+            },
+          );
         }
       }
     }
@@ -357,7 +365,7 @@ export class BattleView {
     selected: boolean,
     hitNow: boolean,
     hitMove: boolean,
-    b: BattleState
+    b: BattleState,
   ): void {
     const cx = s.x * TILE + TILE / 2;
     const cy = s.y * TILE + TILE / 2 - 4;
@@ -395,7 +403,7 @@ export class BattleView {
         c.arc(cx, cy, radius, 0, Math.PI * 2);
         c.fillStyle = colour;
         c.fill();
-      }
+      },
     );
 
     // Selection/team ring stays on top of either the sprite or the fallback disc.
@@ -456,11 +464,11 @@ export class BattleView {
     qs(root, '#bInfo').innerHTML =
       `<div><b>${esc(tname)}</b> (${esc(extras)})</div>
        <div>Round <b>${Math.min(b.round, b.maxRounds)}</b> of ${b.maxRounds}</div>
-       <div class="turnline"><span class="dot" style="background:${this.sideColor(b.turn)}"></span><b>${esc(turnName)}</b>\u2019s turn${info.human ? '' : ' (computer)'}</div>`;
+       <div class="turnline"><span class="dot" style="background:${this.sideColor(b.turn)}"></span><b>${esc(turnName)}</b>’s turn${info.human ? '' : ' (computer)'}</div>`;
 
     const row = (s: BattleStack): string => {
       const mark = s.side === b.turn ? (s.attacked ? 'done' : s.moved ? 'moved' : 'ready') : '';
-      return `<div class="srow ${s.id === this.sel ? 'sel' : ''}"><span class="dot" style="background:${this.sideColor(s.side)}"></span>${UNITS[s.type].name} \u00d7${B.count(s)} <small>${Math.ceil(s.hp)}/${s.n0 * 10} hp ${mark}</small></div>`;
+      return `<div class="srow ${s.id === this.sel ? 'sel' : ''}"><span class="dot" style="background:${this.sideColor(s.side)}"></span>${UNITS[s.type].name} ×${B.count(s)} <small>${Math.ceil(s.hp)}/${s.n0 * 10} hp ${mark}</small></div>`;
     };
 
     qs(root, '#bStacks').innerHTML = b.stacks
@@ -481,6 +489,6 @@ export class BattleView {
       ? this.sel
         ? 'Blue tiles: move. Click a ringed enemy to attack (dashed ring: move, then attack).'
         : 'Select one of your units. Infantry beat artillery, artillery beat cavalry, cavalry beat infantry.'
-      : 'The computer is playing\u2026';
+      : 'The computer is playing…';
   }
 }

@@ -297,7 +297,7 @@ function applyBattleAction(a: BattleViewAction): DispatchResult {
   if (!live) return { ok: false, error: 'No battle running.' };
   const b = live.b;
   if (a.by !== b.turn) {
-    toast('It is not that side\u2019s turn.');
+    toast('It is not that side’s turn.');
     return { ok: false, error: 'wrong side' };
   }
 
@@ -587,7 +587,7 @@ mountSpritePreview();
 // Map sandbox section
 // ================================================================================================
 function mountMapSandbox(spriteStore: ReturnType<typeof createSpriteStore>): void {
-  const canvas = document.getElementById('map-sandbox-canvas');
+  const canvas = document.getElementById('map-sandbox-canvas') as HTMLCanvasElement | null;
   if (!canvas) return;
 
   const seedInput = document.getElementById('map-seed') as HTMLInputElement | null;
