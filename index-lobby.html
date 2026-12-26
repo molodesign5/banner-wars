@@ -194,7 +194,8 @@
 
   <script type="module">
     // Import the LobbyProvider from the built dist
-    import { LobbyCore } from './dist/client/lobby.js';
+    import { RemoteLobbyProvider } from './dist/client/lobby.js';
+    import { createIdentity } from './dist/shared/crypto.js';
     
     // DOM Elements
     const pubkeyInput = document.getElementById('pubkey-input');
@@ -211,7 +212,9 @@
     const settingsInput = document.getElementById('settings');
     
     // State
-    let lobbyProvider = null;
+    const lobbyProvider = new RemoteLobbyProvider({
+      baseUrl: 'http://localhost:8787',
+    });
     let identityPubKey = null;
     
     // Demo identity key (ECDSA P-256 compressed format)
@@ -223,20 +226,33 @@
       pubkeyDisplay.textContent = identityPubKey.substring(0, 20) + '...';
       
       try {
-        lobbyProvider = new LobbyCore({
-          identity: { 
-            pubKey: identityPubKey, 
-            sign: async (payload) => {
-              // In real implementation, this would use WebCrypto to sign
-              // For demo, we simulate the signing
-              return btoa(payload).split('').reverse().join(''); // fake sig
-            },
-            iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }]
-          },
-          onChange: updateRoomListings,
-          onRoomSelected: selectRoom
-        });
-        
+        // lobbyProvider = new LobbyCore({
+        //   identity: { 
+        //     pubKey: identityPubKey, 
+        //     sign: async (payload) => {
+        //       // In real implementation, this would use WebCrypto to sign
+        //       // For demo, we simulate the signing
+        //       return btoa(payload).split('').reverse().join(''); // fake sig
+        //     },
+        //     iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }]
+        //   },
+        //   onChange: updateRoomListings,
+        //   onRoomSelected: selectRoom
+        // });
+        const keyEl =
+          document.getElementById('pubKey') ||
+          document.getElementById('identityPubKey') ||
+          document.getElementById('pubKeyInput') ||
+          document.querySelector('input[type="text"], input:not([type])');
+
+        let pubKey = keyEl ? keyEl.value.trim() : '';
+        if (!pubKey.startsWith('{')) {
+          const identity = await createIdentity();
+          pubKey = identity.pubKey;
+          if (keyEl) keyEl.value = pubKey;
+        }
+
+        lobbyProvider.setPubKey(pubKey);
         await lobbyProvider.connect();
         showConnected();
         updateRoomListings(lobbyProvider.listings);
