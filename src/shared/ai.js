@@ -64,10 +64,10 @@ export function nextAiAction(st) {
     for (const k of UNIT_KEYS) { const n = Math.min(mv[k], room); send[k] = n; room -= n; }
     const sendTotal = total(send);
     if (sendTotal < 2) continue;
-    for (const nb of ADJ[id]) {
+    for (const nb of neighborsOf(st, id)) {
       const d = st.territories[nb];
       if (d.owner === me) continue;
-      const defence = total(d.units) * (TB[nb].fortress ? 1.35 : 1);
+      const defence = total(d.units) * ((d.fortress ?? TB[nb]?.fortress) ? 1.35 : 1);
       const ratio = sendTotal / Math.max(1, defence);
       if (ratio >= 1.5) {
         const score = ratio + (d.owner === -1 ? 0.3 : 0);
@@ -88,7 +88,7 @@ export function nextAiAction(st) {
     for (const k of UNIT_KEYS) { const n = Math.min(mv[k], room); send[k] = n; room -= n; }
     if (total(send) < 1) continue;
     let dest = null, ds = 0;
-    for (const nb of ADJ[id]) {
+    for (const nb of neighborsOf(st, id)) {
       if (st.territories[nb].owner !== me) continue;
       const s = enemyAdj(st, nb, me);
       if (s > ds && total(st.territories[nb].units) + total(send) <= 40) { ds = s; dest = nb; }

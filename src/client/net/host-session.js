@@ -11,6 +11,7 @@ import { verifySig, isValidPubKey } from '../../shared/crypto.js';
 import { checkMessage, intentPayload, stepPayload, cleanName } from '../../shared/protocol.js';
 
 const CHUNK = 200;
+const CHUNK_CHARS = 40000; // the relay refuses payloads over 64000 characters
 
 export class HostSession {
   /**
@@ -69,7 +70,16 @@ export class HostSession {
       if (s === 'closed') {
         conn.synced = false;
         this.conns.delete(conn);
-        if (conn.seat !== null && this.connBySeat.get(conn.seat) === conn) this.connBySeat.delete(conn.seat);
+        if (conn.seat !== null && this.connBySeat.get(conn.seat) === conn) {
+          this.connBySeat.delete(conn.seat);
+          if (!this.started) { // leaving the waiting room frees the seat
+            const seat = this.seats[conn.seat];
+            seat.pubKey = null;
+            seat.name = `Player ${seat.seat + 1}`;
+            this._broadcastLobby();
+            this._notify({ lobby: true });
+          }
+        }
       }
     };
     return conn;
@@ -124,12 +134,12 @@ export class HostSession {
     conn.seat = seat.seat;
     this.connBySeat.set(seat.seat, conn);
     this._sendSync(conn, msg.lastRev ?? 0);
-    if (!this.started) this._broadcastLobby();
+    if (!this.started) { this._broadcastLobby(); this._notify({ lobby: true }); }
   }
 
   _sendSync(conn, fromRev) {
     if (fromRev > this._signedRev) fromRev = 0; // client claims to be ahead of us: send everything
-    const steps = this.steps.slice(fromRev, Math.min(this._signedRev, fromRev + CHUNK));
+    const steps = this._chunk(fromRev);
     conn.acked = fromRev;
     conn.sentRev = fromRev + steps.length;
     conn.lastSend = this.now();
@@ -138,6 +148,18 @@ export class HostSession {
       t: 'sync', gid: this.gid, epoch: this.epoch, hostPubKey: this.identity.pubKey,
       config: this.finalConfig, seats: this.publicSeats(), started: this.started, fromRev, steps,
     });
+  }
+
+  /** Signed steps after `from`, limited by count and by message size (always at least one). */
+  _chunk(from) {
+    const out = [];
+    let size = 0;
+    for (let i = from; i < Math.min(this._signedRev, from + CHUNK); i++) {
+      size += JSON.stringify(this.steps[i]).length;
+      if (out.length && size > CHUNK_CHARS) break;
+      out.push(this.steps[i]);
+    }
+    return out;
   }
 
   _broadcastLobby() {
@@ -149,7 +171,7 @@ export class HostSession {
     if (!conn.synced || conn.seat === null) return;
     const from = Math.max(conn.sentRev, conn.acked);
     if (from >= this._signedRev) return;
-    const steps = this.steps.slice(from, Math.min(this._signedRev, from + CHUNK));
+    const steps = this._chunk(from);
     conn.sentRev = from + steps.length;
     conn.lastSend = this.now();
     this._send(conn, { t: 'steps', steps });
@@ -188,7 +210,7 @@ export class HostSession {
     const seed = this.base.seed ?? (crypto.getRandomValues(new Uint32Array(1))[0] >>> 1);
     this.finalConfig = {
       players: this.seats.map(s => ({ name: s.name, ai: s.ai })),
-      seed, winPct: this.base.winPct, maxRounds: this.base.maxRounds, battleMode: this.base.battleMode,
+      seed, winPct: this.base.winPct, maxRounds: this.base.maxRounds, battleMode: this.base.battleMode, mapMode: this.base.mapMode,
     };
     this.gid = digest(this.finalConfig);
     this.state = this.game.initial(this.finalConfig);

@@ -1,15 +1,37 @@
-name = "banner-wars-relay"
+name = "banner-wars"
 main = "worker/index.js"
 compatibility_date = "2025-09-01"
+
+# Builds dist/ before both `wrangler dev` and `wrangler deploy`, and rebuilds when these folders change.
+[build]
+command = "node scripts/stage.mjs"
+watch_dir = ["src", "css"]
+
+[assets]
+directory = "./dist"
+run_worker_first = ["/api/*", "/ws/*"]
 
 [[durable_objects.bindings]]
 name = "ROOM"
 class_name = "Room"
 
+[[durable_objects.bindings]]
+name = "LOBBY"
+class_name = "Lobby"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Room"]
 
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Lobby"]
+
+[[ratelimits]]
+name = "SESSION_LIMITER"
+namespace_id = "830047201"   # any number unique within your Cloudflare account
+simple = { limit = 20, period = 60 }
+
 [vars]
-# comma-separated list of origins allowed to create/join rooms; empty = allow any
+# Extra origins (comma-separated) besides the site's own. Usually empty.
 ALLOWED_ORIGINS = ""

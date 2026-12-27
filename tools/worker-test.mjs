@@ -17,7 +17,7 @@ const mf = new Miniflare({
     compatibilityDate: '2025-09-01',
     durableObjects: { ROOM: { className: 'Room', useSQLite: true } },
     unsafeEphemeralDurableObjects: true,
-    bindings: { ALLOWED_ORIGINS: '' },
+    bindings: { ALLOWED_ORIGINS: '', SESSION_SECRET: 'test-secret' },
   }],
 });
 let failed = 0;
@@ -36,11 +36,15 @@ async function ws(code) {
 
 try {
   const hostId = await createIdentity(), bobId = await createIdentity();
-  const ice = await (await mf.dispatchFetch('http://localhost/api/ice')).json();
+  const post = (path, body, token) => mf.dispatchFetch('http://localhost' + path, {
+    method: 'POST', body: JSON.stringify(body), headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  ok((await post('/api/session', { pubKey: 'garbage' })).status === 400, 'session rejects an invalid key');
+  ok((await post('/api/rooms', {})).status === 401, 'room creation needs a session token');
+  const { token } = await (await post('/api/session', { pubKey: hostId.pubKey })).json();
+  const ice = await (await mf.dispatchFetch('http://localhost/api/ice', { headers: { Authorization: `Bearer ${token}` } })).json();
   ok(Array.isArray(ice.iceServers) && ice.iceServers.length >= 1 && ice.iceServers[0].urls, 'GET /api/ice returns ICE servers');
-  let r = await mf.dispatchFetch('http://localhost/api/rooms', { method: 'POST', body: JSON.stringify({ pubKey: 'garbage' }) });
-  ok(r.status === 400, 'room creation rejects an invalid key');
-  r = await mf.dispatchFetch('http://localhost/api/rooms', { method: 'POST', body: JSON.stringify({ pubKey: hostId.pubKey, maxPeers: 3 }) });
+  let r = await post('/api/rooms', { maxPeers: 3 }, token);
   const { code } = await r.json();
   ok(r.status === 200 && /^[A-HJ-NP-Z2-9]{5}$/.test(code), `room created with code ${code}`);
 

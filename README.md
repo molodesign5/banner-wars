@@ -16,6 +16,10 @@ npm run test:ui      # optional: game page, views and sandbox page in jsdom (nee
 
 Needs Node 18+ only for the dev server and tests. The game itself is static files, so any static host works (`python -m http.server`, Cloudflare Pages with no build command and output directory `/`, ...). ES modules do not load from `file://`, so open it through a server.
 
+## Local or online
+
+The first page offers a local game (this screen, with computer players) or an online game (create a room, public list, invite link, quick match). Online play needs the Worker: `npm run dev` (see `worker/README.md`). `npm start` serves local games only.
+
 ## How to play
 
 - **Goal:** hold 15 of 24 territories (60%), or be the last banner standing. The game also ends after 80 rounds (most land wins).

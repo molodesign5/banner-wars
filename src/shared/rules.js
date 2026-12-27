@@ -351,7 +351,7 @@ function doRecruit(st, a) {
   if (total(t.units) + n > MAX_GARRISON) return `A territory can hold at most ${MAX_GARRISON} units.`;
   p.gold -= cost;
   t.units[a.unit] += n;
-  log(st, `${p.name} recruits ${n} ${UNITS[a.unit].short} in ${tn(a.territory)}.`);
+  log(st, `${p.name} recruits ${n} ${UNITS[a.unit].short} in ${tn(st, a.territory)}.`);
   return null;
 }
 
@@ -380,7 +380,7 @@ function doMove(st, a, isAttack) {
   const p = st.players[me];
   if (!isAttack) {
     for (const k of UNIT_KEYS) { T.units[k] += u[k]; T.locked[k] += u[k]; }
-    log(st, `${p.name} moves ${fmtUnits(u)} from ${tn(a.from)} to ${tn(a.to)}.`);
+    log(st, `${p.name} moves ${fmtUnits(u)} from ${tn(st, a.from)} to ${tn(st, a.to)}.`);
     return null;
   }
   const queue = [];
@@ -388,7 +388,7 @@ function doMove(st, a, isAttack) {
   if (targetMeta.railway) queue.push('rail');
   if (targetMeta.fortress) queue.push('citadel');
   st.pending = { from: a.from, to: a.to, attacker: me, units: u, queue, defHpMult: 1, attHpMult: 1, instant: false };
-  log(st, `${p.name} attacks ${tn(a.to)} (${pn(st, T.owner)}) from ${tn(a.from)} with ${fmtUnits(u)}.`);
+  log(st, `${p.name} attacks ${tn(st, a.to)} (${pn(st, T.owner)}) from ${tn(st, a.from)} with ${fmtUnits(u)}.`);
   advanceAttack(st);
   return null;
 }

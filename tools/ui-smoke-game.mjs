@@ -5,6 +5,8 @@ const { ok, done } = makeChecker();
 const { window, document, errors } = await bootPage('index.html');
 await import(root + '/src/client/main.js');
 const { TERRITORIES, TB } = await import(root + '/src/shared/data.js');
+const { layoutTerritoryHexes } = await import(root + '/src/client/mapView.js');
+const HEX = Object.fromEntries(layoutTerritoryHexes(TERRITORIES).map(t => [t.id, t])); // where the map draws each one
 const { ADJ } = await import(root + '/src/shared/rules.js');
 const $ = s => document.querySelector(s);
 const click = el => el.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
@@ -22,9 +24,11 @@ async function untilMyTurn(limit = 6000) {
   }
   return !!myTurn();
 }
-const hover = id => { const t = TB[id]; $('#map').dispatchEvent(new window.MouseEvent('mousemove', { clientX: t.x, clientY: t.y, bubbles: true })); return $('#tooltip').innerHTML; };
-const clickT = id => { const t = TB[id]; $('#map').dispatchEvent(new window.MouseEvent('click', { clientX: t.x, clientY: t.y, bubbles: true })); };
+const hover = id => { const t = HEX[id]; $('#map').dispatchEvent(new window.MouseEvent('mousemove', { clientX: t.x, clientY: t.y, bubbles: true })); return $('#tooltip').innerHTML; };
+const clickT = id => { const t = HEX[id]; $('#map').dispatchEvent(new window.MouseEvent('click', { clientX: t.x, clientY: t.y, bubbles: true })); };
 
+ok(!$('#home').hidden && !!$('#homeLocal') && !!$('#homeOnline'), 'the first page offers local or online');
+click($('#homeLocal'));
 ok(!!$('#startBtn') && !!$('#bmode'), 'setup dialog offers the battle mode choice');
 ok($('#bmode').options.length === 2 && /Auto-resolve/.test($('#bmode').textContent), 'battle mode: play them out, or auto-resolve every battle');
 $('#aiSpeed').value = 'instant'; $('#aiSpeed').dispatchEvent(new window.Event('change'));
