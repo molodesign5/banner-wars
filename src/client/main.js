@@ -598,6 +598,7 @@ const startGame = opts => startSession(new LocalSession(createGame(opts)));
 const home = createHome({
   onLocal: () => showSetup(),
   onOnlineGame: (next, net) => startSession(next, net),
+  onRules: () => showHelp(),
   toast,
 });
 
