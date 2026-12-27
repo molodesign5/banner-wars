@@ -61,6 +61,18 @@ export class HostSession {
 
   publicSeats() { return this.seats.map(s => ({ seat: s.seat, name: s.name, ai: s.ai, pubKey: s.pubKey })); }
 
+  setSeatAi(seatIndex, ai) {
+    if (this.started) return { ok: false, error: 'The game has already started.' };
+    const seat = this.seats[seatIndex];
+    if (!seat || seat.seat === 0) return { ok: false, error: 'Invalid seat.' };
+    if (seat.pubKey) return { ok: false, error: 'That seat is already taken.' };
+    seat.ai = !!ai;
+    seat.name = seat.ai ? `Computer ${seat.seat}` : `Player ${seat.seat + 1}`;
+    this._broadcastLobby();
+    this._notify({ lobby: true });
+    return { ok: true };
+  }
+
   // ---- connections -----------------------------------------------------------------------
   addPeer(transport) {
     const conn = { transport, seat: null, acked: 0, sentRev: 0, lastSend: 0, synced: false };

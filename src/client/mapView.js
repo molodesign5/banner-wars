@@ -24,11 +24,11 @@ const HEX_BOX = HEX_R * (120 / 56);
 const ORIGIN_X = MAP_W / 2;
 const ORIGIN_Y = MAP_H / 2;
 
-// Convert territory list into axial coords (preserves explicit q/r; centers legacy 6x4 fallback around 0,0)
+// Convert territory list into axial coords (preserves explicit q/r; centers legacy 5x5 layout around 0,0)
 export function layoutTerritoryHexes(territories) {
   return territories.map((t, idx) => {
-    const col = (idx % 6) - 2;
-    const row = Math.floor(idx / 6) - 1;
+    const col = (idx % 5) - 2;
+    const row = Math.floor(idx / 5) - 2;
     const q = t.q !== undefined ? t.q : col - Math.floor(row / 2);
     const r = t.r !== undefined ? t.r : row;
     const { x, y } = axialToPixel(q, r, HEX_R, ORIGIN_X, ORIGIN_Y);
@@ -135,6 +135,31 @@ export class MapView {
     }));
     this.hexes = layoutTerritoryHexes(merged);
     this.hexById = Object.fromEntries(this.hexes.map((h) => [h.id, h]));
+  }
+
+  fitToMap(st = this.lastState) {
+    if (st) this.syncHexes(st);
+    if (!this.hexes.length) {
+      this.camera.reset();
+      return;
+    }
+    const pad = HEX_R * 1.18;
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const h of this.hexes) {
+      if (h.x - pad < minX) minX = h.x - pad;
+      if (h.x + pad > maxX) maxX = h.x + pad;
+      if (h.y - pad < minY) minY = h.y - pad;
+      if (h.y + pad > maxY) maxY = h.y + pad;
+    }
+    const w = Math.max(1, maxX - minX);
+    const h = Math.max(1, maxY - minY);
+    const zoom = Math.min(this.canvas.width / w, this.canvas.height / h);
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    this.camera.state.zoom = Math.min(2.5, Math.max(0.45, zoom));
+    this.camera.state.x = this.canvas.width / 2 - cx * this.camera.state.zoom;
+    this.camera.state.y = this.canvas.height / 2 - cy * this.camera.state.zoom;
+    if (this.lastState && this.lastUi) this.render(this.lastState, this.lastUi);
   }
 
   hexAtEvent(ev) {

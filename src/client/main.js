@@ -106,7 +106,7 @@ const battleView = new BattleView($('#battleOverlay'), { dispatch: doDispatch },
 
 $('#zoomIn').addEventListener('click', () => map.camera.zoomIn());
 $('#zoomOut').addEventListener('click', () => map.camera.zoomOut());
-$('#zoomReset').addEventListener('click', () => map.camera.reset());
+$('#zoomReset').addEventListener('click', () => map.fitToMap());
 $('#rotateTile').addEventListener('click', () => {
   if (!map.pendingSlot || !map.placingTile) return;
   pendingRot = (pendingRot + 1) % 6;
@@ -669,6 +669,7 @@ function startSession(next, net = null) {
   $('#btnNew').hidden = !!net;
   unsubscribe = session.subscribe(onState);
   onState(session.state);
+  map.fitToMap(session.state);
 }
 
 const startGame = opts => startSession(new LocalSession(createGame(opts)));

@@ -104,7 +104,15 @@ export function createHome({ onLocal, onOnlineGame, onRules, toast }) {
 
   function renderRoom(seats, isHost) {
     $('#roomSeats').innerHTML = (seats || []).map(s => {
-      const who = s.ai ? 'Computer' : s.pubKey ? esc(s.name) : '<span class="muted">Waiting for a player</span>';
+      let who;
+      if (isHost && !s.pubKey && s.seat !== 0) {
+        who = `<span class="seat-toggle" role="group" aria-label="Seat ${s.seat + 1} type">`
+          + `<button type="button" class="btn small${!s.ai ? ' active' : ''}" data-seat="${s.seat}" data-ai="0">Player</button>`
+          + `<button type="button" class="btn small${s.ai ? ' active' : ''}" data-seat="${s.seat}" data-ai="1">AI</button>`
+          + `</span>`;
+      } else {
+        who = s.ai ? 'Computer' : s.pubKey ? esc(s.name) : '<span class="muted">Waiting for a player</span>';
+      }
       const tag = s.pubKey === identity.pubKey ? 'You' : s.seat === 0 ? 'Host' : '';
       return `<li><span>${who}</span><span class="muted">${tag}</span></li>`;
     }).join('');
@@ -155,7 +163,7 @@ export function createHome({ onLocal, onOnlineGame, onRules, toast }) {
     const beat = setInterval(() => publish(true), 15000);
     const tick = setInterval(() => session.tick(), 1000);
     const warn = e => { e.preventDefault(); e.returnValue = ''; }; // closing the host tab ends the game
-    c.cleanup.push(() => { clearInterval(beat); clearInterval(tick); window.removeEventListener('beforeunload', warn); if (!session.started) withdraw(); });
+    c.cleanup.push(() => { clearInterval(beat); clearInterval(tick); window.removeEventListener('beforeunload', warn); $('#roomSeats').onclick = null; if (!session.started) withdraw(); });
 
     const off = session.subscribe((st, meta) => {
       if (meta?.lobby) { renderRoom(session.publicSeats(), true); publish(); }
@@ -166,6 +174,12 @@ export function createHome({ onLocal, onOnlineGame, onRules, toast }) {
         onOnlineGame(session, { seat: 0, isHost: true, leave: c.leave });
       }
     });
+    $('#roomSeats').onclick = e => {
+      const btn = e.target.closest('[data-seat]');
+      if (!btn || session.started) return;
+      const r = session.setSeatAi(Number(btn.dataset.seat), btn.dataset.ai === '1');
+      if (!r.ok) toast(r.error);
+    };
     $('#roomStart').onclick = () => { const r = session.start(); if (!r.ok) toast(r.error); };
   }
 

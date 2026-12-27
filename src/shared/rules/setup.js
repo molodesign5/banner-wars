@@ -61,8 +61,8 @@ export function createGame({
     generateHexMap(st, 24, seed);
   } else {
     TERRITORIES.forEach((t, idx) => {
-      const col = (idx % 6) - 2;
-      const row = Math.floor(idx / 6) - 1;
+      const col = (idx % 5) - 2;
+      const row = Math.floor(idx / 5) - 2;
       const q = t.q !== undefined ? t.q : col - Math.floor(row / 2);
       const r = t.r !== undefined ? t.r : row;
       st.territories[t.id] = { owner: NEUTRAL, units: zero(), locked: zero(), q, r };
