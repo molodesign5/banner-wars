@@ -26,12 +26,14 @@ const MINI_HTML = `
 <div id="miniOverlay" class="overlay" hidden>
   <div class="mini-wrap">
     <h2 id="miniTitle"></h2>
-    <canvas id="miniCanvas" width="720" height="360"></canvas>
-    <div id="miniKeys" class="hint"></div>
-    <div class="touch">
-      <button class="btn big" id="miniJump" tabindex="-1">Jump</button>
-      <button class="btn big" id="miniAttack" tabindex="-1">Attack</button>
+    <div class="mini-stage">
+      <canvas id="miniCanvas" width="720" height="360"></canvas>
+      <div class="touch">
+        <button class="btn big" id="miniJump" tabindex="-1">Jump</button>
+        <button class="btn big" id="miniAttack" tabindex="-1">Attack</button>
+      </div>
     </div>
+    <div id="miniKeys" class="hint"></div>
   </div>
 </div>`;
 
