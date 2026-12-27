@@ -202,6 +202,17 @@ export class BattleView {
     for (let i = 0; i <= b.w; i++) { ctx.beginPath(); ctx.moveTo(i * TILE, 0); ctx.lineTo(i * TILE, b.h * TILE); ctx.stroke(); }
     for (let j = 0; j <= b.h; j++) { ctx.beginPath(); ctx.moveTo(0, j * TILE); ctx.lineTo(b.w * TILE, j * TILE); ctx.stroke(); }
 
+    // Soft green tiles identify living units that can still act this turn.
+    for (const s of b.stacks) {
+      if (s.hp <= 0 || s.side !== b.turn || s.attacked) continue;
+      const px = s.x * TILE, py = s.y * TILE;
+      ctx.fillStyle = 'rgba(86, 190, 112, 0.2)';
+      ctx.fillRect(px + 2, py + 2, TILE - 4, TILE - 4);
+      ctx.strokeStyle = 'rgba(120, 225, 145, 0.6)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(px + 3, py + 3, TILE - 6, TILE - 6);
+    }
+
     const sel = this.sel ? B.getStack(b, this.sel) : null;
     const canNow = new Set(), canMove = new Set();
     if (sel && this.vm.human) {
@@ -299,8 +310,9 @@ export class BattleView {
        <div>Round <b>${Math.min(b.round, b.maxRounds)}</b> of ${b.maxRounds}</div>
        <div class="turnline"><span class="dot" style="background:${this.sideColor(b.turn)}"></span><b>${esc(turnName)}</b>\u2019s turn${info.human || info.waiting ? '' : ' (computer)'}</div>`;
     const row = s => {
-      const mark = s.side === b.turn ? (s.attacked ? 'done' : s.moved ? 'moved' : 'ready') : '';
-      return `<div class="srow ${s.id === this.sel ? 'sel' : ''}"><span class="dot" style="background:${this.sideColor(s.side)}"></span>${UNITS[s.type].name} \u00d7${B.count(s)} <small>${Math.ceil(s.hp)}/${s.n0 * 10} hp ${mark}</small></div>`;
+      const canAct = s.side === b.turn && !s.attacked;
+      const mark = canAct ? (s.moved ? 'moved · action left' : 'action left') : s.side === b.turn ? 'spent' : '';
+      return `<div class="srow ${s.id === this.sel ? 'sel' : ''} ${canAct ? 'can-act' : ''}"><span class="dot" style="background:${this.sideColor(s.side)}"></span>${UNITS[s.type].name} \u00d7${B.count(s)} <small>${Math.ceil(s.hp)}/${s.n0 * 10} hp ${mark}</small></div>`;
     };
     root.querySelector('#bStacks').innerHTML = b.stacks.filter(s => s.hp > 0).map(row).join('');
     root.querySelector('#bLog').innerHTML = b.log.slice(-7).map(l => `<div>${esc(l)}</div>`).join('');

@@ -115,6 +115,8 @@ table.final th, table.final td { text-align: left; padding: 4px 6px; border-bott
 .hint { color: var(--muted); font-size: 13px; padding: 6px 2px; }
 .battle-side { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: grid; gap: 10px; }
 .srow { padding: 3px 6px; border-radius: 5px; font-size: 14px; }
+.srow.can-act { background: #31594066; outline: 1px solid #65b77a66; }
+.srow.can-act small { color: #b7e9c2; }
 .srow.sel { background: var(--panel-2); outline: 1px solid var(--brass); }
 .srow small { color: var(--muted); }
 #bLog { font-size: 13px; display: grid; gap: 3px; color: var(--muted); }
