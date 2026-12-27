@@ -90,8 +90,8 @@ const humanMain = st => st && st.phase === 'main' && isMine(st, st.current);
 const map = new MapView(
   $('#map'),
   {
-    onClick: (id, slot) => onMapClick(id, slot),
-    onHover: (id, ev, slot) => onMapHover(id, ev, slot),
+    onClick: (id, slot, action) => onMapClick(id, slot, action),
+    onHover: (id, ev, slot, action) => onMapHover(id, ev, slot, action),
     onLeave: () => {
       ui.hover = null;
       map.hoverSlot = null;
@@ -103,14 +103,40 @@ const map = new MapView(
 );
 const battleView = new BattleView($('#battleOverlay'), { dispatch: doDispatch }, sprites);
 
+function getNeighborActions(st, fromId, toId) {
+  const from = st.territories[fromId];
+  const to = st.territories[toId];
+  const actions = [];
+
+  if (to.owner === st.current) {
+    actions.push({ id: 'MOVE', label: 'Move', icon: '➜', color: '#5ec27e', from: fromId, to: toId });
+  } else {
+    actions.push({ id: 'ATTACK', label: 'Attack', icon: '⚔', color: '#e05246', from: fromId, to: toId });
+  }
+
+  // Future actions plug in here without changing MapView:
+  // if (to.fortress && to.owner !== st.current) {
+  //   actions.push({ id: 'RAID', label: 'Raid', icon: '⚑', color: '#f4c658', from: fromId, to: toId });
+  // }
+
+  return actions;
+}
+
 function mapUi() {
   const st = session.state;
-  const o = { selected: ui.selected, hover: ui.hover, moveTargets: new Set(), attackTargets: new Set(), showMovable: humanMain(st) };
+  const o = {
+    selected: ui.selected,
+    hover: ui.hover,
+    neighborActions: new Map(),
+    showMovable: humanMain(st),
+  };
+
   if (humanMain(st) && ui.selected) {
     const s = st.territories[ui.selected];
     if (s.owner === st.current && total(movable(s)) > 0 && total(s.units) > 1) {
       for (const nb of neighborsOf(st, ui.selected)) {
-        (st.territories[nb].owner === st.current ? o.moveTargets : o.attackTargets).add(nb);
+        const list = getNeighborActions(st, ui.selected, nb);
+        if (list.length) o.neighborActions.set(nb, list);
       }
     }
   }
@@ -127,7 +153,7 @@ function renderMap() {
   map.render(st, mapUi());
 }
 
-function onMapHover(id, ev, slot = null) {
+function onMapHover(id, ev, slot = null, action = null) {
   const tip = $('#tooltip');
   const prevSlot = map.hoverSlot;
   const slotChanged =
@@ -139,6 +165,16 @@ function onMapHover(id, ev, slot = null) {
     map.hoverSlot = slot;
     renderMap();
   }
+
+  if (action && session) {
+    const target = tileMeta(session.state, action.to);
+    tip.innerHTML = `<b>${esc(action.label)}</b> ${esc(target.name)}`;
+    tip.hidden = false;
+    tip.style.left = Math.min(window.innerWidth - 250, ev.clientX + 16) + 'px';
+    tip.style.top = (ev.clientY + 16) + 'px';
+    return;
+  }
+
   if (!id || !session) { tip.hidden = true; return; }
 
   const st = session.state;
@@ -155,10 +191,15 @@ function onMapHover(id, ev, slot = null) {
   tip.style.top = (ev.clientY + 16) + 'px';
 }
 
-function onMapClick(id, slot = null) {
+
+function onMapClick(id, slot = null, action = null) {
   const st = session && session.state;
   if (!humanMain(st)) {
     if (online) { ui.selected = id; renderAll(); } // inspect while others play
+    return;
+  }
+  if (action) {
+    openMoveDialog(action.from, action.to, action);
     return;
   }
   if (!id) {
@@ -173,12 +214,6 @@ function onMapClick(id, slot = null) {
     }
     ui.selected = null;
     renderAll();
-    return;
-  }
-  const me = st.current;
-  const from = ui.selected;
-  if (from && from !== id && st.territories[from].owner === me && neighborsOf(st, from).includes(id)) {
-    openMoveDialog(from, id);
     return;
   }
   ui.selected = id;
@@ -370,10 +405,12 @@ async function promptMinigame(st) {
 // ------------------------------------------------------------------------------------------------
 // Move / attack dialog
 // ------------------------------------------------------------------------------------------------
-function openMoveDialog(from, to) {
+function openMoveDialog(from, to, action = null) {
   const st = session.state, me = st.current;
   const F = st.territories[from], T = st.territories[to];
   const attack = T.owner !== me;
+  const actionType = action?.id ?? (attack ? 'ATTACK' : 'MOVE');
+  const actionLabel = action?.label ?? (attack ? 'Attack' : 'Move');
   const mv = movable(F);
   const toMeta = tileMeta(st, to), fromMeta = tileMeta(st, from);
   if (st.modifiers.storm) mv.c = 0;
@@ -400,13 +437,13 @@ function openMoveDialog(from, to) {
   }
   if (st.modifiers.storm && F.units.c > 0) notes.push('A storm grounds your cavalry this round.');
   const m = modal(`
-    <h2>${attack ? 'Attack' : 'Move to'} ${esc(toMeta.name)}</h2>
+    <h2>${esc(actionLabel)}: ${esc(toMeta.name)}</h2>
     <p class="muted">From ${esc(fromMeta.name)}. One unit must stay behind.</p>
     ${notes.map(n => `<p>${n}</p>`).join('')}
     ${rows}
     <div class="warn-text" id="sendWarn"></div>
     <div class="btns">
-      <button class="btn primary" id="sendGo">${attack ? 'Attack' : 'Move'}</button>
+      <button class="btn primary" id="sendGo">${esc(actionLabel)}</button>
       <button class="btn" id="sendAll">Send all</button>
       <button class="btn" id="sendCancel">Cancel</button>
     </div>`);
@@ -439,8 +476,8 @@ function openMoveDialog(from, to) {
   m.el.querySelector('#sendCancel').addEventListener('click', m.close);
   m.el.querySelector('#sendGo').addEventListener('click', () => {
     m.close();
-    const r = doDispatch({ type: attack ? 'ATTACK' : 'MOVE', by: me, from, to, units: { ...vals } });
-    if (r.ok && !attack) ui.selected = to;
+    const r = doDispatch({ type: actionType, by: me, from, to, units: { ...vals } });
+    if (r.ok && actionType === 'MOVE') ui.selected = to;
   });
   sync();
 }
