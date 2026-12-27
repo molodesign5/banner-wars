@@ -35,3 +35,4 @@ simple = { limit = 20, period = 60 }
 [vars]
 # Extra origins (comma-separated) besides the site's own. Usually empty.
 ALLOWED_ORIGINS = ""
+METERED_DOMAIN = "woody-checkers"
