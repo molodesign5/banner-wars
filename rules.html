@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Banner Wars — Rules & Data Editor</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23173b4b'/%3E%3Cpath d='M9 5v22M9 7h15l-4 5 4 5H9' fill='%23d9a441' stroke='%23d9a441' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .re-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 10px 0 12px; }
+    .re-status { font-size: 13px; color: var(--muted); margin-left: auto; }
+    .re-status.ok { color: var(--ok); }
+    .re-status.err { color: var(--danger); }
+    .re-panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+    .re-section { display: grid; gap: 16px; }
+    .re-table-wrap { overflow-x: auto; }
+    table.re-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    table.re-table th, table.re-table td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; white-space: nowrap; }
+    table.re-table th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .re-input, .re-select, .re-textarea {
+      background: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 4px 8px;
+      color: var(--chalk);
+      font: inherit;
+    }
+    .re-input:focus, .re-select:focus, .re-textarea:focus { border-color: var(--brass); outline: none; }
+    .re-input.num { width: 72px; text-align: right; }
+    .re-input.short { width: 84px; }
+    .re-input.key { width: 110px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .re-color { width: 38px; height: 28px; padding: 1px; border: 1px solid var(--line); border-radius: 6px; background: var(--ink); cursor: pointer; }
+    .re-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+    .re-field { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+    .re-field-inline { display: flex; align-items: center; gap: 8px; }
+    .re-textarea { width: 100%; min-height: 280px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13px; line-height: 1.45; resize: vertical; }
+    .re-subhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .re-subhead h2 { font-size: 17px; color: var(--brass); }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tab.active { background: var(--brass); color: #1b1305; border-color: var(--brass-dark); font-weight: 700; }
+    .re-dirty { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--danger); margin-left: 6px; vertical-align: middle; }
+    .re-note { font-size: 13px; color: var(--muted); margin: 0 0 10px; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header id="topbar">
+      <h1>Banner Wars <small class="muted">rules &amp; data editor</small></h1>
+      <div class="muted" style="flex:1 1 300px">
+        Edit <code>src/shared/data/*.json</code>, then copy or download the updated files back into your project.
+      </div>
+      <div class="top-actions">
+        <a class="btn" href="sandbox.html">Sandbox</a>
+        <a class="btn" href="index.html">Back to the game</a>
+      </div>
+    </header>
+
+    <div class="re-bar">
+      <div class="tabs" role="tablist">
+        <button class="btn tab active" data-tab="units" role="tab">Units <span class="re-dirty" id="dirty-units" hidden></span></button>
+        <button class="btn tab" data-tab="config" role="tab">Config <span class="re-dirty" id="dirty-config" hidden></span></button>
+        <button class="btn tab" data-tab="map" role="tab">Map <span class="re-dirty" id="dirty-map" hidden></span></button>
+      </div>
+      <button class="btn" id="btn-reload" type="button">Reload</button>
+      <button class="btn" id="btn-copy" type="button">Copy JSON</button>
+      <button class="btn primary" id="btn-download" type="button">Download JSON</button>
+      <span class="re-status" id="status" role="status">Loading…</span>
+    </div>
+
+    <main class="re-section">
+      <section id="tab-units" class="re-panel"></section>
+      <section id="tab-config" class="re-panel" hidden></section>
+      <section id="tab-map" class="re-panel" hidden></section>
+
+      <section class="re-panel">
+        <div class="re-subhead">
+          <h2 id="raw-title">Raw JSON — units.json</h2>
+          <button class="btn small" id="btn-apply-raw" type="button">Apply JSON</button>
+        </div>
+        <p class="re-note">Static hosting cannot write directly to disk. After editing, use <b>Copy JSON</b> or <b>Download JSON</b> to update the file in <code>src/shared/data/</code>.</p>
+        <textarea id="raw-json" class="re-textarea" spellcheck="false"></textarea>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="src/client/rulesEditor.js"></script>
+</body>
+</html>

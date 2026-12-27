@@ -1,0 +1,5 @@
+{
+  "i": { "name": "Shieldbearers", "short": "Shd", "cost": 3, "atk": 4, "move": 2, "range": 1 },
+  "c": { "name": "Lancers",       "short": "Lnc", "cost": 5, "atk": 5, "move": 4, "range": 1 },
+  "a": { "name": "Bombards",      "short": "Bmb", "cost": 6, "atk": 6, "move": 1, "range": 3 }
+}

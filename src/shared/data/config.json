@@ -1,0 +1,36 @@
+{
+  "mapWidth": 960,
+  "mapHeight": 600,
+  "maxGarrison": 40,
+  "neutralColor": "#9a9378",
+  "eventChance": 0.6,
+  "terrainLabels": {
+    "plain": "meadows",
+    "p": "meadows",
+    "forest": "elderwood",
+    "f": "elderwood",
+    "hill": "highland",
+    "h": "highland",
+    "river": "fordwater",
+    "w": "fordwater",
+    "fortress": "citadel",
+    "railway": "caravan road"
+  },
+  "playerColors": [
+    { "name": "Crimson", "hex": "#d2473f" },
+    { "name": "Azure",   "hex": "#3d86d8" },
+    { "name": "Emerald", "hex": "#2fa56b" },
+    { "name": "Amber",   "hex": "#e2a92f" },
+    { "name": "Violet",  "hex": "#8d5fcb" },
+    { "name": "Teal",    "hex": "#2db3b0" }
+  ],
+  "events": [
+    { "id": "raiders",   "weight": 3, "title": "Ashland Reavers" },
+    { "id": "harvest",   "weight": 2, "title": "Golden Tithe" },
+    { "id": "drought",   "weight": 2, "title": "Blighted Fields" },
+    { "id": "deserters", "weight": 2, "title": "Broken Oaths" },
+    { "id": "merchant",  "weight": 2, "title": "Guild Caravan" },
+    { "id": "storm",     "weight": 2, "title": "Iron Tempest" },
+    { "id": "relief",    "weight": 2, "title": "Sworn Levy" }
+  ]
+}
