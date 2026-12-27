@@ -2,64 +2,67 @@
 // Everything here is plain data + pure-ish functions (mutating the battle object passed in),
 // so the same code runs in the browser, a Cloudflare Durable Object or a host peer.
 
-import { UNITS, UNIT_KEYS, COMBAT } from './data.js';
+import { getPack, rulesFor, hasTrait } from './packs/index.js';
 import { rnd } from './rng.js';
 
 export const W = 8, H = 6, MAX_ROUNDS = 8;
-const TCOST = { p: 1, f: 2, h: 2 };
-const MATCH = COMBAT.matchup;
-const MODS = COMBAT.modifiers;
-const MIX = {
-  plain:  { f: 0.08, h: 0.08, w: 0.02 },
-  forest: { f: 0.32, h: 0.05, w: 0.03 },
-  hill:   { f: 0.08, h: 0.32, w: 0.03 },
-  river:  { f: 0.06, h: 0.06, w: 0.16 },
-};
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const key = (x, y) => x + ',' + y;
 
-export const unitHp = type => UNITS[type]?.hp ?? 10;
-export const count = s => (s.hp > 0 ? Math.ceil(s.hp / unitHp(s.type) - 1e-9) : 0);
+export const unitHp = (type, R = getPack()) => R.units[type]?.hp ?? 10;
+export const count = s => (s.hp > 0 ? Math.ceil(s.hp / (s.unitHp ?? unitHp(s.type)) - 1e-9) : 0);
 const live = (b, side) => b.stacks.filter(s => s.hp > 0 && (!side || s.side === side));
 export const stackAt = (b, x, y) => b.stacks.find(s => s.hp > 0 && s.x === x && s.y === y);
 export const getStack = (b, id) => b.stacks.find(s => s.id === id);
 const dist = (a, x, y) => Math.abs(a.x - x) + Math.abs(a.y - y);
 const r1 = n => Math.round(n * 10) / 10;
 
+/** Units without a start tile in the pack take the first free tile of their side's two columns. */
+function deploy(R, side, types) {
+  const taken = new Set(types.map(k => R.units[k].start?.[side]).filter(Boolean).map(([x, y]) => key(x, y)));
+  const columns = side === 'A' ? [1, 0] : [W - 2, W - 1];
+  return Object.fromEntries(types.map(k => {
+    let spot = R.units[k].start?.[side];
+    for (const x of columns) for (let y = 0; y < H && !spot; y++) {
+      if (!taken.has(key(x, y))) { spot = [x, y]; taken.add(key(x, y)); }
+    }
+    return [k, spot];
+  }));
+}
+
 export function createBattle(o) {
+  const R = rulesFor(o);
   const rng = { s: o.seed | 0 };
-  const mix = MIX[o.terrain] || MIX.plain;
+  const mix = R.terrain.mix[o.terrain] || R.terrain.mix.plain;
   const tiles = [];
   for (let y = 0; y < H; y++) {
     const row = [];
     for (let x = 0; x < W; x++) {
       if (x <= 1 || x >= W - 2) { row.push('p'); continue; }
       const r = rnd(rng);
-      row.push(r < mix.w ? 'w' : r < mix.w + mix.f ? 'f' : r < mix.w + mix.f + mix.h ? 'h' : 'p');
+      let acc = 0, tile = 'p';
+      for (const [code, share] of mix) { acc += share; if (r < acc) { tile = code; break; } }
+      row.push(tile);
     }
     tiles.push(row);
   }
-  const POS = {
-    A: { i: [1, 2], c: [1, 4], a: [0, 3] },
-    D: { i: [W - 2, 3], c: [W - 2, 1], a: [W - 1, 2] },
-  };
   const stacks = [];
   for (const side of ['A', 'D']) {
     const units = side === 'A' ? o.attacker : o.defender;
     const mult = side === 'A' ? (o.attHpMult ?? 1) : (o.defHpMult ?? 1);
-    for (const k of UNIT_KEYS) {
-      if (units[k] > 0) {
-        const [x, y] = POS[side][k];
-        stacks.push({
-          id: `${side}-${k}`, side, type: k,
-          hp: Math.max(1, r1(units[k] * unitHp(k) * mult)), n0: units[k],
-          x, y, moved: false, attacked: false, moveDist: 0,
-        });
-      }
+    const types = R.unitKeys.filter(k => units[k] > 0);
+    const spots = deploy(R, side, types);
+    for (const k of types) {
+      const [x, y] = spots[k];
+      stacks.push({
+        id: `${side}-${k}`, side, type: k, unitHp: unitHp(k, R),
+        hp: Math.max(1, r1(units[k] * unitHp(k, R) * mult)), n0: units[k],
+        x, y, moved: false, attacked: false, moveDist: 0,
+      });
     }
   }
   return {
-    w: W, h: H, tiles, stacks, turn: 'A', round: 1, maxRounds: MAX_ROUNDS, rng,
+    pack: R.id, w: W, h: H, tiles, stacks, turn: 'A', round: 1, maxRounds: MAX_ROUNDS, rng,
     fortress: !!o.fortress, terrain: o.terrain, territory: o.territory, from: o.from,
     attackerId: o.attackerId, defenderId: o.defenderId,
     names: o.names || { A: 'Attackers', D: 'Defenders' },
@@ -73,7 +76,8 @@ const say = (b, msg) => { b.log.push(msg); if (b.log.length > 40) b.log.shift();
 export function reachable(b, s) {
   const out = new Map();
   if (s.moved || s.attacked) return out;
-  const mp = UNITS[s.type].move;
+  const R = rulesFor(b);
+  const mp = R.units[s.type].move;
   const best = new Map([[key(s.x, s.y), 0]]);
   const open = [[s.x, s.y, 0]];
   while (open.length) {
@@ -84,8 +88,8 @@ export function reachable(b, s) {
       const nx = x + dx, ny = y + dy;
       if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
       const tile = b.tiles[ny][nx];
-      if (tile === 'w' || stackAt(b, nx, ny)) continue;
-      const nc = c + TCOST[tile];
+      if (R.terrain.tiles[tile].passable === false || stackAt(b, nx, ny)) continue;
+      const nc = c + R.terrain.tiles[tile].moveCost;
       if (nc > mp) continue;
       const k = key(nx, ny);
       if (!best.has(k) || nc < best.get(k)) { best.set(k, nc); open.push([nx, ny, nc]); }
@@ -96,24 +100,28 @@ export function reachable(b, s) {
 }
 
 export function targetsFrom(b, s, x, y) {
-  const r = UNITS[s.type].range;
+  const r = rulesFor(b).units[s.type].range;
   return live(b).filter(t => t.side !== s.side && dist(t, x, y) <= r);
 }
 
 export function calcDamage(b, att, ax, ay, def, counter = false) {
-  const mult = MATCH[att.type]?.[def.type] ?? 1;
-  let d = count(att) * UNITS[att.type].atk * mult;
-  if (att.type === 'a' && dist(def, ax, ay) === 1) d *= MODS.artilleryMeleeMult;
-  if (b.tiles[ay][ax] === 'h') d *= MODS.hillAtkMult;
-  if (b.tiles[def.y][def.x] === 'f') d *= MODS.forestDefMult;
+  const R = rulesFor(b);
+  const MODS = R.combat.modifiers;
+  const mult = R.combat.matchup[att.type]?.[def.type] ?? 1;
+  let d = count(att) * R.units[att.type].atk * mult;
+  if (hasTrait(R, att.type, 'weakInMelee') && dist(def, ax, ay) === 1) d *= MODS.artilleryMeleeMult;
+  const atkMod = R.terrain.tiles[b.tiles[ay][ax]].atkMod;
+  if (atkMod) d *= MODS[atkMod];
+  const defMod = R.terrain.tiles[b.tiles[def.y][def.x]].defMod;
+  if (defMod) d *= MODS[defMod];
   if (def.side === 'D' && b.fortress) d *= MODS.fortressDefMult;
-  if (!counter && att.type === 'c' && att.moveDist >= MODS.cavalryChargeMinDist) d *= MODS.cavalryChargeMult;
+  if (!counter && hasTrait(R, att.type, 'charge') && att.moveDist >= MODS.cavalryChargeMinDist) d *= MODS.cavalryChargeMult;
   if (counter) d *= MODS.counterMult;
   return d;
 }
 
 function hurt(s, d) { s.hp = Math.max(0, r1(s.hp - d)); }
-const label = (b, s) => `${b.names[s.side]} ${UNITS[s.type].short}`;
+const label = (b, s) => `${b.names[s.side]} ${rulesFor(b).units[s.type].short}`;
 
 function checkEnd(b) {
   if (!live(b, 'A').length) b.result = { outcome: 'D' };
@@ -142,14 +150,15 @@ export function attack(b, id, tid) {
   if (s.attacked) return 'This unit has already acted.';
   if (!t || t.hp <= 0 || t.side === s.side) return 'Invalid target.';
   const d0 = dist(t, s.x, s.y);
-  if (d0 > UNITS[s.type].range) return 'Target is out of range.';
+  const R = rulesFor(b);
+  if (d0 > R.units[s.type].range) return 'Target is out of range.';
   const before = count(t);
-  const spread = MODS.damageVariance;
+  const spread = R.combat.modifiers.damageVariance;
   const roll = () => (1 - spread / 2) + spread * rnd(b.rng);
   const dmg = r1(calcDamage(b, s, s.x, s.y, t) * roll());
   hurt(t, dmg);
   say(b, `${label(b, s)} hits ${label(b, t)} for ${dmg} (${before - count(t)} lost).`);
-  if (t.hp > 0 && d0 <= UNITS[t.type].range) {
+  if (t.hp > 0 && d0 <= R.units[t.type].range) {
     const sb = count(s);
     const cd = r1(calcDamage(b, t, t.x, t.y, s, true) * roll());
     hurt(s, cd);
@@ -203,14 +212,14 @@ export function endTurn(b) {
 export function retreat(b) {
   if (b.result) return 'The battle is over.';
   if (b.turn !== 'A') return 'Only the attacker can retreat, on their turn.';
-  for (const s of live(b, 'A')) s.hp = Math.max(1, r1(s.hp * MODS.retreatKeepMult));
+  for (const s of live(b, 'A')) s.hp = Math.max(1, r1(s.hp * rulesFor(b).combat.modifiers.retreatKeepMult));
   b.result = { outcome: 'retreat' };
   say(b, 'The attackers retreat.');
   return null;
 }
 
 export function survivors(b, side) {
-  const u = { i: 0, c: 0, a: 0 };
+  const u = Object.fromEntries(rulesFor(b).unitKeys.map(k => [k, 0]));
   for (const s of live(b, side)) u[s.type] = count(s);
   return u;
 }
@@ -229,6 +238,7 @@ export function perform(b, a) {
 
 /** Simple greedy AI for the side whose turn it is. Returns one action at a time. */
 export function aiAction(b) {
+  const R = rulesFor(b);
   const side = b.turn;
   const mine = live(b, side).filter(s => !s.attacked);
   if (!mine.length) return { type: 'end' };
@@ -240,7 +250,7 @@ export function aiAction(b) {
     for (const [x, y] of spots) {
       for (const t of targetsFrom(b, s, x, y)) {
         const dmg = Math.min(calcDamage(b, s, x, y, t), t.hp);
-        const risk = dist(t, x, y) <= UNITS[t.type].range ? calcDamage(b, t, t.x, t.y, s, true) : 0;
+        const risk = dist(t, x, y) <= R.units[t.type].range ? calcDamage(b, t, t.x, t.y, s, true) : 0;
         const score = dmg - 0.5 * risk;
         if (!best || score > best.score) best = { score, s, x, y, t };
       }
@@ -252,7 +262,7 @@ export function aiAction(b) {
   }
   const s = mine.find(m => !m.moved);
   if (s && enemies.length) {
-    const want = s.type === 'a' ? 3 : 1;
+    const want = Math.max(1, R.units[s.type].range);
     const near = (x, y) => Math.min(...enemies.map(e => dist(e, x, y)));
     let bestSpot = null, bestScore = Math.abs(near(s.x, s.y) - want) * 10;
     for (const [k, c] of reachable(b, s)) {

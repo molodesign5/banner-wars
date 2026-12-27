@@ -47,7 +47,8 @@ src/shared/      pure game logic, no DOM: runs in browser, Node, Cloudflare Work
   battle.js        tactical battle engine + battle AI
   minigames.js     deterministic runner sim (client plays, authority replays inputs)
   ai.js            strategic AI (AI seats, neutral garrisons, tests)
-  data.js          units, territories, regions, events, colours  <- re-theme here
+  packs/           rules packs: units, combat, terrain, events, map  <- variants go here (docs/VARIANTS.md)
+  data.js          classic pack data as used by the browser UI
   mapgen.js        territory shapes + adjacency, derived deterministically
   rng.js           seeded RNG and hashing
   testbench.js     run battles / mini-games in isolation (used by sandbox, CLIs, tests)
@@ -75,7 +76,7 @@ docs/            BANNER_WARS_GUIDE.md (design), NETWORKING.md (host-authoritativ
 
 - **Rules are separate from the UI.** The client only calls `session.dispatch(action)`. Online play = a `RemoteSession` with the same interface (see `docs/NETWORKING.md`).
 - **Deterministic everything.** State carries its own RNG; the map is built with integer hashing (no `Math.sin`), so every peer derives identical adjacency. Mini-games are verified by replaying recorded inputs.
-- **Factions are just colours.** Names, terrain, events and art live in `data.js` and the views, so a historical or other theme can be added later without touching the rules.
+- **Factions are just colours.** Names, terrain and events live in `packs/`, art in the views, so a historical or other theme can be added later without touching the rules.
 
 ## Testing a battle or a mini-game on its own
 

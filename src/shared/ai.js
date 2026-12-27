@@ -1,7 +1,7 @@
 // Basic AI that returns ONE legal action at a time for whoever currently has control
 // (an AI player or the neutral garrison). Used for AI slots, neutral defenders and tests.
 
-import { TERRITORIES, TB, UNITS, UNIT_KEYS } from './data.js';
+import { rulesFor, hasTrait } from './packs/index.js';
 import { ADJ, controllerOf, total, movable, unitCost } from './rules.js';
 import * as B from './battle.js';
 
@@ -35,21 +35,25 @@ export function nextAiAction(st) {
   if (st.phase !== 'main') return null;
 
   const me = st.current, p = st.players[me];
+  const R = rulesFor(st);
+  const basic = R.roles.basic;
+  const grounded = k => st.modifiers.storm && hasTrait(R, k, 'mounted');
   const owned = territoryIds(st).filter(id => st.territories[id].owner === me);
   if (!owned.length) return { type: 'END_TURN', by };
 
   // 1. Recruit on the most threatened border territory.
-  if (p.gold >= unitCost(st, 'i')) {
+  if (p.gold >= unitCost(st, basic)) {
     let target = owned[0], bestThreat = -Infinity;
     for (const id of owned) {
       const threat = enemyAdj(st, id, me) - total(st.territories[id].units);
       if (threat > bestThreat) { bestThreat = threat; target = id; }
     }
     const sum = k => owned.reduce((n, id) => n + st.territories[id].units[k], 0);
-    let unit = 'i';
-    if (p.gold >= unitCost(st, 'a') && sum('a') * 2 < sum('i')) unit = 'a';
-    else if (p.gold >= unitCost(st, 'c') && sum('c') * 3 < sum('i') && !st.modifiers.storm) unit = 'c';
-    if (total(st.territories[target].units) < 38) {
+    // Specialists, smallest ratio first: keep about one for every `aiRatio` basic units.
+    const ratio = k => R.units[k].aiRatio ?? 4;
+    const unit = R.unitKeys.filter(k => k !== basic).sort((x, y) => ratio(x) - ratio(y))
+      .find(k => p.gold >= unitCost(st, k) && sum(k) * ratio(k) < sum(basic) && !grounded(k)) ?? basic;
+    if (total(st.territories[target].units) < R.maxGarrison - 2) {
       return { type: 'RECRUIT', by, territory: target, unit, count: 1 };
     }
   }
@@ -59,16 +63,16 @@ export function nextAiAction(st) {
   for (const id of owned) {
     const t = st.territories[id];
     const mv = movable(t);
-    if (st.modifiers.storm) mv.c = 0;
+    for (const k of R.unitKeys) if (grounded(k)) mv[k] = 0;
     let room = total(t.units) - 1;
-    const send = { i: 0, c: 0, a: 0 };
-    for (const k of UNIT_KEYS) { const n = Math.min(mv[k], room); send[k] = n; room -= n; }
+    const send = {};
+    for (const k of R.unitKeys) { const n = Math.min(mv[k], room); send[k] = n; room -= n; }
     const sendTotal = total(send);
     if (sendTotal < 2) continue;
     for (const nb of neighborsOf(st, id)) {
       const d = st.territories[nb];
       if (d.owner === me) continue;
-      const defence = total(d.units) * ((d.fortress ?? TB[nb]?.fortress) ? 1.35 : 1);
+      const defence = total(d.units) * ((d.fortress ?? R.tb[nb]?.fortress) ? 1.35 : 1);
       const ratio = sendTotal / Math.max(1, defence);
       if (ratio >= 1.5) {
         const score = ratio + (d.owner === -1 ? 0.3 : 0);
@@ -83,16 +87,16 @@ export function nextAiAction(st) {
     if (enemyAdj(st, id, me) > 0) continue;
     const t = st.territories[id];
     const mv = movable(t);
-    if (st.modifiers.storm) mv.c = 0;
+    for (const k of R.unitKeys) if (grounded(k)) mv[k] = 0;
     let room = total(t.units) - 1;
-    const send = { i: 0, c: 0, a: 0 };
-    for (const k of UNIT_KEYS) { const n = Math.min(mv[k], room); send[k] = n; room -= n; }
+    const send = {};
+    for (const k of R.unitKeys) { const n = Math.min(mv[k], room); send[k] = n; room -= n; }
     if (total(send) < 1) continue;
     let dest = null, ds = 0;
     for (const nb of neighborsOf(st, id)) {
       if (st.territories[nb].owner !== me) continue;
       const s = enemyAdj(st, nb, me);
-      if (s > ds && total(st.territories[nb].units) + total(send) <= 40) { ds = s; dest = nb; }
+      if (s > ds && total(st.territories[nb].units) + total(send) <= R.maxGarrison) { ds = s; dest = nb; }
     }
     if (dest) return { type: 'MOVE', by, from: id, to: dest, units: send };
   }

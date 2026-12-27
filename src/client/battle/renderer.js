@@ -187,7 +187,7 @@ function drawStack(ctx, s, { selected, hitNow, hitMove, active, colour, sprites 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = '700 12px system-ui, sans-serif';
-  ctx.fillText(GLYPH[s.type], cx - 20, cy - 20);
+  ctx.fillText(GLYPH[s.type] ?? UNITS[s.type]?.short?.[0] ?? '?', cx - 20, cy - 20);
 
   // Stack count
   ctx.font = '800 24px system-ui, sans-serif';

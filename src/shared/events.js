@@ -1,8 +1,9 @@
-import { REGIONS, UNIT_KEYS, EVENTS, EVENT_CHANCE } from './data.js';
-import { rnd, pick } from './rng.js';
+// Round events. The pack says which events exist and their numbers and texts (config.json);
+// the operations they can perform are here.
 
-const total = u => u.i + u.c + u.a;
-const pn = (st, id) => (id < 0 ? 'Neutral forces' : st.players[id].name);
+import { rulesFor, hasTrait } from './packs/index.js';
+import { rnd, pick } from './rng.js';
+import { total, pn } from './rules/helpers.js';
 
 function allTerritories(st) {
   return Object.entries(st.territories).map(([id, s]) => ({
@@ -12,43 +13,34 @@ function allTerritories(st) {
   }));
 }
 
-export function removeUnits(t, n) {
+export function removeUnits(t, n, R) {
   let left = n;
-  for (const k of ['i', 'a', 'c']) {
+  for (const k of R.casualtyOrder) {
     const take = Math.min(left, t.units[k]);
     t.units[k] -= take;
     left -= take;
   }
-  for (const k of UNIT_KEYS) {
+  for (const k of R.unitKeys) {
     t.locked[k] = Math.min(t.locked[k], t.units[k]);
   }
 }
 
+// Each operation returns the values for the event text, or null when nothing happens.
 export const EFFECTS = {
-  raiders(st) {
-    const c = allTerritories(st).filter(t => t.owner >= 0 && total(t.units) >= 3);
+  raid(st, { pct, minGarrison }, R) {
+    const c = allTerritories(st).filter(t => t.owner >= 0 && total(t.units) >= minGarrison);
     if (!c.length) return null;
     const t = pick(st.rng, c);
     const s = st.territories[t.id];
     const tot = total(s.units);
-    const kill = Math.min(tot - 1, Math.max(1, Math.floor(tot * 0.3)));
-    removeUnits(s, kill);
-    return `Ashland Reavers hit ${t.name}; ${pn(st, s.owner)} loses ${kill} units.`;
+    const n = Math.min(tot - 1, Math.max(1, Math.floor(tot * pct)));
+    removeUnits(s, n, R);
+    return { territory: t.name, owner: pn(st, s.owner), n };
   },
-  harvest(st) {
-    const r = pick(st.rng, REGIONS);
-    st.modifiers.incomeDelta[r.id] = (st.modifiers.incomeDelta[r.id] || 0) + 1;
-    return `${r.name} enjoys a Golden Tithe: +1 income per territory this round.`;
-  },
-  drought(st) {
-    const r = pick(st.rng, REGIONS);
-    st.modifiers.incomeDelta[r.id] = (st.modifiers.incomeDelta[r.id] || 0) - 1;
-    return `Blighted Fields strike ${r.name}: \u22121 income per territory this round.`;
-  },
-  deserters(st) {
+  desertion(st, { pct }, R) {
     const list = allTerritories(st);
     const alive = st.players.filter(p => p.alive);
-    const tot = id => list.reduce((n, t) => n + (t.owner === id ? total(t.units) : 0), 0);
+    const tot = id => list.reduce((sum, t) => sum + (t.owner === id ? total(t.units) : 0), 0);
     let top = alive[0];
     for (const p of alive) if (tot(p.id) > tot(top.id)) top = p;
     const mine = list.filter(t => t.owner === top.id);
@@ -56,21 +48,28 @@ export const EFFECTS = {
     let big = mine[0];
     for (const t of mine) if (total(t.units) > total(big.units)) big = t;
     const s = st.territories[big.id];
-    const n = total(s.units);
-    const kill = Math.min(n - 1, Math.max(1, Math.floor(n * 0.1)));
-    if (kill <= 0) return null;
-    removeUnits(s, kill);
-    return `Broken Oaths at ${big.name}: ${top.name} loses ${kill} units.`;
+    const count = total(s.units);
+    const n = Math.min(count - 1, Math.max(1, Math.floor(count * pct)));
+    if (n <= 0) return null;
+    removeUnits(s, n, R);
+    return { territory: big.name, owner: top.name, n };
   },
-  merchant(st) {
-    st.modifiers.discount = 1;
-    return 'A Guild Caravan arrives: recruiting costs 1 less per unit this round.';
+  regionIncome(st, { delta }, R) {
+    if (!R.regions.length) return null;
+    const r = pick(st.rng, R.regions);
+    st.modifiers.incomeDelta[r.id] = (st.modifiers.incomeDelta[r.id] || 0) + delta;
+    return { region: r.name };
   },
-  storm(st) {
+  recruitDiscount(st, { amount }) {
+    st.modifiers.discount = amount;
+    return { amount };
+  },
+  groundMounted(st, _, R) {
     st.modifiers.storm = true;
-    return 'An Iron Tempest rolls in: Lancers cannot move or attack this round.';
+    return { mounted: R.unitKeys.filter(k => hasTrait(R, k, 'mounted')).map(k => R.units[k].name).join(' and ') || 'Mounted units' };
   },
-  relief(st) {
+  reinforce(st, { role, count }, R) {
+    const unit = R.roles[role] ?? R.roles.basic;
     const list = allTerritories(st);
     const alive = st.players.filter(p => p.alive);
     const cnt = p => list.filter(t => t.owner === p.id).length;
@@ -79,26 +78,29 @@ export const EFFECTS = {
     const mine = list.filter(t => t.owner === p.id);
     if (!mine.length) return null;
     const t = pick(st.rng, mine);
-    st.territories[t.id].units.i += 3;
-    return `Sworn Levy rallies to ${p.name}: +3 Shieldbearers appear in ${t.name}.`;
+    st.territories[t.id].units[unit] += count;
+    return { owner: p.name, territory: t.name, n: count, unit: R.units[unit].name };
   },
 };
 
 export function rollEvent(st, logFn) {
+  const R = rulesFor(st);
   st.event = null;
-  if (rnd(st.rng) > EVENT_CHANCE) return;
-  const sum = EVENTS.reduce((s, e) => s + e.weight, 0);
+  if (rnd(st.rng) > R.config.eventChance) return;
+  const sum = R.events.reduce((s, e) => s + e.weight, 0);
   let r = rnd(st.rng) * sum;
-  let ev = EVENTS[EVENTS.length - 1];
-  for (const e of EVENTS) {
+  let ev = R.events[R.events.length - 1];
+  for (const e of R.events) {
     r -= e.weight;
     if (r < 0) {
       ev = e;
       break;
     }
   }
-  const text = EFFECTS[ev.id](st);
-  if (!text) return;
+  // An unknown operation is skipped, so a bad event can never block End turn.
+  const vars = ev && EFFECTS[ev.effect?.op]?.(st, ev.effect, R);
+  if (!vars) return;
+  const text = ev.text.replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m);
   st.event = { id: ev.id, title: ev.title, text };
   if (typeof logFn === 'function') logFn(st, `Event \u2014 ${ev.title}: ${text}`);
 }

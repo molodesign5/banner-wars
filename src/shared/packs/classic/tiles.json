@@ -1,0 +1,11 @@
+{
+  "capital": { "name": "Highhearth", "terrain": "plain", "income": 3, "fortress": true, "railway": false },
+  "pool": [
+    { "terrain": "plain",  "income": 2, "fortress": false, "railway": false, "name": "Greenmarch", "edges": ["land", "land", "land", "land", "land", "land"] },
+    { "terrain": "forest", "income": 1, "fortress": false, "railway": false, "name": "Mossglade",  "edges": ["land", "land", "land", "land", "land", "land"] },
+    { "terrain": "hill",   "income": 2, "fortress": false, "railway": false, "name": "Cragwatch",  "edges": ["land", "land", "land", "land", "land", "land"] },
+    { "terrain": "river",  "income": 2, "fortress": false, "railway": false, "name": "Stoneford",  "edges": ["river", "land", "land", "river", "land", "land"] },
+    { "terrain": "hill",   "income": 2, "fortress": true,  "railway": false, "name": "Highkeep",   "edges": ["road", "land", "land", "land", "land", "land"] },
+    { "terrain": "plain",  "income": 3, "fortress": false, "railway": true,  "name": "Tradeway",   "edges": ["road", "land", "land", "road", "land", "land"] }
+  ]
+}

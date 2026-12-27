@@ -543,13 +543,13 @@ function openMoveDialog(from, to, action = null) {
   const actionLabel = action?.label ?? (attack ? 'Attack' : 'Move');
   const mv = movable(F);
   const toMeta = tileMeta(st, to), fromMeta = tileMeta(st, from);
-  if (st.modifiers.storm) mv.c = 0;
+  if (st.modifiers.storm) for (const k of UNIT_KEYS) if (UNITS[k].traits?.includes('mounted')) mv[k] = 0;
   const maxSend = total(F.units) - 1;
   if (total(mv) < 1 || maxSend < 1) {
     toast('No troops can move from here: they already moved this turn, or one must stay behind.');
     return;
   }
-  const vals = { i: 0, c: 0, a: 0 };
+  const vals = Object.fromEntries(UNIT_KEYS.map(k => [k, 0]));
   let room = maxSend;
   for (const k of UNIT_KEYS) { vals[k] = Math.min(mv[k], room); room -= vals[k]; }
 
@@ -565,7 +565,7 @@ function openMoveDialog(from, to, action = null) {
     if (toMeta.railway) notes.push('Railway: optional Rail Dash first.');
     if (toMeta.fortress) notes.push('Fortress: optional Citadel Raid first.');
   }
-  if (st.modifiers.storm && F.units.c > 0) notes.push('A storm grounds your cavalry this round.');
+  if (st.modifiers.storm && UNIT_KEYS.some(k => F.units[k] > 0 && UNITS[k].traits?.includes('mounted'))) notes.push('A storm grounds your cavalry this round.');
   const m = modal(`
     <h2>${esc(actionLabel)}: ${esc(toMeta.name)}</h2>
     <p class="muted">From ${esc(fromMeta.name)}. One unit must stay behind.</p>

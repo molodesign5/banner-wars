@@ -1,11 +1,17 @@
-// Lightweight admin UI for inspecting and editing src/shared/data/*.json files.
+// Lightweight admin UI for inspecting and editing the JSON files of a rules pack
+// (src/shared/packs/<id>/). A pack that extends another is shown with the inherited values filled
+// in, but Copy and Download give only what differs from the parent.
 
-const FILES = {
-  units: 'src/shared/data/units.json',
-  combat: 'src/shared/data/combat.json',
-  config: 'src/shared/data/config.json',
-  map: 'src/shared/data/map.json',
-};
+import { checkPack } from '../shared/packs/validate.js';
+import { getPack, listPacks, merge } from '../shared/packs/index.js';
+import { diffPack } from '../shared/packs/diff.js';
+
+const TABS = ['units', 'combat', 'config', 'map'];
+const requested = new URLSearchParams(window.location.search).get('pack');
+let packId = listPacks().some(p => p.id === requested) ? requested : 'classic';
+const fileOf = (id, tab) => `src/shared/packs/${id}/${tab}.json`;
+const parentOf = id => getPack(id).raw.manifest.extends;
+const parentData = {};   // tab -> the parent's effective values, when the pack extends another
 
 const TERRAINS = ['plain', 'forest', 'hill', 'river'];
 
@@ -44,29 +50,58 @@ function switchTab(tab) {
   document.querySelectorAll('.tab').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.tab === tab);
   });
-  for (const key of Object.keys(FILES)) {
+  for (const key of TABS) {
     $(`#tab-${key}`).hidden = key !== tab;
   }
   syncRaw();
 }
 
+/** The values of one file for a pack, with everything it inherits. */
+async function effective(id, tab) {
+  const res = await fetch(fileOf(id, tab), { cache: 'no-store' });
+  if (!res.ok) throw new Error(`HTTP ${res.status} loading ${fileOf(id, tab)}`);
+  const own = await res.json();
+  return parentOf(id) ? merge(await effective(parentOf(id), tab), own) : own;
+}
+
 async function loadFile(tab) {
-  const res = await fetch(FILES[tab], { cache: 'no-store' });
-  if (!res.ok) throw new Error(`HTTP ${res.status} loading ${FILES[tab]}`);
-  state.data[tab] = await res.json();
+  const id = packId;
+  const parent = parentOf(id) ? await effective(parentOf(id), tab) : null;
+  const data = await effective(id, tab);
+  if (id !== packId) return; // another pack was chosen while this one was loading
+  parentData[tab] = parent;
+  state.data[tab] = data;
   markDirty(tab, false);
   renderTab(tab);
 }
 
 async function loadAll() {
   setStatus('Loading…');
+  $('#pack-info').textContent = parentOf(packId)
+    ? `Extends ${parentOf(packId)}. Inherited values are filled in; Copy and Download give only the differences.`
+    : 'Base pack: Copy and Download give the whole file.';
   try {
-    await Promise.all(Object.keys(FILES).map(loadFile));
+    await Promise.all(TABS.map(loadFile));
     syncRaw();
-    setStatus('Loaded all JSON files.', 'ok');
+    setStatus(`Loaded ${getPack(packId).name}.`, 'ok');
   } catch (err) {
     setStatus(err.message, 'err');
   }
+}
+
+/** The text to save for the open tab, or null (with the reason shown) if it cannot be saved. */
+function fileText() {
+  const tab = state.tab;
+  // the files being edited, on top of the parts of the pack this editor does not show
+  const problems = checkPack({ ...getPack(packId).raw, ...state.data });
+  let data = state.data[tab];
+  if (parentData[tab]) {
+    const { out, removed } = diffPack(parentData[tab], data);
+    if (removed.length) problems.push(`A child pack cannot remove inherited entries: ${removed.join(', ')}.`);
+    data = out;
+  }
+  if (problems.length) { setStatus(`Not saved. ${problems.join(' ')}`, 'err'); return null; }
+  return JSON.stringify(data, null, 2) + '\n';
 }
 
 function renderTab(tab) {
@@ -114,7 +149,7 @@ function renderUnits() {
   container.querySelector('#add-unit').addEventListener('click', () => {
     let idx = 1;
     while (units[`u${idx}`]) idx++;
-    units[`u${idx}`] = { name: 'New Unit', short: 'New', cost: 3, atk: 3, hp: 10, move: 2, range: 1 };
+    units[`u${idx}`] = { name: 'New Unit', short: 'New', cost: 3, atk: 3, hp: 10, move: 2, range: 1, traits: [] };
     markDirty('units');
     renderUnits();
   });
@@ -403,7 +438,7 @@ function renderConfig() {
   });
 
   container.querySelector('#add-ev').addEventListener('click', () => {
-    c.events.push({ id: 'new_event', weight: 1, title: 'New Event' });
+    c.events.push({ id: 'new_event', weight: 1, title: 'New Event', effect: { op: 'recruitDiscount', amount: 1 }, text: 'Recruiting costs {amount} less this round.' });
     markDirty('config');
     renderConfig();
   });
@@ -561,25 +596,28 @@ document.querySelectorAll('.tab').forEach(btn => {
 $('#btn-reload').addEventListener('click', async () => {
   try {
     await loadFile(state.tab);
-    setStatus(`Reloaded ${state.tab}.json from disk.`, 'ok');
+    setStatus(`Reloaded ${fileOf(packId, state.tab)}.`, 'ok');
   } catch (err) {
     setStatus(err.message, 'err');
   }
 });
 
 $('#btn-copy').addEventListener('click', async () => {
-  const text = $('#raw-json').value;
+  const text = fileText();
+  if (text === null) return;
   try {
     await navigator.clipboard.writeText(text);
-    setStatus(`Copied ${state.tab}.json to clipboard.`, 'ok');
+    setStatus(`Copied. Paste into ${fileOf(packId, state.tab)}.`, 'ok');
   } catch {
+    $('#raw-json').value = text;
     $('#raw-json').select();
-    setStatus('Select and copy from the Raw JSON box (clipboard blocked).', 'err');
+    setStatus(`Clipboard blocked: copy the box into ${fileOf(packId, state.tab)}.`, 'err');
   }
 });
 
 $('#btn-download').addEventListener('click', () => {
-  const text = JSON.stringify(state.data[state.tab], null, 2) + '\n';
+  const text = fileText();
+  if (text === null) return;
   const blob = new Blob([text], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -587,7 +625,7 @@ $('#btn-download').addEventListener('click', () => {
   a.download = `${state.tab}.json`;
   a.click();
   URL.revokeObjectURL(url);
-  setStatus(`Downloaded ${state.tab}.json.`, 'ok');
+  setStatus(`Downloaded. Save it as ${fileOf(packId, state.tab)}.`, 'ok');
 });
 
 $('#btn-apply-raw').addEventListener('click', () => {
@@ -600,6 +638,18 @@ $('#btn-apply-raw').addEventListener('click', () => {
   } catch (err) {
     setStatus(`Invalid JSON: ${err.message}`, 'err');
   }
+});
+
+$('#pack-select').innerHTML = listPacks()
+  .map(p => `<option value="${esc(p.id)}" ${p.id === packId ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+$('#pack-select').addEventListener('change', e => {
+  if (Object.values(state.dirty).some(Boolean) && !window.confirm('Discard your unsaved changes?')) {
+    e.target.value = packId;
+    return;
+  }
+  packId = e.target.value;
+  window.history.replaceState(null, '', `?pack=${encodeURIComponent(packId)}`);
+  loadAll();
 });
 
 loadAll();

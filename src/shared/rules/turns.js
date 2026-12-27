@@ -1,11 +1,13 @@
 // Turn progression, income calculation, round rollover, and win/elimination checks.
 
-import { REGIONS, CAMPAIGN } from '../data.js';
+import { rulesFor } from '../packs/index.js';
 import { shuffle } from '../rng.js';
 import { rollEvent } from '../events.js';
 import { log, meta, zero } from './helpers.js';
 
 export function computeIncome(st, pid) {
+  const R = rulesFor(st);
+  const CAMPAIGN = R.campaign;
   const entries = Object.entries(st.territories);
   let base = CAMPAIGN.baseIncome;
   let owned = 0;
@@ -21,7 +23,7 @@ export function computeIncome(st, pid) {
   }
 
   let bonus = 0;
-  for (const r of REGIONS) {
+  for (const r of R.regions) {
     if (r.territories.every(id => st.territories[id]?.owner === pid)) {
       bonus += r.bonus;
     }
@@ -38,7 +40,7 @@ export function beginTurn(st) {
   const inc = computeIncome(st, p.id);
   p.gold += inc.total;
   for (const t of Object.values(st.territories)) {
-    if (t.owner === p.id) t.locked = zero();
+    if (t.owner === p.id) t.locked = zero(rulesFor(st));
   }
   const extra = [
     inc.bonus ? `region bonus ${inc.bonus}` : '',

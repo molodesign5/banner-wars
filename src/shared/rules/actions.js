@@ -1,6 +1,6 @@
 // Action dispatch and handlers for recruiting, moving, attacking, combat, and tile placement.
 
-import { UNITS, UNIT_KEYS, MAX_GARRISON, CAMPAIGN } from '../data.js';
+import { rulesFor, hasTrait } from '../packs/index.js';
 import { applyPlaceTile } from '../tiles.js';
 import { createCombatFlow } from '../combatFlow.js';
 import {
@@ -60,16 +60,17 @@ function doRecruit(st, a) {
   if (st.phase !== 'main') return 'Not available right now.';
   const t = st.territories[a.territory];
   if (!t || t.owner !== st.current) return 'You can only recruit in your own territories.';
-  if (!UNITS[a.unit]) return 'Unknown unit.';
+  const R = rulesFor(st);
+  if (!R.unitKeys.includes(a.unit)) return 'Unknown unit.';
   const n = Math.floor(a.count ?? 1);
-  if (!(n >= 1 && n <= CAMPAIGN.maxRecruitCount)) return 'Invalid amount.';
+  if (!(n >= 1 && n <= R.campaign.maxRecruitCount)) return 'Invalid amount.';
   const cost = unitCost(st, a.unit) * n;
   const p = st.players[st.current];
   if (p.gold < cost) return 'Not enough gold.';
-  if (total(t.units) + n > MAX_GARRISON) return `A territory can hold at most ${MAX_GARRISON} units.`;
+  if (total(t.units) + n > R.maxGarrison) return `A territory can hold at most ${R.maxGarrison} units.`;
   p.gold -= cost;
   t.units[a.unit] += n;
-  log(st, `${p.name} recruits ${n} ${UNITS[a.unit].short} in ${tn(st, a.territory)}.`);
+  log(st, `${p.name} recruits ${n} ${R.units[a.unit].short} in ${tn(st, a.territory)}.`);
   return null;
 }
 
@@ -83,27 +84,28 @@ function doMove(st, a, isAttack) {
   if (!neighborsOf(st, a.from).includes(String(a.to))) return 'Those territories are not adjacent.';
   if (isAttack && T.owner === me) return 'You cannot attack your own territory.';
   if (!isAttack && T.owner !== me) return 'The destination is not yours.';
-  const u = cleanUnits(a.units);
+  const R = rulesFor(st);
+  const u = cleanUnits(a.units, R);
   if (!u) return 'Invalid units.';
   const mv = movable(F);
   let sum = 0;
-  for (const k of UNIT_KEYS) {
-    if (u[k] > mv[k]) return `Not enough movable ${UNITS[k].name}.`;
+  for (const k of R.unitKeys) {
+    if (u[k] > mv[k]) return `Not enough movable ${R.units[k].name}.`;
     sum += u[k];
   }
   if (sum < 1) return 'Select at least one unit.';
   if (sum >= total(F.units)) return 'Leave at least one unit behind.';
-  if (st.modifiers.storm && u.c > 0) return 'A storm grounds the cavalry this round.';
-  if (!isAttack && total(T.units) + sum > MAX_GARRISON) return `A territory can hold at most ${MAX_GARRISON} units.`;
+  if (st.modifiers.storm && R.unitKeys.some(k => u[k] > 0 && hasTrait(R, k, 'mounted'))) return 'A storm grounds the cavalry this round.';
+  if (!isAttack && total(T.units) + sum > R.maxGarrison) return `A territory can hold at most ${R.maxGarrison} units.`;
 
-  for (const k of UNIT_KEYS) F.units[k] -= u[k];
+  for (const k of R.unitKeys) F.units[k] -= u[k];
   const p = st.players[me];
   if (!isAttack) {
-    for (const k of UNIT_KEYS) {
+    for (const k of R.unitKeys) {
       T.units[k] += u[k];
       T.locked[k] += u[k];
     }
-    log(st, `${p.name} moves ${fmtUnits(u)} from ${tn(st, a.from)} to ${tn(st, a.to)}.`);
+    log(st, `${p.name} moves ${fmtUnits(u, R)} from ${tn(st, a.from)} to ${tn(st, a.to)}.`);
     return null;
   }
 
@@ -112,7 +114,7 @@ function doMove(st, a, isAttack) {
   if (targetMeta.railway) queue.push('rail');
   if (targetMeta.fortress) queue.push('citadel');
   st.pending = { from: a.from, to: a.to, attacker: me, units: u, queue, defHpMult: 1, attHpMult: 1, instant: false };
-  log(st, `${p.name} attacks ${tn(st, a.to)} (${pn(st, T.owner)}) from ${tn(st, a.from)} with ${fmtUnits(u)}.`);
+  log(st, `${p.name} attacks ${tn(st, a.to)} (${pn(st, T.owner)}) from ${tn(st, a.from)} with ${fmtUnits(u, R)}.`);
   advanceAttack(st);
   return null;
 }

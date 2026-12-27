@@ -1,10 +1,10 @@
-import { UNIT_KEYS } from './data.js';
+import { rulesFor } from './packs/index.js';
 import { rndInt } from './rng.js';
 import * as B from './battle.js';
 import { simulate, rewardOf, cleanInputs } from './minigames.js';
 
-const total = u => u.i + u.c + u.a;
-const fmtUnits = u => UNIT_KEYS.filter(k => u[k] > 0).map(k => `${u[k]} ${k}`).join(', ') || 'none';
+import { total, fmtUnits } from './rules/helpers.js';
+
 const pn = (st, id) => (id < 0 ? 'Neutral forces' : st.players[id].name);
 
 export function createCombatFlow({ log, checkWin, meta, formatUnits = fmtUnits }) {
@@ -30,6 +30,7 @@ export function createCombatFlow({ log, checkWin, meta, formatUnits = fmtUnits }
     const T = st.territories[pd.to];
     const targetMeta = meta(st, pd.to);
     const b = B.createBattle({
+      pack: rulesFor(st).id,
       attacker: pd.units,
       defender: T.units,
       terrain: targetMeta.terrain,
@@ -72,15 +73,16 @@ export function createCombatFlow({ log, checkWin, meta, formatUnits = fmtUnits }
       capture(st, sa);
     } else {
       T.units = sd;
-      for (const k of UNIT_KEYS) T.locked[k] = Math.min(T.locked[k], T.units[k]);
+      const R = rulesFor(st);
+      for (const k of R.unitKeys) T.locked[k] = Math.min(T.locked[k], T.units[k]);
       if (out === 'D') {
         log(st, `${b.names.D} hold ${nameOf(st, pd.to)}; the attackers are destroyed.`);
       } else {
-        for (const k of UNIT_KEYS) {
+        for (const k of R.unitKeys) {
           F.units[k] += sa[k];
           F.locked[k] += sa[k];
         }
-        log(st, `${b.names.A} fall back to ${nameOf(st, pd.from)} with ${formatUnits(sa)}.`);
+        log(st, `${b.names.A} fall back to ${nameOf(st, pd.from)} with ${formatUnits(sa, R)}.`);
       }
       st.pending = null;
       st.phase = 'main';

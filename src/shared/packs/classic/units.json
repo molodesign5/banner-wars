@@ -1,0 +1,8 @@
+{
+  "i": { "name": "Shieldbearers", "short": "Shd", "cost": 3, "atk": 4, "hp": 10, "move": 2, "range": 1,
+         "role": "basic", "traits": [], "start": { "A": [1, 2], "D": [6, 3] } },
+  "c": { "name": "Lancers",       "short": "Lnc", "cost": 5, "atk": 5, "hp": 10, "move": 4, "range": 1,
+         "role": "fast", "traits": ["charge", "mounted"], "aiRatio": 3, "start": { "A": [1, 4], "D": [6, 1] } },
+  "a": { "name": "Bombards",      "short": "Bmb", "cost": 6, "atk": 6, "hp": 10, "move": 1, "range": 3,
+         "role": "ranged", "traits": ["weakInMelee"], "aiRatio": 2, "start": { "A": [0, 3], "D": [7, 2] } }
+}

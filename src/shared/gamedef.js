@@ -5,26 +5,10 @@
 
 import { createGame, applyAction, controllerOf } from './rules.js';
 import { nextAiAction } from './ai.js';
+import { canonical, digest } from './hash.js';
+import { packRef } from './packs/index.js';
 
-/** Canonical JSON: sorted keys, so equal values always serialise to equal strings. */
-export function canonical(v) {
-  if (v === null || typeof v !== 'object') return JSON.stringify(v);
-  if (Array.isArray(v)) return '[' + v.map(canonical).join(',') + ']';
-  return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canonical(v[k])).join(',') + '}';
-}
-
-/** 64-bit (two FNV-1a lanes) hex digest of any JSON value. For desync detection, not security. */
-export function digest(value) {
-  const s = canonical(value);
-  let a = 0x811c9dc5, b = 0x9747b28c;
-  for (let i = 0; i < s.length; i++) {
-    const c = s.charCodeAt(i);
-    a = Math.imul(a ^ c, 0x01000193);
-    b = Math.imul(b ^ c, 0x85ebca6b);
-    b ^= b >>> 13;
-  }
-  return (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0');
-}
+export { canonical, digest };
 
 export const bannerWars = {
   id: 'banner-wars',
@@ -33,6 +17,9 @@ export const bannerWars = {
 
   /** config = { players: [{name, ai}], seed, winPct?, maxRounds? }; the host picks the seed. */
   initial: config => createGame(config),
+
+  /** Identifies the rules pack, so every peer can check it has the same one. */
+  pack: id => packRef(id),
 
   /** Which seat must act next (-1 = neutral forces, null = game over). */
   actor: state => controllerOf(state),

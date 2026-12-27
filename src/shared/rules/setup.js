@@ -1,6 +1,6 @@
 // Initial game creation and active-controller lookup.
 
-import { TERRITORIES, PLAYER_COLORS, CAMPAIGN } from '../data.js';
+import { getPack, packRef, DEFAULT_PACK } from '../packs/index.js';
 import { rndInt, shuffle } from '../rng.js';
 import { generateHexMap } from '../tiles.js';
 import { deriveHexAdjacency } from '../hex.js';
@@ -14,11 +14,17 @@ import { beginTurn } from './turns.js';
 export function createGame({
   players,
   seed,
-  winPct = CAMPAIGN.defaultWinPct,
-  maxRounds = CAMPAIGN.defaultMaxRounds,
+  winPct,
+  maxRounds,
   battleMode = 'manual',
   mapMode = 'classic',
+  pack = DEFAULT_PACK,
 }) {
+  const R = getPack(pack?.id ?? pack);
+  if (pack?.hash && pack.hash !== R.hash) throw new Error(`This game uses a different version of the "${R.name}" rules.`);
+  const CAMPAIGN = R.campaign;
+  if (winPct === undefined) winPct = CAMPAIGN.defaultWinPct;
+  if (maxRounds === undefined) maxRounds = CAMPAIGN.defaultMaxRounds;
   seed = (seed ?? Math.floor(Math.random() * 2 ** 31)) | 0;
   const resolvedMapMode = mapMode === 'hex' ? 'hex' : 'classic';
   const st = {
@@ -33,8 +39,8 @@ export function createGame({
     players: players.map((p, i) => ({
       id: i,
       name: p.name || `Player ${i + 1}`,
-      color: PLAYER_COLORS[i].hex,
-      colorName: PLAYER_COLORS[i].name,
+      color: R.colors[i].hex,
+      colorName: R.colors[i].name,
       ai: !!p.ai,
       gold: CAMPAIGN.startingGold,
       alive: true,
@@ -53,40 +59,42 @@ export function createGame({
       maxRounds,
       battleMode: battleMode === 'auto' ? 'auto' : 'manual',
       mapMode: resolvedMapMode,
+      pack: packRef(R.id),
     },
     actionCount: 0,
   };
 
   if (resolvedMapMode === 'hex') {
-    generateHexMap(st, 24, seed);
+    generateHexMap(st, CAMPAIGN.hexTiles, seed);
   } else {
-    TERRITORIES.forEach((t, idx) => {
+    R.territories.forEach((t, idx) => {
       const col = (idx % 5) - 2;
       const row = Math.floor(idx / 5) - 2;
       const q = t.q !== undefined ? t.q : col - Math.floor(row / 2);
       const r = t.r !== undefined ? t.r : row;
-      st.territories[t.id] = { owner: NEUTRAL, units: zero(), locked: zero(), q, r };
+      st.territories[t.id] = { owner: NEUTRAL, units: zero(R), locked: zero(R), q, r };
     });
     st.adj = deriveHexAdjacency(st.territories);
   }
 
   const ids = shuffle(st.rng, Object.keys(st.territories));
   const P = st.players.length;
-  const per = Math.floor(20 / P);
+  const per = Math.floor(CAMPAIGN.startingTerritories / P);
   ids.forEach((id, idx) => {
     const owner = idx < per * P ? Math.floor(idx / per) : NEUTRAL;
-    const units = zero();
+    const units = zero(R);
+    const { basic, ranged } = R.roles;
     if (owner >= 0) {
-      units.i = 2;
+      units[basic] = CAMPAIGN.startingUnits;
     } else {
-      units.i = 2 + rndInt(st.rng, 3);
-      if (meta(st, id)?.fortress) units.a = 1;
+      units[basic] = CAMPAIGN.startingUnits + rndInt(st.rng, 3);
+      if (ranged && meta(st, id)?.fortress) units[ranged] = 1;
     }
     st.territories[id] = {
       ...st.territories[id],
       owner,
       units,
-      locked: zero(),
+      locked: zero(R),
     };
   });
 

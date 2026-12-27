@@ -3,15 +3,16 @@
 // all of them exercise exactly the engines the real game uses (battle.js, minigames.js).
 
 import * as B from './battle.js';
+import { getPack, rulesFor, DEFAULT_PACK } from './packs/index.js';
 import { Runner, simulate, tierOf, rewardOf, generateCourse, GAMES } from './minigames.js';
 
-export const zero = () => ({ i: 0, c: 0, a: 0 });
-export const totalOf = u => u.i + u.c + u.a;
+export const zero = pack => Object.fromEntries(getPack(pack).unitKeys.map(k => [k, 0]));
+export const totalOf = u => Object.values(u).reduce((n, v) => n + v, 0);
 
 /** "i=8,c=2,a=1" or "8i 2c 1a" -> { i: 8, c: 2, a: 1 } */
-export function parseUnits(text) {
-  const u = zero();
-  for (const m of String(text || '').matchAll(/([ica])\s*=\s*(\d+)|(\d+)\s*([ica])/gi)) {
+export function parseUnits(text, pack) {
+  const u = zero(pack);
+  for (const m of String(text || '').matchAll(/([a-z]\w*)\s*=\s*(\d+)|(\d+)\s*([a-z]\w*)/gi)) {
     const key = (m[1] || m[4]).toLowerCase();
     u[key] = Number(m[2] ?? m[3]);
   }
@@ -22,9 +23,11 @@ export const TERRAINS = ['plain', 'forest', 'hill', 'river'];
 
 /** Normalised scenario for one battle. */
 export function battleConfig(o = {}) {
+  const pack = o.pack ?? DEFAULT_PACK;
   return {
-    attacker: { ...zero(), ...o.attacker },
-    defender: { ...zero(), ...o.defender },
+    ...(pack === DEFAULT_PACK ? {} : { pack }),
+    attacker: { ...zero(pack), ...o.attacker },
+    defender: { ...zero(pack), ...o.defender },
     terrain: TERRAINS.includes(o.terrain) ? o.terrain : 'plain',
     fortress: !!o.fortress,
     seed: Number.isInteger(o.seed) ? o.seed : 1,
@@ -36,6 +39,7 @@ export function battleConfig(o = {}) {
 export function makeBattle(cfg) {
   cfg = battleConfig(cfg);
   return B.createBattle({
+    pack: rulesFor(cfg).id,
     attacker: cfg.attacker, defender: cfg.defender, terrain: cfg.terrain, fortress: cfg.fortress,
     seed: cfg.seed, attHpMult: cfg.attHpMult, defHpMult: cfg.defHpMult,
     attackerId: 0, defenderId: 1, territory: 'Sandbox', from: 'Sandbox',

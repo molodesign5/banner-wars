@@ -1,0 +1,63 @@
+{
+  "mapWidth": 960,
+  "mapHeight": 600,
+  "maxGarrison": 40,
+  "casualtyOrder": ["i", "a", "c"],
+  "neutralColor": "#9a9378",
+  "eventChance": 0.6,
+  "campaign": {
+    "startingGold": 12,
+    "baseIncome": 1,
+    "catchupThreshold": 0.5,
+    "catchupBonus": 2,
+    "defaultWinPct": 0.6,
+    "defaultMaxRounds": 80,
+    "maxRecruitCount": 20,
+    "startingTerritories": 20,
+    "startingUnits": 2,
+    "hexTiles": 24
+  },
+  "terrainLabels": {
+    "plain": "meadows",
+    "p": "meadows",
+    "forest": "elderwood",
+    "f": "elderwood",
+    "hill": "highland",
+    "h": "highland",
+    "river": "fordwater",
+    "w": "fordwater",
+    "fortress": "citadel",
+    "railway": "caravan road"
+  },
+  "playerColors": [
+    { "name": "Crimson", "hex": "#d2473f" },
+    { "name": "Azure",   "hex": "#3d86d8" },
+    { "name": "Emerald", "hex": "#2fa56b" },
+    { "name": "Amber",   "hex": "#e2a92f" },
+    { "name": "Violet",  "hex": "#8d5fcb" },
+    { "name": "Teal",    "hex": "#2db3b0" }
+  ],
+  "events": [
+    { "id": "raiders",   "weight": 3, "title": "Ashland Reavers",
+      "effect": {"op": "raid", "pct": 0.3, "minGarrison": 3},
+      "text": "Ashland Reavers hit {territory}; {owner} loses {n} units." },
+    { "id": "harvest",   "weight": 2, "title": "Golden Tithe",
+      "effect": {"op": "regionIncome", "delta": 1},
+      "text": "{region} enjoys a Golden Tithe: +1 income per territory this round." },
+    { "id": "drought",   "weight": 2, "title": "Blighted Fields",
+      "effect": {"op": "regionIncome", "delta": -1},
+      "text": "Blighted Fields strike {region}: −1 income per territory this round." },
+    { "id": "deserters", "weight": 2, "title": "Broken Oaths",
+      "effect": {"op": "desertion", "pct": 0.1},
+      "text": "Broken Oaths at {territory}: {owner} loses {n} units." },
+    { "id": "merchant",  "weight": 2, "title": "Guild Caravan",
+      "effect": {"op": "recruitDiscount", "amount": 1},
+      "text": "A Guild Caravan arrives: recruiting costs {amount} less per unit this round." },
+    { "id": "storm",     "weight": 2, "title": "Iron Tempest",
+      "effect": {"op": "groundMounted"},
+      "text": "An Iron Tempest rolls in: {mounted} cannot move or attack this round." },
+    { "id": "relief",    "weight": 2, "title": "Sworn Levy",
+      "effect": {"op": "reinforce", "role": "basic", "count": 3},
+      "text": "Sworn Levy rallies to {owner}: +{n} {unit} appear in {territory}." }
+  ]
+}
