@@ -4,6 +4,7 @@ import { TERRITORIES, MAP_W, MAP_H, NEUTRAL_COLOR } from '../shared/data.js';
 import { total, movable, peekTileTemplate } from '../shared/rules.js';
 import { drawBox, drawTile } from './drawHelpers.js';
 import { axialToPixel, hexKey, openPlacementSlots, pixelToAxial } from '../shared/hex.js';
+import { createCamera } from './camera.js';
 
 const BADGE_R = 13;
 
@@ -81,6 +82,10 @@ export class MapView {
       if (this.lastState && this.lastUi) this.render(this.lastState, this.lastUi);
     }) ?? null;
 
+    this.camera = createCamera(canvas, () => {
+      if (this.lastState && this.lastUi) this.render(this.lastState, this.lastUi);
+    });
+
     const pick = (ev) => {
       const action = this.actionAtEvent(ev);
       if (action) return { id: null, slot: null, action };
@@ -93,14 +98,23 @@ export class MapView {
     };
 
     canvas.addEventListener('click', (ev) => {
+      if (this.camera.consumeDrag()) return;
       const { id, slot, action } = pick(ev);
       onClick(id, slot, action);
     });
     canvas.addEventListener('mousemove', (ev) => {
       const { id, slot, action } = pick(ev);
+      if (canvas.style.cursor !== 'grabbing') {
+        canvas.style.cursor = action ? 'pointer' : '';
+      }
       onHover(id, ev, slot, action);
     });
-    canvas.addEventListener('mouseleave', () => onLeave());
+    canvas.addEventListener('mouseleave', () => {
+      if (canvas.style.cursor !== 'grabbing') {
+        canvas.style.cursor = '';
+      }
+      onLeave();
+    });
     canvas.addEventListener('contextmenu', (ev) => {
       ev.preventDefault();
       onClick(null, null);
@@ -109,6 +123,7 @@ export class MapView {
 
   destroy() {
     this.unsubSprites?.();
+    this.camera.destroy();
   }
 
   syncHexes(st) {
@@ -122,6 +137,8 @@ export class MapView {
   }
 
   hexAtEvent(ev) {
+    const { x, y } = this.camera.screenToWorld(ev);
+    return pixelToAxial(x, y, HEX_R, ORIGIN_X, ORIGIN_Y);
     const rect = this.canvas.getBoundingClientRect();
     const mx = (ev.clientX - rect.left) * (this.canvas.width / rect.width);
     const my = (ev.clientY - rect.top) * (this.canvas.height / rect.height);
@@ -129,6 +146,8 @@ export class MapView {
   }
 
   actionAtEvent(ev) {
+    const { x, y } = this.camera.screenToWorld(ev);
+    return (this.actionBadges ?? []).find((b) => Math.hypot(x - b.x, y - b.y) <= b.r + 3) ?? null;
     const rect = this.canvas.getBoundingClientRect();
     const mx = (ev.clientX - rect.left) * (this.canvas.width / rect.width);
     const my = (ev.clientY - rect.top) * (this.canvas.height / rect.height);
@@ -153,6 +172,10 @@ export class MapView {
 
     const ctx = this.ctx;
     this.drawSea(ctx);
+
+    ctx.save();
+    this.camera.apply(ctx);
+
     if (this.placingTile) {
       drawPlacementSlots(ctx, this.hexes, this.hoverSlot);
     }
@@ -165,6 +188,7 @@ export class MapView {
 
     this.actionBadges = this.computeActionBadges(ui);
     this.drawActionBadges(ctx, this.actionBadges);
+    ctx.restore();
   }
 
   drawActionBadges(ctx, badges) {
