@@ -5,6 +5,8 @@
   <title>Banner Wars</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Banner Wars: a turn-based conquest game for 2 to 6 players with tactical battles, action mini-games and random events.">
+  <meta name="theme-color" content="#132a36">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23173b4b'/%3E%3Cpath d='M9 5v22M9 7h15l-4 5 4 5H9' fill='%23d9a441' stroke='%23d9a441' stroke-width='2'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/style.css">
 </head>
@@ -13,7 +15,8 @@
     <header id="topbar">
       <h1>Banner Wars</h1>
       <div id="eventBanner" class="event" hidden></div>
-      <div class="top-actions">
+      <button class="btn top-menu-toggle" id="topMenuToggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="topActions">☰</button>
+      <div class="top-actions" id="topActions">
         <label class="speed">AI speed
           <select id="aiSpeed">
             <option value="normal">Normal</option>
@@ -23,6 +26,8 @@
         </label>
         <button class="btn" id="btnHome">Menu</button>
         <button class="btn" id="btnHelp">How to play</button>
+        <button class="btn" id="btnFullscreen" type="button">Full screen</button>
+        <button class="btn" id="btnInstall" type="button" hidden>Install</button>
         <button class="btn" id="btnNew">New game</button>
       </div>
     </header>
@@ -45,7 +50,10 @@
       </section>
 
       <aside id="side">
-        <button class="btn side-toggle" id="sideToggle" aria-expanded="false">Game details</button>
+        <div class="side-header">
+          <button class="btn side-toggle" id="sideToggle" aria-expanded="false">Game details</button>
+          <button class="btn side-close" id="sideClose" type="button" aria-label="Close game details">&times;</button>
+        </div>
         <div id="turnBox"></div>
         <div id="players"></div>
         <div id="selBox"></div>
@@ -67,6 +75,7 @@
         </div>
         <div class="home-actions">
           <button class="btn" id="homeRules" type="button">Goal &amp; Rules</button>
+          <button class="btn" id="homeInstall" type="button" hidden>Install app</button>
         </div>
       </div>
 

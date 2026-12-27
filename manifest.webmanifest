@@ -1,0 +1,24 @@
+{
+  "name": "Banner Wars",
+  "short_name": "Banner Wars",
+  "description": "A turn-based conquest game for 2 to 6 players with tactical battles, action mini-games and random events.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0e1820",
+  "theme_color": "#132a36",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%23173b4b'/%3E%3Cpath d='M54 30v132M54 42h90l-24 30 24 30H54' fill='%23d9a441' stroke='%23d9a441' stroke-width='12' stroke-linejoin='round'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%23173b4b'/%3E%3Cpath d='M144 80v352M144 112h240l-64 80 64 80H144' fill='%23d9a441' stroke='%23d9a441' stroke-width='32' stroke-linejoin='round'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
