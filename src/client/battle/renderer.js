@@ -197,7 +197,7 @@ function drawStack(ctx, s, { selected, hitNow, hitMove, active, colour, sprites 
   ctx.fillText(String(B.count(s)), cx, cy + 1);
 
   // HP bar
-  const max = s.n0 * 10;
+  const max = s.n0 * B.unitHp(s.type);
   const w = 52;
   ctx.fillStyle = 'rgba(0,0,0,0.55)';
   ctx.fillRect(cx - w / 2, cy + 33, w, 7);

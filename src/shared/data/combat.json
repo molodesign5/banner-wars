@@ -1,0 +1,18 @@
+{
+  "matchup": {
+    "i": { "i": 1, "c": 0.75, "a": 1.5 },
+    "c": { "i": 1.5, "c": 1, "a": 0.75 },
+    "a": { "i": 0.75, "c": 1.5, "a": 1 }
+  },
+  "modifiers": {
+    "hillAtkMult": 1.15,
+    "forestDefMult": 0.8,
+    "fortressDefMult": 0.85,
+    "counterMult": 0.5,
+    "artilleryMeleeMult": 0.5,
+    "cavalryChargeMult": 1.25,
+    "cavalryChargeMinDist": 3,
+    "retreatKeepMult": 0.9,
+    "damageVariance": 0.2
+  }
+}

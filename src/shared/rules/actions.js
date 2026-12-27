@@ -1,6 +1,6 @@
 // Action dispatch and handlers for recruiting, moving, attacking, combat, and tile placement.
 
-import { UNITS, UNIT_KEYS, MAX_GARRISON } from '../data.js';
+import { UNITS, UNIT_KEYS, MAX_GARRISON, CAMPAIGN } from '../data.js';
 import { applyPlaceTile } from '../tiles.js';
 import { createCombatFlow } from '../combatFlow.js';
 import {
@@ -62,7 +62,7 @@ function doRecruit(st, a) {
   if (!t || t.owner !== st.current) return 'You can only recruit in your own territories.';
   if (!UNITS[a.unit]) return 'Unknown unit.';
   const n = Math.floor(a.count ?? 1);
-  if (!(n >= 1 && n <= 20)) return 'Invalid amount.';
+  if (!(n >= 1 && n <= CAMPAIGN.maxRecruitCount)) return 'Invalid amount.';
   const cost = unitCost(st, a.unit) * n;
   const p = st.players[st.current];
   if (p.gold < cost) return 'Not enough gold.';

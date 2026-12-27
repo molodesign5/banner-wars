@@ -4,6 +4,15 @@
   "maxGarrison": 40,
   "neutralColor": "#9a9378",
   "eventChance": 0.6,
+  "campaign": {
+    "startingGold": 12,
+    "baseIncome": 1,
+    "catchupThreshold": 0.5,
+    "catchupBonus": 2,
+    "defaultWinPct": 0.6,
+    "defaultMaxRounds": 80,
+    "maxRecruitCount": 20
+  },
   "terrainLabels": {
     "plain": "meadows",
     "p": "meadows",

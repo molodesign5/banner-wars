@@ -23,7 +23,7 @@ export function renderBattlePanel(root, b, vm, selId) {
   const row = s => {
     const canAct = s.side === b.turn && !s.attacked;
     const mark = canAct ? (s.moved ? 'moved · action left' : 'action left') : s.side === b.turn ? 'spent' : '';
-    return `<div class="srow ${s.id === selId ? 'sel' : ''} ${canAct ? 'can-act' : ''}"><span class="dot" style="background:${color(s.side)}"></span>${UNITS[s.type].name} \u00d7${B.count(s)} <small>${Math.ceil(s.hp)}/${s.n0 * 10} hp ${mark}</small></div>`;
+    return `<div class="srow ${s.id === selId ? 'sel' : ''} ${canAct ? 'can-act' : ''}"><span class="dot" style="background:${color(s.side)}"></span>${UNITS[s.type].name} \u00d7${B.count(s)} <small>${Math.ceil(s.hp)}/${s.n0 * B.unitHp(s.type)} hp ${mark}</small></div>`;
   };
   root.querySelector('#bStacks').innerHTML = b.stacks.filter(s => s.hp > 0).map(row).join('');
   root.querySelector('#bLog').innerHTML = b.log.slice(-7).map(l => `<div>${esc(l)}</div>`).join('');

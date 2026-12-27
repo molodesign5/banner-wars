@@ -31,6 +31,7 @@ export function nextAiAction(st) {
     const a = B.aiAction(st.battle);
     return { ...BATTLE_MAP[a.type](a), by };
   }
+  if (st.phase === 'battleResult') return { type: 'BATTLE_RESULT_CLOSE', by };
   if (st.phase !== 'main') return null;
 
   const me = st.current, p = st.players[me];

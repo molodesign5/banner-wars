@@ -2,6 +2,7 @@
 
 const FILES = {
   units: 'src/shared/data/units.json',
+  combat: 'src/shared/data/combat.json',
   config: 'src/shared/data/config.json',
   map: 'src/shared/data/map.json',
 };
@@ -10,8 +11,8 @@ const TERRAINS = ['plain', 'forest', 'hill', 'river'];
 
 const state = {
   tab: 'units',
-  data: { units: null, config: null, map: null },
-  dirty: { units: false, config: false, map: false },
+  data: { units: null, combat: null, config: null, map: null },
+  dirty: { units: false, combat: false, config: false, map: false },
 };
 
 const $ = sel => document.querySelector(sel);
@@ -70,6 +71,7 @@ async function loadAll() {
 
 function renderTab(tab) {
   if (tab === 'units') renderUnits();
+  else if (tab === 'combat') renderCombat();
   else if (tab === 'config') renderConfig();
   else if (tab === 'map') renderMap();
 }
@@ -87,6 +89,7 @@ function renderUnits() {
       <td><input class="re-input short" data-field="short" value="${esc(u.short)}"></td>
       <td><input class="re-input num" type="number" step="1" data-field="cost" value="${esc(u.cost)}"></td>
       <td><input class="re-input num" type="number" step="1" data-field="atk" value="${esc(u.atk)}"></td>
+      <td><input class="re-input num" type="number" step="1" min="1" data-field="hp" value="${esc(u.hp ?? 10)}"></td>
       <td><input class="re-input num" type="number" step="1" data-field="move" value="${esc(u.move)}"></td>
       <td><input class="re-input num" type="number" step="1" data-field="range" value="${esc(u.range)}"></td>
       <td><button class="btn small" type="button" data-remove-unit="${esc(key)}">Remove</button></td>
@@ -101,7 +104,7 @@ function renderUnits() {
     <div class="re-table-wrap">
       <table class="re-table">
         <thead>
-          <tr><th>Key</th><th>Name</th><th>Short</th><th>Cost</th><th>Atk</th><th>Move</th><th>Range</th><th></th></tr>
+          <tr><th>Key</th><th>Name</th><th>Short</th><th>Cost</th><th>Atk</th><th>HP</th><th>Move</th><th>Range</th><th></th></tr>
         </thead>
         <tbody>${rows}</tbody>
       </table>
@@ -111,7 +114,7 @@ function renderUnits() {
   container.querySelector('#add-unit').addEventListener('click', () => {
     let idx = 1;
     while (units[`u${idx}`]) idx++;
-    units[`u${idx}`] = { name: 'New Unit', short: 'New', cost: 3, atk: 3, move: 2, range: 1 };
+    units[`u${idx}`] = { name: 'New Unit', short: 'New', cost: 3, atk: 3, hp: 10, move: 2, range: 1 };
     markDirty('units');
     renderUnits();
   });
@@ -150,11 +153,101 @@ function renderUnits() {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Combat tab
+// ---------------------------------------------------------------------------------------------
+const COMBAT_MOD_FIELDS = [
+  ['hillAtkMult', 'Hill attack multiplier', 0.05],
+  ['forestDefMult', 'Forest defense multiplier', 0.05],
+  ['fortressDefMult', 'Fortress defense multiplier', 0.05],
+  ['counterMult', 'Counter-attack multiplier', 0.05],
+  ['artilleryMeleeMult', 'Artillery melee multiplier', 0.05],
+  ['cavalryChargeMult', 'Cavalry charge multiplier', 0.05],
+  ['cavalryChargeMinDist', 'Cavalry charge min distance', 1],
+  ['retreatKeepMult', 'Retreat HP kept multiplier', 0.05],
+  ['damageVariance', 'Damage variance (spread)', 0.05],
+];
+
+function renderCombat() {
+  const container = $('#tab-combat');
+  const combat = state.data.combat || { matchup: {}, modifiers: {} };
+  const unitKeys = Object.keys(state.data.units || combat.matchup || {});
+  const labelFor = k => state.data.units?.[k]?.name ? `${state.data.units[k].name} (${k})` : k;
+
+  const headerCols = unitKeys.map(dk => `<th>vs ${esc(labelFor(dk))}</th>`).join('');
+  const matrixRows = unitKeys.map(ak => {
+    const cells = unitKeys.map(dk => {
+      const val = combat.matchup[ak]?.[dk] ?? 1;
+      return `<td><input class="re-input num" type="number" step="0.05" min="0" data-match-a="${esc(ak)}" data-match-d="${esc(dk)}" value="${esc(val)}"></td>`;
+    }).join('');
+    return `<tr><td><b>${esc(labelFor(ak))}</b></td>${cells}</tr>`;
+  }).join('');
+
+  const modFields = COMBAT_MOD_FIELDS.map(([key, label, step]) => `
+    <label class="re-field">${esc(label)}
+      <input class="re-input" type="number" step="${step}" min="0" data-cmod="${esc(key)}" value="${esc(combat.modifiers?.[key] ?? '')}">
+    </label>
+  `).join('');
+
+  container.innerHTML = `
+    <div class="re-section">
+      <div>
+        <div class="re-subhead"><h2>Matchup matrix (attacker row vs defender column)</h2></div>
+        <div class="re-table-wrap">
+          <table class="re-table">
+            <thead><tr><th>Attacker \\ Defender</th>${headerCols}</tr></thead>
+            <tbody>${matrixRows}</tbody>
+          </table>
+        </div>
+      </div>
+
+      <div>
+        <div class="re-subhead"><h2>Combat modifiers</h2></div>
+        <div class="re-fields">${modFields}</div>
+      </div>
+    </div>
+  `;
+
+  container.querySelectorAll('[data-match-a]').forEach(inp => {
+    inp.addEventListener('change', () => {
+      const a = inp.dataset.matchA;
+      const d = inp.dataset.matchD;
+      combat.matchup[a] = combat.matchup[a] || {};
+      combat.matchup[a][d] = Number(inp.value);
+      markDirty('combat');
+    });
+  });
+
+  container.querySelectorAll('[data-cmod]').forEach(inp => {
+    inp.addEventListener('change', () => {
+      combat.modifiers[inp.dataset.cmod] = Number(inp.value);
+      markDirty('combat');
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
 // Config tab
 // ---------------------------------------------------------------------------------------------
+const CAMPAIGN_FIELDS = [
+  ['startingGold', 'Starting gold', 1],
+  ['baseIncome', 'Base income per turn', 1],
+  ['catchupThreshold', 'Catch-up threshold (× avg)', 0.05],
+  ['catchupBonus', 'Catch-up gold bonus', 1],
+  ['defaultWinPct', 'Default win % (0–1)', 0.05],
+  ['defaultMaxRounds', 'Default max rounds', 1],
+  ['maxRecruitCount', 'Max recruit per action', 1],
+];
+
 function renderConfig() {
   const container = $('#tab-config');
   const c = state.data.config || {};
+  const camp = c.campaign || {};
+
+  const campaignFields = CAMPAIGN_FIELDS.map(([key, label, step]) => `
+    <label class="re-field">${esc(label)}
+      <input class="re-input" type="number" step="${step}" min="0" data-camp="${esc(key)}" value="${esc(camp[key] ?? '')}">
+    </label>
+  `).join('');
 
   const colorRows = (c.playerColors || []).map((p, i) => `
     <tr>
@@ -202,6 +295,11 @@ function renderConfig() {
       </div>
 
       <div>
+        <div class="re-subhead"><h2>Campaign settings</h2></div>
+        <div class="re-fields">${campaignFields}</div>
+      </div>
+
+      <div>
         <div class="re-subhead">
           <h2>Player colors</h2>
           <button class="btn small" type="button" id="add-color">+ Add color</button>
@@ -242,6 +340,14 @@ function renderConfig() {
   container.querySelectorAll('[data-cfg]').forEach(inp => {
     inp.addEventListener('change', () => {
       c[inp.dataset.cfg] = Number(inp.value);
+      markDirty('config');
+    });
+  });
+
+  container.querySelectorAll('[data-camp]').forEach(inp => {
+    inp.addEventListener('change', () => {
+      c.campaign = c.campaign || {};
+      c.campaign[inp.dataset.camp] = Number(inp.value);
       markDirty('config');
     });
   });

@@ -2,13 +2,14 @@
 // Optional tooling: npm install --save-dev jsdom
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const rootPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const root = pathToFileURL(rootPath).href;
 
 export async function bootPage(file, { canvasW = 960, canvasH = 600 } = {}) {
   const { JSDOM } = await import('jsdom');
-  const html = fs.readFileSync(path.join(root, file), 'utf8').replace(/<script type="module".*?<\/script>/s, '');
+  const html = fs.readFileSync(path.join(rootPath, file), 'utf8').replace(/<script type="module".*?<\/script>/s, '');
   const dom = new JSDOM(html, { pretendToBeVisual: true, url: 'http://localhost/' });
   const { window } = dom;
   const ctxStub = new Proxy({}, {

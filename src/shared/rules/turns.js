@@ -1,13 +1,13 @@
 // Turn progression, income calculation, round rollover, and win/elimination checks.
 
-import { REGIONS } from '../data.js';
+import { REGIONS, CAMPAIGN } from '../data.js';
 import { shuffle } from '../rng.js';
 import { rollEvent } from '../events.js';
 import { log, meta, zero } from './helpers.js';
 
 export function computeIncome(st, pid) {
   const entries = Object.entries(st.territories);
-  let base = 1;
+  let base = CAMPAIGN.baseIncome;
   let owned = 0;
   let totalClaimed = 0;
 
@@ -29,7 +29,7 @@ export function computeIncome(st, pid) {
 
   const alive = st.players.filter(p => p.alive);
   const avg = totalClaimed / Math.max(1, alive.length);
-  const catchup = owned < avg * 0.5 ? 2 : 0;
+  const catchup = owned < avg * CAMPAIGN.catchupThreshold ? CAMPAIGN.catchupBonus : 0;
   return { base, bonus, catchup, total: base + bonus + catchup };
 }
 
@@ -42,7 +42,7 @@ export function beginTurn(st) {
   }
   const extra = [
     inc.bonus ? `region bonus ${inc.bonus}` : '',
-    inc.catchup ? 'catch-up +2' : '',
+    inc.catchup ? `catch-up +${inc.catchup}` : '',
   ].filter(Boolean).join(', ');
   log(st, `Round ${st.round}: ${p.name} collects ${inc.total} gold${extra ? ` (${extra})` : ''}.`);
 }

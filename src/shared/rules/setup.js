@@ -1,6 +1,6 @@
 // Initial game creation and active-controller lookup.
 
-import { TERRITORIES, PLAYER_COLORS } from '../data.js';
+import { TERRITORIES, PLAYER_COLORS, CAMPAIGN } from '../data.js';
 import { rndInt, shuffle } from '../rng.js';
 import { generateHexMap } from '../tiles.js';
 import { deriveHexAdjacency } from '../hex.js';
@@ -14,8 +14,8 @@ import { beginTurn } from './turns.js';
 export function createGame({
   players,
   seed,
-  winPct = 0.6,
-  maxRounds = 80,
+  winPct = CAMPAIGN.defaultWinPct,
+  maxRounds = CAMPAIGN.defaultMaxRounds,
   battleMode = 'manual',
   mapMode = 'classic',
 }) {
@@ -36,7 +36,7 @@ export function createGame({
       color: PLAYER_COLORS[i].hex,
       colorName: PLAYER_COLORS[i].name,
       ai: !!p.ai,
-      gold: 12,
+      gold: CAMPAIGN.startingGold,
       alive: true,
     })),
     territories: {},
