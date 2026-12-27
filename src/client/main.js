@@ -11,6 +11,7 @@ import { createSpriteStore } from './sprites.js';
 import { createAudio } from './audio.js';
 import { TERRAIN_LABELS } from '../shared/data.js';
 import { createHome } from './home.js';
+import { initPwa } from './pwa.js';
 
 export const sprites = createSpriteStore();
 export const audio = createAudio();
@@ -130,12 +131,89 @@ $('#placeTile').addEventListener('click', () => {
   }
 });
 
-$('#sideToggle').addEventListener('click', () => {
+const setSideExpanded = expanded => {
   const side = $('#side');
-  const expanded = side.classList.toggle('expanded');
+  side.classList.toggle('expanded', expanded);
+  side.classList.remove('dragging');
+  side.style.transform = '';
   $('#sideToggle').setAttribute('aria-expanded', String(expanded));
   $('#sideToggle').textContent = expanded ? 'Hide game details' : 'Game details';
+};
+
+$('#sideToggle').addEventListener('click', () => {
+  setSideExpanded(!$('#side').classList.contains('expanded'));
 });
+$('#sideClose').addEventListener('click', () => setSideExpanded(false));
+
+// Close mobile game details drawer when clicking on the map.
+$('#map').addEventListener('pointerdown', () => {
+  if ($('#side').classList.contains('expanded')) setSideExpanded(false);
+});
+
+// Allow sliding the mobile drawer open (up) and closed (down) from its header.
+(() => {
+  const side = $('#side');
+  const header = side.querySelector('.side-header');
+  if (!header) return;
+  let startY = null;
+  let deltaY = 0;
+  let didDrag = false;
+  let startExpanded = false;
+  let activePointerId = null;
+
+  header.addEventListener('pointerdown', e => {
+    if (e.target.closest('#sideClose')) return;
+    startY = e.clientY;
+    deltaY = 0;
+    didDrag = false;
+    startExpanded = side.classList.contains('expanded');
+    activePointerId = e.pointerId;
+  });
+
+  header.addEventListener('pointermove', e => {
+    if (startY === null || e.pointerId !== activePointerId) return;
+    deltaY = e.clientY - startY;
+    if (!didDrag && Math.abs(deltaY) > 8) {
+      didDrag = true;
+      side.classList.add('dragging');
+      header.setPointerCapture?.(e.pointerId);
+    }
+    if (!didDrag) return;
+    if (startExpanded) {
+      side.style.transform = `translateY(${Math.max(0, deltaY)}px)`;
+    } else {
+      side.style.transform = `translateY(${Math.min(0, deltaY)}px)`;
+    }
+  });
+
+  const finishDrag = e => {
+    if (startY === null || (e && e.pointerId !== activePointerId)) return;
+    const moved = deltaY;
+    const wasDrag = didDrag;
+    const wasExpanded = startExpanded;
+    startY = null;
+    deltaY = 0;
+    activePointerId = null;
+    side.classList.remove('dragging');
+    side.style.transform = '';
+    if (wasDrag) {
+      if (wasExpanded && moved > 40) setSideExpanded(false);
+      else if (!wasExpanded && moved < -36) setSideExpanded(true);
+      // Reset flag on the next tick so it only suppresses the trailing click from this drag.
+      setTimeout(() => { didDrag = false; }, 0);
+    }
+  };
+
+  header.addEventListener('pointerup', finishDrag);
+  header.addEventListener('pointercancel', finishDrag);
+  header.addEventListener('click', e => {
+    if (didDrag) {
+      e.preventDefault();
+      e.stopPropagation();
+      didDrag = false;
+    }
+  }, true);
+})();
 
 function getNeighborActions(st, fromId, toId) {
   const from = st.territories[fromId];
@@ -595,9 +673,33 @@ function startSession(next, net = null) {
 
 const startGame = opts => startSession(new LocalSession(createGame(opts)));
 
+initPwa();
+
+const setTopMenuOpen = open => {
+  const bar = $('#topbar');
+  const toggle = $('#topMenuToggle');
+  if (!bar || !toggle) return;
+  bar.classList.toggle('menu-open', open);
+  toggle.setAttribute('aria-expanded', String(open));
+  toggle.textContent = open ? '×' : '☰';
+};
+$('#topMenuToggle')?.addEventListener('click', e => {
+  e.stopPropagation();
+  setTopMenuOpen(!$('#topbar').classList.contains('menu-open'));
+});
+$('#topActions')?.addEventListener('click', e => {
+  if (e.target.closest('button')) setTopMenuOpen(false);
+});
+document.addEventListener('pointerdown', e => {
+  if ($('#topbar')?.classList.contains('menu-open') && !e.target.closest?.('#topbar')) {
+    setTopMenuOpen(false);
+  }
+});
+
 const home = createHome({
   onLocal: () => showSetup(),
   onOnlineGame: (next, net) => startSession(next, net),
+  onRules: () => showHelp(),
   toast,
 });
 

@@ -2,16 +2,13 @@
 // Everything here is plain data + pure-ish functions (mutating the battle object passed in),
 // so the same code runs in the browser, a Cloudflare Durable Object or a host peer.
 
-import { UNITS, UNIT_KEYS } from './data.js';
+import { UNITS, UNIT_KEYS, COMBAT } from './data.js';
 import { rnd } from './rng.js';
 
 export const W = 8, H = 6, MAX_ROUNDS = 8;
 const TCOST = { p: 1, f: 2, h: 2 };
-const MATCH = {
-  i: { i: 1, c: 0.75, a: 1.5 },
-  c: { i: 1.5, c: 1, a: 0.75 },
-  a: { i: 0.75, c: 1.5, a: 1 },
-};
+const MATCH = COMBAT.matchup;
+const MODS = COMBAT.modifiers;
 const MIX = {
   plain:  { f: 0.08, h: 0.08, w: 0.02 },
   forest: { f: 0.32, h: 0.05, w: 0.03 },
@@ -21,7 +18,8 @@ const MIX = {
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const key = (x, y) => x + ',' + y;
 
-export const count = s => (s.hp > 0 ? Math.ceil(s.hp / 10 - 1e-9) : 0);
+export const unitHp = type => UNITS[type]?.hp ?? 10;
+export const count = s => (s.hp > 0 ? Math.ceil(s.hp / unitHp(s.type) - 1e-9) : 0);
 const live = (b, side) => b.stacks.filter(s => s.hp > 0 && (!side || s.side === side));
 export const stackAt = (b, x, y) => b.stacks.find(s => s.hp > 0 && s.x === x && s.y === y);
 export const getStack = (b, id) => b.stacks.find(s => s.id === id);
@@ -54,7 +52,7 @@ export function createBattle(o) {
         const [x, y] = POS[side][k];
         stacks.push({
           id: `${side}-${k}`, side, type: k,
-          hp: Math.max(1, r1(units[k] * 10 * mult)), n0: units[k],
+          hp: Math.max(1, r1(units[k] * unitHp(k) * mult)), n0: units[k],
           x, y, moved: false, attacked: false, moveDist: 0,
         });
       }
@@ -103,13 +101,14 @@ export function targetsFrom(b, s, x, y) {
 }
 
 export function calcDamage(b, att, ax, ay, def, counter = false) {
-  let d = count(att) * UNITS[att.type].atk * MATCH[att.type][def.type];
-  if (att.type === 'a' && dist(def, ax, ay) === 1) d *= 0.5;
-  if (b.tiles[ay][ax] === 'h') d *= 1.15;
-  if (b.tiles[def.y][def.x] === 'f') d *= 0.8;
-  if (def.side === 'D' && b.fortress) d *= 0.85;
-  if (!counter && att.type === 'c' && att.moveDist >= 3) d *= 1.25;
-  if (counter) d *= 0.5;
+  const mult = MATCH[att.type]?.[def.type] ?? 1;
+  let d = count(att) * UNITS[att.type].atk * mult;
+  if (att.type === 'a' && dist(def, ax, ay) === 1) d *= MODS.artilleryMeleeMult;
+  if (b.tiles[ay][ax] === 'h') d *= MODS.hillAtkMult;
+  if (b.tiles[def.y][def.x] === 'f') d *= MODS.forestDefMult;
+  if (def.side === 'D' && b.fortress) d *= MODS.fortressDefMult;
+  if (!counter && att.type === 'c' && att.moveDist >= MODS.cavalryChargeMinDist) d *= MODS.cavalryChargeMult;
+  if (counter) d *= MODS.counterMult;
   return d;
 }
 
@@ -145,12 +144,14 @@ export function attack(b, id, tid) {
   const d0 = dist(t, s.x, s.y);
   if (d0 > UNITS[s.type].range) return 'Target is out of range.';
   const before = count(t);
-  const dmg = r1(calcDamage(b, s, s.x, s.y, t) * (0.9 + 0.2 * rnd(b.rng)));
+  const spread = MODS.damageVariance;
+  const roll = () => (1 - spread / 2) + spread * rnd(b.rng);
+  const dmg = r1(calcDamage(b, s, s.x, s.y, t) * roll());
   hurt(t, dmg);
   say(b, `${label(b, s)} hits ${label(b, t)} for ${dmg} (${before - count(t)} lost).`);
   if (t.hp > 0 && d0 <= UNITS[t.type].range) {
     const sb = count(s);
-    const cd = r1(calcDamage(b, t, t.x, t.y, s, true) * (0.9 + 0.2 * rnd(b.rng)));
+    const cd = r1(calcDamage(b, t, t.x, t.y, s, true) * roll());
     hurt(s, cd);
     say(b, `${label(b, t)} strikes back for ${cd} (${sb - count(s)} lost).`);
   }
@@ -202,7 +203,7 @@ export function endTurn(b) {
 export function retreat(b) {
   if (b.result) return 'The battle is over.';
   if (b.turn !== 'A') return 'Only the attacker can retreat, on their turn.';
-  for (const s of live(b, 'A')) s.hp = Math.max(1, r1(s.hp * 0.9));
+  for (const s of live(b, 'A')) s.hp = Math.max(1, r1(s.hp * MODS.retreatKeepMult));
   b.result = { outcome: 'retreat' };
   say(b, 'The attackers retreat.');
   return null;

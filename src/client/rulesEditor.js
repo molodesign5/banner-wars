@@ -1,0 +1,605 @@
+// Lightweight admin UI for inspecting and editing src/shared/data/*.json files.
+
+const FILES = {
+  units: 'src/shared/data/units.json',
+  combat: 'src/shared/data/combat.json',
+  config: 'src/shared/data/config.json',
+  map: 'src/shared/data/map.json',
+};
+
+const TERRAINS = ['plain', 'forest', 'hill', 'river'];
+
+const state = {
+  tab: 'units',
+  data: { units: null, combat: null, config: null, map: null },
+  dirty: { units: false, combat: false, config: false, map: false },
+};
+
+const $ = sel => document.querySelector(sel);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+}[c]));
+
+function setStatus(msg, kind = '') {
+  const el = $('#status');
+  el.textContent = msg;
+  el.className = 're-status' + (kind ? ` ${kind}` : '');
+}
+
+function markDirty(tab, isDirty = true) {
+  state.dirty[tab] = isDirty;
+  const dot = $(`#dirty-${tab}`);
+  if (dot) dot.hidden = !isDirty;
+  if (tab === state.tab) syncRaw();
+}
+
+function syncRaw() {
+  const data = state.data[state.tab];
+  $('#raw-title').textContent = `Raw JSON — ${state.tab}.json`;
+  $('#raw-json').value = data ? JSON.stringify(data, null, 2) + '\n' : '';
+}
+
+function switchTab(tab) {
+  state.tab = tab;
+  document.querySelectorAll('.tab').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.tab === tab);
+  });
+  for (const key of Object.keys(FILES)) {
+    $(`#tab-${key}`).hidden = key !== tab;
+  }
+  syncRaw();
+}
+
+async function loadFile(tab) {
+  const res = await fetch(FILES[tab], { cache: 'no-store' });
+  if (!res.ok) throw new Error(`HTTP ${res.status} loading ${FILES[tab]}`);
+  state.data[tab] = await res.json();
+  markDirty(tab, false);
+  renderTab(tab);
+}
+
+async function loadAll() {
+  setStatus('Loading…');
+  try {
+    await Promise.all(Object.keys(FILES).map(loadFile));
+    syncRaw();
+    setStatus('Loaded all JSON files.', 'ok');
+  } catch (err) {
+    setStatus(err.message, 'err');
+  }
+}
+
+function renderTab(tab) {
+  if (tab === 'units') renderUnits();
+  else if (tab === 'combat') renderCombat();
+  else if (tab === 'config') renderConfig();
+  else if (tab === 'map') renderMap();
+}
+
+// ---------------------------------------------------------------------------------------------
+// Units tab
+// ---------------------------------------------------------------------------------------------
+function renderUnits() {
+  const container = $('#tab-units');
+  const units = state.data.units || {};
+  const rows = Object.entries(units).map(([key, u]) => `
+    <tr data-unit-key="${esc(key)}">
+      <td><input class="re-input key" data-field="key" value="${esc(key)}"></td>
+      <td><input class="re-input" data-field="name" value="${esc(u.name)}"></td>
+      <td><input class="re-input short" data-field="short" value="${esc(u.short)}"></td>
+      <td><input class="re-input num" type="number" step="1" data-field="cost" value="${esc(u.cost)}"></td>
+      <td><input class="re-input num" type="number" step="1" data-field="atk" value="${esc(u.atk)}"></td>
+      <td><input class="re-input num" type="number" step="1" min="1" data-field="hp" value="${esc(u.hp ?? 10)}"></td>
+      <td><input class="re-input num" type="number" step="1" data-field="move" value="${esc(u.move)}"></td>
+      <td><input class="re-input num" type="number" step="1" data-field="range" value="${esc(u.range)}"></td>
+      <td><button class="btn small" type="button" data-remove-unit="${esc(key)}">Remove</button></td>
+    </tr>
+  `).join('');
+
+  container.innerHTML = `
+    <div class="re-subhead">
+      <h2>Units</h2>
+      <button class="btn small" type="button" id="add-unit">+ Add unit</button>
+    </div>
+    <div class="re-table-wrap">
+      <table class="re-table">
+        <thead>
+          <tr><th>Key</th><th>Name</th><th>Short</th><th>Cost</th><th>Atk</th><th>HP</th><th>Move</th><th>Range</th><th></th></tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  `;
+
+  container.querySelector('#add-unit').addEventListener('click', () => {
+    let idx = 1;
+    while (units[`u${idx}`]) idx++;
+    units[`u${idx}`] = { name: 'New Unit', short: 'New', cost: 3, atk: 3, hp: 10, move: 2, range: 1 };
+    markDirty('units');
+    renderUnits();
+  });
+
+  container.querySelectorAll('[data-remove-unit]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      delete units[btn.dataset.removeUnit];
+      markDirty('units');
+      renderUnits();
+    });
+  });
+
+  container.querySelectorAll('tr[data-unit-key]').forEach(tr => {
+    const oldKey = tr.dataset.unitKey;
+    tr.querySelectorAll('input').forEach(inp => {
+      inp.addEventListener('change', () => {
+        const field = inp.dataset.field;
+        if (field === 'key') {
+          const newKey = inp.value.trim();
+          if (!newKey || newKey === oldKey) { inp.value = oldKey; return; }
+          if (units[newKey]) { setStatus(`Unit key "${newKey}" already exists.`, 'err'); inp.value = oldKey; return; }
+          const rebuilt = {};
+          for (const [k, v] of Object.entries(units)) {
+            rebuilt[k === oldKey ? newKey : k] = v;
+          }
+          state.data.units = rebuilt;
+          markDirty('units');
+          renderUnits();
+          return;
+        }
+        units[oldKey][field] = inp.type === 'number' ? Number(inp.value) : inp.value;
+        markDirty('units');
+      });
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Combat tab
+// ---------------------------------------------------------------------------------------------
+const COMBAT_MOD_FIELDS = [
+  ['hillAtkMult', 'Hill attack multiplier', 0.05],
+  ['forestDefMult', 'Forest defense multiplier', 0.05],
+  ['fortressDefMult', 'Fortress defense multiplier', 0.05],
+  ['counterMult', 'Counter-attack multiplier', 0.05],
+  ['artilleryMeleeMult', 'Artillery melee multiplier', 0.05],
+  ['cavalryChargeMult', 'Cavalry charge multiplier', 0.05],
+  ['cavalryChargeMinDist', 'Cavalry charge min distance', 1],
+  ['retreatKeepMult', 'Retreat HP kept multiplier', 0.05],
+  ['damageVariance', 'Damage variance (spread)', 0.05],
+];
+
+function renderCombat() {
+  const container = $('#tab-combat');
+  const combat = state.data.combat || { matchup: {}, modifiers: {} };
+  const unitKeys = Object.keys(state.data.units || combat.matchup || {});
+  const labelFor = k => state.data.units?.[k]?.name ? `${state.data.units[k].name} (${k})` : k;
+
+  const headerCols = unitKeys.map(dk => `<th>vs ${esc(labelFor(dk))}</th>`).join('');
+  const matrixRows = unitKeys.map(ak => {
+    const cells = unitKeys.map(dk => {
+      const val = combat.matchup[ak]?.[dk] ?? 1;
+      return `<td><input class="re-input num" type="number" step="0.05" min="0" data-match-a="${esc(ak)}" data-match-d="${esc(dk)}" value="${esc(val)}"></td>`;
+    }).join('');
+    return `<tr><td><b>${esc(labelFor(ak))}</b></td>${cells}</tr>`;
+  }).join('');
+
+  const modFields = COMBAT_MOD_FIELDS.map(([key, label, step]) => `
+    <label class="re-field">${esc(label)}
+      <input class="re-input" type="number" step="${step}" min="0" data-cmod="${esc(key)}" value="${esc(combat.modifiers?.[key] ?? '')}">
+    </label>
+  `).join('');
+
+  container.innerHTML = `
+    <div class="re-section">
+      <div>
+        <div class="re-subhead"><h2>Matchup matrix (attacker row vs defender column)</h2></div>
+        <div class="re-table-wrap">
+          <table class="re-table">
+            <thead><tr><th>Attacker \\ Defender</th>${headerCols}</tr></thead>
+            <tbody>${matrixRows}</tbody>
+          </table>
+        </div>
+      </div>
+
+      <div>
+        <div class="re-subhead"><h2>Combat modifiers</h2></div>
+        <div class="re-fields">${modFields}</div>
+      </div>
+    </div>
+  `;
+
+  container.querySelectorAll('[data-match-a]').forEach(inp => {
+    inp.addEventListener('change', () => {
+      const a = inp.dataset.matchA;
+      const d = inp.dataset.matchD;
+      combat.matchup[a] = combat.matchup[a] || {};
+      combat.matchup[a][d] = Number(inp.value);
+      markDirty('combat');
+    });
+  });
+
+  container.querySelectorAll('[data-cmod]').forEach(inp => {
+    inp.addEventListener('change', () => {
+      combat.modifiers[inp.dataset.cmod] = Number(inp.value);
+      markDirty('combat');
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Config tab
+// ---------------------------------------------------------------------------------------------
+const CAMPAIGN_FIELDS = [
+  ['startingGold', 'Starting gold', 1],
+  ['baseIncome', 'Base income per turn', 1],
+  ['catchupThreshold', 'Catch-up threshold (× avg)', 0.05],
+  ['catchupBonus', 'Catch-up gold bonus', 1],
+  ['defaultWinPct', 'Default win % (0–1)', 0.05],
+  ['defaultMaxRounds', 'Default max rounds', 1],
+  ['maxRecruitCount', 'Max recruit per action', 1],
+];
+
+function renderConfig() {
+  const container = $('#tab-config');
+  const c = state.data.config || {};
+  const camp = c.campaign || {};
+
+  const campaignFields = CAMPAIGN_FIELDS.map(([key, label, step]) => `
+    <label class="re-field">${esc(label)}
+      <input class="re-input" type="number" step="${step}" min="0" data-camp="${esc(key)}" value="${esc(camp[key] ?? '')}">
+    </label>
+  `).join('');
+
+  const colorRows = (c.playerColors || []).map((p, i) => `
+    <tr>
+      <td><input class="re-input" data-color-name="${i}" value="${esc(p.name)}"></td>
+      <td><span class="re-field-inline">
+        <input class="re-color" type="color" data-color-hex="${i}" value="${esc(p.hex)}">
+        <input class="re-input key" data-color-hex-text="${i}" value="${esc(p.hex)}">
+      </span></td>
+      <td><button class="btn small" type="button" data-remove-color="${i}">Remove</button></td>
+    </tr>
+  `).join('');
+
+  const eventRows = (c.events || []).map((ev, i) => `
+    <tr>
+      <td><input class="re-input key" data-ev-field="id" data-ev-idx="${i}" value="${esc(ev.id)}"></td>
+      <td><input class="re-input num" type="number" step="1" min="0" data-ev-field="weight" data-ev-idx="${i}" value="${esc(ev.weight)}"></td>
+      <td><input class="re-input" data-ev-field="title" data-ev-idx="${i}" value="${esc(ev.title)}"></td>
+      <td><button class="btn small" type="button" data-remove-ev="${i}">Remove</button></td>
+    </tr>
+  `).join('');
+
+  const terrainRows = Object.entries(c.terrainLabels || {}).map(([k, v]) => `
+    <tr>
+      <td><code>${esc(k)}</code></td>
+      <td><input class="re-input" data-terrain-label="${esc(k)}" value="${esc(v)}"></td>
+    </tr>
+  `).join('');
+
+  container.innerHTML = `
+    <div class="re-section">
+      <div>
+        <div class="re-subhead"><h2>Core settings</h2></div>
+        <div class="re-fields">
+          <label class="re-field">Map width <input class="re-input" type="number" data-cfg="mapWidth" value="${esc(c.mapWidth)}"></label>
+          <label class="re-field">Map height <input class="re-input" type="number" data-cfg="mapHeight" value="${esc(c.mapHeight)}"></label>
+          <label class="re-field">Max garrison <input class="re-input" type="number" data-cfg="maxGarrison" value="${esc(c.maxGarrison)}"></label>
+          <label class="re-field">Event chance (0–1) <input class="re-input" type="number" step="0.05" min="0" max="1" data-cfg="eventChance" value="${esc(c.eventChance)}"></label>
+          <label class="re-field">Neutral color
+            <span class="re-field-inline">
+              <input class="re-color" type="color" id="cfg-neutral-color" value="${esc(c.neutralColor)}">
+              <input class="re-input key" id="cfg-neutral-text" value="${esc(c.neutralColor)}">
+            </span>
+          </label>
+        </div>
+      </div>
+
+      <div>
+        <div class="re-subhead"><h2>Campaign settings</h2></div>
+        <div class="re-fields">${campaignFields}</div>
+      </div>
+
+      <div>
+        <div class="re-subhead">
+          <h2>Player colors</h2>
+          <button class="btn small" type="button" id="add-color">+ Add color</button>
+        </div>
+        <div class="re-table-wrap">
+          <table class="re-table">
+            <thead><tr><th>Name</th><th>Hex</th><th></th></tr></thead>
+            <tbody>${colorRows}</tbody>
+          </table>
+        </div>
+      </div>
+
+      <div>
+        <div class="re-subhead">
+          <h2>Events</h2>
+          <button class="btn small" type="button" id="add-ev">+ Add event</button>
+        </div>
+        <div class="re-table-wrap">
+          <table class="re-table">
+            <thead><tr><th>ID</th><th>Weight</th><th>Title</th><th></th></tr></thead>
+            <tbody>${eventRows}</tbody>
+          </table>
+        </div>
+      </div>
+
+      <div>
+        <div class="re-subhead"><h2>Terrain labels</h2></div>
+        <div class="re-table-wrap">
+          <table class="re-table">
+            <thead><tr><th>Key</th><th>Label</th></tr></thead>
+            <tbody>${terrainRows}</tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+
+  container.querySelectorAll('[data-cfg]').forEach(inp => {
+    inp.addEventListener('change', () => {
+      c[inp.dataset.cfg] = Number(inp.value);
+      markDirty('config');
+    });
+  });
+
+  container.querySelectorAll('[data-camp]').forEach(inp => {
+    inp.addEventListener('change', () => {
+      c.campaign = c.campaign || {};
+      c.campaign[inp.dataset.camp] = Number(inp.value);
+      markDirty('config');
+    });
+  });
+
+  const neutralColor = container.querySelector('#cfg-neutral-color');
+  const neutralText = container.querySelector('#cfg-neutral-text');
+  neutralColor.addEventListener('input', () => {
+    c.neutralColor = neutralColor.value;
+    neutralText.value = neutralColor.value;
+    markDirty('config');
+  });
+  neutralText.addEventListener('change', () => {
+    c.neutralColor = neutralText.value.trim();
+    if (/^#[0-9a-f]{6}$/i.test(c.neutralColor)) neutralColor.value = c.neutralColor;
+    markDirty('config');
+  });
+
+  container.querySelector('#add-color').addEventListener('click', () => {
+    c.playerColors.push({ name: 'New', hex: '#888888' });
+    markDirty('config');
+    renderConfig();
+  });
+  container.querySelectorAll('[data-remove-color]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      c.playerColors.splice(Number(btn.dataset.removeColor), 1);
+      markDirty('config');
+      renderConfig();
+    });
+  });
+  container.querySelectorAll('[data-color-name]').forEach(inp => {
+    inp.addEventListener('change', () => {
+      c.playerColors[Number(inp.dataset.colorName)].name = inp.value;
+      markDirty('config');
+    });
+  });
+  container.querySelectorAll('[data-color-hex]').forEach(inp => {
+    inp.addEventListener('input', () => {
+      const i = Number(inp.dataset.colorHex);
+      c.playerColors[i].hex = inp.value;
+      container.querySelector(`[data-color-hex-text="${i}"]`).value = inp.value;
+      markDirty('config');
+    });
+  });
+  container.querySelectorAll('[data-color-hex-text]').forEach(inp => {
+    inp.addEventListener('change', () => {
+      const i = Number(inp.dataset.colorHexText);
+      c.playerColors[i].hex = inp.value.trim();
+      if (/^#[0-9a-f]{6}$/i.test(c.playerColors[i].hex)) {
+        container.querySelector(`[data-color-hex="${i}"]`).value = c.playerColors[i].hex;
+      }
+      markDirty('config');
+    });
+  });
+
+  container.querySelector('#add-ev').addEventListener('click', () => {
+    c.events.push({ id: 'new_event', weight: 1, title: 'New Event' });
+    markDirty('config');
+    renderConfig();
+  });
+  container.querySelectorAll('[data-remove-ev]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      c.events.splice(Number(btn.dataset.removeEv), 1);
+      markDirty('config');
+      renderConfig();
+    });
+  });
+  container.querySelectorAll('[data-ev-field]').forEach(inp => {
+    inp.addEventListener('change', () => {
+      const ev = c.events[Number(inp.dataset.evIdx)];
+      ev[inp.dataset.evField] = inp.type === 'number' ? Number(inp.value) : inp.value;
+      markDirty('config');
+    });
+  });
+
+  container.querySelectorAll('[data-terrain-label]').forEach(inp => {
+    inp.addEventListener('change', () => {
+      c.terrainLabels[inp.dataset.terrainLabel] = inp.value;
+      markDirty('config');
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Map tab
+// ---------------------------------------------------------------------------------------------
+function renderMap() {
+  const container = $('#tab-map');
+  const m = state.data.map || { regions: [], territories: [] };
+  const regionOpts = selected => (m.regions || [])
+    .map(r => `<option value="${esc(r.id)}" ${r.id === selected ? 'selected' : ''}>${esc(r.name)}</option>`)
+    .join('');
+  const terrainOpts = selected => TERRAINS
+    .map(t => `<option value="${t}" ${t === selected ? 'selected' : ''}>${t}</option>`)
+    .join('');
+
+  const regionRows = (m.regions || []).map((r, i) => `
+    <tr>
+      <td><input class="re-input key" data-reg-field="id" data-reg-idx="${i}" value="${esc(r.id)}"></td>
+      <td><input class="re-input" data-reg-field="name" data-reg-idx="${i}" value="${esc(r.name)}"></td>
+      <td><input class="re-input num" type="number" step="1" data-reg-field="bonus" data-reg-idx="${i}" value="${esc(r.bonus)}"></td>
+      <td><button class="btn small" type="button" data-remove-reg="${i}">Remove</button></td>
+    </tr>
+  `).join('');
+
+  const territoryRows = (m.territories || []).map((t, i) => `
+    <tr>
+      <td><input class="re-input short" data-ter-field="id" data-ter-idx="${i}" value="${esc(t.id)}"></td>
+      <td><input class="re-input" data-ter-field="name" data-ter-idx="${i}" value="${esc(t.name)}"></td>
+      <td><input class="re-input num" type="number" step="1" data-ter-field="x" data-ter-idx="${i}" value="${esc(t.x)}"></td>
+      <td><input class="re-input num" type="number" step="1" data-ter-field="y" data-ter-idx="${i}" value="${esc(t.y)}"></td>
+      <td><select class="re-select" data-ter-field="terrain" data-ter-idx="${i}">${terrainOpts(t.terrain)}</select></td>
+      <td><input class="re-input num" type="number" step="1" min="0" data-ter-field="income" data-ter-idx="${i}" value="${esc(t.income)}"></td>
+      <td><select class="re-select" data-ter-field="region" data-ter-idx="${i}">${regionOpts(t.region)}</select></td>
+      <td style="text-align:center"><input type="checkbox" data-ter-field="fortress" data-ter-idx="${i}" ${t.fortress ? 'checked' : ''}></td>
+      <td style="text-align:center"><input type="checkbox" data-ter-field="railway" data-ter-idx="${i}" ${t.railway ? 'checked' : ''}></td>
+      <td><button class="btn small" type="button" data-remove-ter="${i}">Remove</button></td>
+    </tr>
+  `).join('');
+
+  container.innerHTML = `
+    <div class="re-section">
+      <div>
+        <div class="re-subhead">
+          <h2>Regions</h2>
+          <button class="btn small" type="button" id="add-reg">+ Add region</button>
+        </div>
+        <div class="re-table-wrap">
+          <table class="re-table">
+            <thead><tr><th>ID</th><th>Name</th><th>Bonus</th><th></th></tr></thead>
+            <tbody>${regionRows}</tbody>
+          </table>
+        </div>
+      </div>
+
+      <div>
+        <div class="re-subhead">
+          <h2>Territories (${(m.territories || []).length})</h2>
+          <button class="btn small" type="button" id="add-ter">+ Add territory</button>
+        </div>
+        <div class="re-table-wrap">
+          <table class="re-table">
+            <thead><tr><th>ID</th><th>Name</th><th>X</th><th>Y</th><th>Terrain</th><th>Income</th><th>Region</th><th>Fort</th><th>Rail</th><th></th></tr></thead>
+            <tbody>${territoryRows}</tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+
+  container.querySelector('#add-reg').addEventListener('click', () => {
+    m.regions.push({ id: `reg_${m.regions.length + 1}`, name: 'New Region', bonus: 2 });
+    markDirty('map');
+    renderMap();
+  });
+  container.querySelectorAll('[data-remove-reg]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      m.regions.splice(Number(btn.dataset.removeReg), 1);
+      markDirty('map');
+      renderMap();
+    });
+  });
+  container.querySelectorAll('[data-reg-field]').forEach(inp => {
+    inp.addEventListener('change', () => {
+      const r = m.regions[Number(inp.dataset.regIdx)];
+      r[inp.dataset.regField] = inp.type === 'number' ? Number(inp.value) : inp.value;
+      markDirty('map');
+      if (inp.dataset.regField === 'name' || inp.dataset.regField === 'id') renderMap();
+    });
+  });
+
+  container.querySelector('#add-ter').addEventListener('click', () => {
+    const nextNum = String(m.territories.length + 1).padStart(2, '0');
+    m.territories.push({
+      id: `T${nextNum}`,
+      name: 'New Territory',
+      x: 480,
+      y: 300,
+      terrain: 'plain',
+      income: 1,
+      region: m.regions[0]?.id ?? 'frost',
+      fortress: false,
+      railway: false,
+    });
+    markDirty('map');
+    renderMap();
+  });
+  container.querySelectorAll('[data-remove-ter]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      m.territories.splice(Number(btn.dataset.removeTer), 1);
+      markDirty('map');
+      renderMap();
+    });
+  });
+  container.querySelectorAll('[data-ter-field]').forEach(inp => {
+    inp.addEventListener('change', () => {
+      const t = m.territories[Number(inp.dataset.terIdx)];
+      const f = inp.dataset.terField;
+      t[f] = inp.type === 'checkbox' ? inp.checked : inp.type === 'number' ? Number(inp.value) : inp.value;
+      markDirty('map');
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Wiring
+// ---------------------------------------------------------------------------------------------
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+});
+
+$('#btn-reload').addEventListener('click', async () => {
+  try {
+    await loadFile(state.tab);
+    setStatus(`Reloaded ${state.tab}.json from disk.`, 'ok');
+  } catch (err) {
+    setStatus(err.message, 'err');
+  }
+});
+
+$('#btn-copy').addEventListener('click', async () => {
+  const text = $('#raw-json').value;
+  try {
+    await navigator.clipboard.writeText(text);
+    setStatus(`Copied ${state.tab}.json to clipboard.`, 'ok');
+  } catch {
+    $('#raw-json').select();
+    setStatus('Select and copy from the Raw JSON box (clipboard blocked).', 'err');
+  }
+});
+
+$('#btn-download').addEventListener('click', () => {
+  const text = JSON.stringify(state.data[state.tab], null, 2) + '\n';
+  const blob = new Blob([text], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${state.tab}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  setStatus(`Downloaded ${state.tab}.json.`, 'ok');
+});
+
+$('#btn-apply-raw').addEventListener('click', () => {
+  try {
+    const parsed = JSON.parse($('#raw-json').value);
+    state.data[state.tab] = parsed;
+    markDirty(state.tab);
+    renderTab(state.tab);
+    setStatus(`Applied raw JSON to ${state.tab}.json.`, 'ok');
+  } catch (err) {
+    setStatus(`Invalid JSON: ${err.message}`, 'err');
+  }
+});
+
+loadAll();

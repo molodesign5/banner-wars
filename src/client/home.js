@@ -14,7 +14,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const load = (store, key) => { try { return globalThis[store].getItem(key); } catch { return null; } };
 const save = (store, key, v) => { try { globalThis[store].setItem(key, v); } catch { /* private mode */ } };
 
-export function createHome({ onLocal, onOnlineGame, toast }) {
+export function createHome({ onLocal, onOnlineGame, onRules, toast }) {
   let api = null, identity = null;
   let conn = null;          // the room we are in (waiting or playing)
   let listings = [], poll = null, busy = false;
@@ -208,6 +208,7 @@ export function createHome({ onLocal, onOnlineGame, toast }) {
   fillAi();
   $('#netName').value = load('localStorage', 'bw:name') || '';
   $('#netPlayers').addEventListener('change', fillAi);
+  $('#homeRules')?.addEventListener('click', () => onRules?.());
   $('#homeLocal').addEventListener('click', () => { hide(); onLocal(); });
   $('#homeOnline').addEventListener('click', () => panel('lobby'));
   $('[data-home="choose"]').addEventListener('click', () => panel('choose'));

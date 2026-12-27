@@ -8,6 +8,6 @@ const out = resolve(root, 'dist');
 
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
-for (const p of ['index.html', 'sandbox.html', 'css', 'src']) {
+for (const p of ['index.html', 'sandbox.html', 'rules.html', 'manifest.webmanifest', 'sw.js', 'css', 'src']) {
   await cp(resolve(root, p), resolve(out, p), { recursive: true });
 }
