@@ -4,6 +4,9 @@ import { TERRITORIES, MAP_W, MAP_H, NEUTRAL_COLOR } from '../shared/data.js';
 import { total, movable, peekTileTemplate } from '../shared/rules.js';
 import { drawBox, drawTile } from './drawHelpers.js';
 import { axialToPixel, hexKey, openPlacementSlots, pixelToAxial } from '../shared/hex.js';
+import { createCamera } from './camera.js';
+
+const BADGE_R = 13;
 
 const MAP_TERRAIN_SPRITE = {
   plain: 'meadow',
@@ -73,28 +76,46 @@ export class MapView {
     this.lastState = null;
     this.lastUi = null;
     this.pendingRot = 0;
+    this.pendingSlot = null;
+    this.actionBadges = [];
 
     this.unsubSprites = sprites?.subscribe(() => {
       if (this.lastState && this.lastUi) this.render(this.lastState, this.lastUi);
     }) ?? null;
 
+    this.camera = createCamera(canvas, () => {
+      if (this.lastState && this.lastUi) this.render(this.lastState, this.lastUi);
+    });
+
     const pick = (ev) => {
+      const action = this.actionAtEvent(ev);
+      if (action) return { id: null, slot: null, action };
+
       const { q, r } = this.hexAtEvent(ev);
       const hit = this.hexes.find((h) => h.q === q && h.r === r) ?? null;
       const id = hit ? hit.id : null;
       const slot = !hit && this.placingTile && this.isOpenSlot(q, r) ? { q, r } : null;
-      return { id, slot };
+      return { id, slot, action: null };
     };
 
     canvas.addEventListener('click', (ev) => {
-      const { id, slot } = pick(ev);
-      onClick(id, slot);
+      if (this.camera.consumeDrag()) return;
+      const { id, slot, action } = pick(ev);
+      onClick(id, slot, action);
     });
     canvas.addEventListener('mousemove', (ev) => {
-      const { id, slot } = pick(ev);
-      onHover(id, ev, slot);
+      const { id, slot, action } = pick(ev);
+      if (canvas.style.cursor !== 'grabbing') {
+        canvas.style.cursor = action ? 'pointer' : '';
+      }
+      onHover(id, ev, slot, action);
     });
-    canvas.addEventListener('mouseleave', () => onLeave());
+    canvas.addEventListener('mouseleave', () => {
+      if (canvas.style.cursor !== 'grabbing') {
+        canvas.style.cursor = '';
+      }
+      onLeave();
+    });
     canvas.addEventListener('contextmenu', (ev) => {
       ev.preventDefault();
       onClick(null, null);
@@ -103,6 +124,7 @@ export class MapView {
 
   destroy() {
     this.unsubSprites?.();
+    this.camera.destroy();
   }
 
   syncHexes(st) {
@@ -116,10 +138,19 @@ export class MapView {
   }
 
   hexAtEvent(ev) {
+    const { x, y } = this.camera.screenToWorld(ev);
+    return pixelToAxial(x, y, HEX_R, ORIGIN_X, ORIGIN_Y);
+  }
+
+  actionAtEvent(ev) {
+    const { x, y } = this.camera.screenToWorld(ev);
     const rect = this.canvas.getBoundingClientRect();
-    const mx = (ev.clientX - rect.left) * (this.canvas.width / rect.width);
-    const my = (ev.clientY - rect.top) * (this.canvas.height / rect.height);
-    return pixelToAxial(mx, my, HEX_R, ORIGIN_X, ORIGIN_Y);
+    const cssToCanvas = this.canvas.width / rect.width;
+    const minWorldHit = 22 * cssToCanvas / this.camera.state.zoom;
+    return (this.actionBadges ?? []).find((b) => {
+      const hitR = Math.max(b.r + 4, minWorldHit);
+      return Math.hypot(x - b.x, y - b.y) <= hitR;
+    }) ?? null;
   }
 
   territoryAtEvent(ev) {
@@ -140,6 +171,10 @@ export class MapView {
 
     const ctx = this.ctx;
     this.drawSea(ctx);
+
+    ctx.save();
+    this.camera.apply(ctx);
+
     if (this.placingTile) {
       drawPlacementSlots(ctx, this.hexes, this.hoverSlot);
     }
@@ -148,6 +183,30 @@ export class MapView {
     }
     for (const h of this.hexes) {
       this.drawTerritory(ctx, st, h, ui);
+    }
+
+    this.actionBadges = this.computeActionBadges(ui);
+    this.drawActionBadges(ctx, this.actionBadges);
+    ctx.restore();
+  }
+
+  drawActionBadges(ctx, badges) {
+    for (const b of badges) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.fillStyle = b.color;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#18140f';
+      ctx.stroke();
+
+      ctx.fillStyle = '#fff';
+      ctx.font = '700 13px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(b.icon, b.x, b.y + 0.5);
+      ctx.restore();
     }
   }
 
@@ -348,4 +407,37 @@ export class MapView {
 
     ctx.restore();
   }
+
+  computeActionBadges(ui) {
+    const badges = [];
+    if (!ui?.selected || !ui.neighborActions?.size) return badges;
+    const from = this.hexById[ui.selected];
+    if (!from) return badges;
+
+    for (const [toId, actions] of ui.neighborActions.entries()) {
+      const to = this.hexById[toId];
+      if (!to || !actions.length) continue;
+
+      const mx = (from.x + to.x) * 0.5;
+      const my = (from.y + to.y) * 0.5;
+      const dx = to.x - from.x;
+      const dy = to.y - from.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const tx = -dy / len;
+      const ty = dx / len;
+      const spacing = BADGE_R * 2 + 4;
+
+      actions.forEach((action, idx) => {
+        const offset = (idx - (actions.length - 1) / 2) * spacing;
+        badges.push({
+          ...action,
+          x: mx + tx * offset,
+          y: my + ty * offset,
+          r: BADGE_R,
+        });
+      });
+    }
+    return badges;
+  }
+
 }

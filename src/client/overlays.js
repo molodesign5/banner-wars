@@ -17,21 +17,34 @@ const BATTLE_HTML = `
         <button class="btn" id="bRetreat">Retreat</button>
         <button class="btn" id="bAuto">Auto-resolve</button>
       </div>
-      <div id="bLog"></div>
+      <details id="bLogDetails">
+        <summary>Battle log</summary>
+        <div id="bLog"></div>
+      </details>
     </div>
   </div>
+  <section id="bResult" class="battle-result" hidden aria-live="polite">
+    <h2 id="bResultTitle">Battle result</h2>
+    <p id="bResultSummary"></p>
+    <p id="bResultDefender"></p>
+    <p id="bResultLand"></p>
+    <div id="bResultArmies"></div>
+    <button class="btn primary" id="bResultClose">Close</button>
+  </section>
 </div>`;
 
 const MINI_HTML = `
 <div id="miniOverlay" class="overlay" hidden>
   <div class="mini-wrap">
     <h2 id="miniTitle"></h2>
-    <canvas id="miniCanvas" width="720" height="360"></canvas>
-    <div id="miniKeys" class="hint"></div>
-    <div class="touch">
-      <button class="btn big" id="miniJump" tabindex="-1">Jump</button>
-      <button class="btn big" id="miniAttack" tabindex="-1">Attack</button>
+    <div class="mini-stage">
+      <canvas id="miniCanvas" width="720" height="360"></canvas>
+      <div class="touch">
+        <button class="btn big" id="miniJump" tabindex="-1">Jump</button>
+        <button class="btn big" id="miniAttack" tabindex="-1">Attack</button>
+      </div>
     </div>
+    <div id="miniKeys" class="hint"></div>
   </div>
 </div>`;
 

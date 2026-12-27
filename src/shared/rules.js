@@ -15,6 +15,7 @@ export { DRAW_POOL, peekTileTemplate, generateHexMap } from './tiles.js';
 import { rollEvent } from './events.js';
 export { EFFECTS, rollEvent } from './events.js'
 import { createCombatFlow } from './combatFlow.js';
+import { deriveHexAdjacency } from './hex.js';
 
 export const NEUTRAL = -1;
 export const ADJ = GRID.adj;
@@ -27,7 +28,7 @@ export const unitCost = (st, k) => Math.max(1, UNITS[k].cost - st.modifiers.disc
 const zero = () => ({ i: 0, c: 0, a: 0 });
 const pn = (st, id) => (id < 0 ? 'Neutral forces' : st.players[id].name);
 const meta = (st, id) => (st?.territories?.[id]?.name ? st.territories[id] : TB[id]);
-const neighborsOf = (st, id) => st.adj?.[id] ?? ADJ[id] ?? [];
+const neighborsOf = (st, id) => (st.adj?.[id] ?? ADJ[id] ?? []).map(String);
 const tn = (st, id) => meta(st, id)?.name ?? id;
 function log(st, msg) { st.log.push(msg); if (st.log.length > 120) st.log.shift(); }
 
@@ -95,9 +96,14 @@ export function createGame({
   if (resolvedMapMode === 'hex') {
     generateHexMap(st, 24, seed);
   } else {
-    for (const t of TERRITORIES) {
-      st.territories[t.id] = { owner: NEUTRAL, units: zero(), locked: zero() };
-    }
+    TERRITORIES.forEach((t, idx) => {
+      const col = (idx % 6) - 2;
+      const row = Math.floor(idx / 6) - 1;
+      const q = t.q !== undefined ? t.q : col - Math.floor(row / 2);
+      const r = t.r !== undefined ? t.r : row;
+      st.territories[t.id] = { owner: NEUTRAL, units: zero(), locked: zero(), q, r };
+    });
+    st.adj = deriveHexAdjacency(st.territories);
   }
 
   const ids = shuffle(st.rng, Object.keys(st.territories));
@@ -132,6 +138,7 @@ export function controllerOf(st) {
   if (st.phase === 'main') return st.current;
   if (st.phase === 'minigame') return st.pendingMinigame.player;
   if (st.phase === 'battle') return st.battle.turn === 'A' ? st.battle.attackerId : st.battle.defenderId;
+  if (st.phase === 'battleResult') return st.battle.attackerId;
   return null;
 }
 
@@ -306,7 +313,9 @@ export function applyAction(state, action) {
 }
 
 function handle(st, a) {
-  if (a.by !== controllerOf(st)) return 'It is not your turn.';
+  if (st.phase === 'battleResult') {
+    if (a.type !== 'BATTLE_RESULT_CLOSE' || ![st.battle.attackerId, st.battle.defenderId].includes(a.by)) return 'It is not your turn.';
+  } else if (a.by !== controllerOf(st)) return 'It is not your turn.';
   switch (a.type) {
     case 'RECRUIT': return doRecruit(st, a);
     case 'MOVE': return doMove(st, a, false);
@@ -320,7 +329,7 @@ function handle(st, a) {
     case 'MINIGAME_RESULT': return doMinigame(st, a, false);
     case 'MINIGAME_SKIP': return doMinigame(st, a, true);
     case 'BATTLE_MOVE': case 'BATTLE_ATTACK': case 'BATTLE_HOLD':
-    case 'BATTLE_END_TURN': case 'BATTLE_RETREAT': case 'BATTLE_AUTO':
+    case 'BATTLE_END_TURN': case 'BATTLE_RETREAT': case 'BATTLE_AUTO': case 'BATTLE_RESULT_CLOSE':
       return doBattle(st, a);
     case 'PLACE_TILE':
       return applyPlaceTile(st, a);
@@ -361,7 +370,7 @@ function doMove(st, a, isAttack) {
   const F = st.territories[a.from], T = st.territories[a.to];
   if (!F || !T) return 'Unknown territory.';
   if (F.owner !== me) return 'The source territory is not yours.';
-  if (!neighborsOf(st, a.from).includes(a.to)) return 'Those territories are not adjacent.';
+  if (!neighborsOf(st, a.from).includes(String(a.to))) return 'Those territories are not adjacent.';
   if (isAttack && T.owner === me) return 'You cannot attack your own territory.';
   if (!isAttack && T.owner !== me) return 'The destination is not yours.';
   const u = cleanUnits(a.units);

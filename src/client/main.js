@@ -90,8 +90,8 @@ const humanMain = st => st && st.phase === 'main' && isMine(st, st.current);
 const map = new MapView(
   $('#map'),
   {
-    onClick: (id, slot) => onMapClick(id, slot),
-    onHover: (id, ev, slot) => onMapHover(id, ev, slot),
+    onClick: (id, slot, action) => onMapClick(id, slot, action),
+    onHover: (id, ev, slot, action) => onMapHover(id, ev, slot, action),
     onLeave: () => {
       ui.hover = null;
       map.hoverSlot = null;
@@ -103,14 +103,74 @@ const map = new MapView(
 );
 const battleView = new BattleView($('#battleOverlay'), { dispatch: doDispatch }, sprites);
 
+$('#zoomIn').addEventListener('click', () => map.camera.zoomIn());
+$('#zoomOut').addEventListener('click', () => map.camera.zoomOut());
+$('#zoomReset').addEventListener('click', () => map.camera.reset());
+$('#rotateTile').addEventListener('click', () => {
+  if (!map.pendingSlot || !map.placingTile) return;
+  pendingRot = (pendingRot + 1) % 6;
+  map.pendingRot = pendingRot;
+  renderMap();
+});
+$('#cancelTile').addEventListener('click', () => {
+  map.pendingSlot = null;
+  map.hoverSlot = null;
+  pendingRot = 0;
+  renderMap();
+});
+$('#placeTile').addEventListener('click', () => {
+  const st = session?.state, slot = map.pendingSlot;
+  if (!slot || !humanMain(st) || !map.placingTile) return;
+  const r = doDispatch({ type: 'PLACE_TILE', by: st.current, q: slot.q, r: slot.r, rot: pendingRot });
+  if (r.ok) {
+    pendingRot = 0;
+    map.pendingSlot = null;
+    map.hoverSlot = null;
+    renderMap();
+  }
+});
+
+$('#sideToggle').addEventListener('click', () => {
+  const side = $('#side');
+  const expanded = side.classList.toggle('expanded');
+  $('#sideToggle').setAttribute('aria-expanded', String(expanded));
+  $('#sideToggle').textContent = expanded ? 'Hide game details' : 'Game details';
+});
+
+function getNeighborActions(st, fromId, toId) {
+  const from = st.territories[fromId];
+  const to = st.territories[toId];
+  const actions = [];
+
+  if (to.owner === st.current) {
+    actions.push({ id: 'MOVE', label: 'Move', icon: '➜', color: '#5ec27e', from: fromId, to: toId });
+  } else {
+    actions.push({ id: 'ATTACK', label: 'Attack', icon: '⚔', color: '#e05246', from: fromId, to: toId });
+  }
+
+  // Future actions plug in here without changing MapView:
+  // if (to.fortress && to.owner !== st.current) {
+  //   actions.push({ id: 'RAID', label: 'Raid', icon: '⚑', color: '#f4c658', from: fromId, to: toId });
+  // }
+
+  return actions;
+}
+
 function mapUi() {
   const st = session.state;
-  const o = { selected: ui.selected, hover: ui.hover, moveTargets: new Set(), attackTargets: new Set(), showMovable: humanMain(st) };
+  const o = {
+    selected: ui.selected,
+    hover: ui.hover,
+    neighborActions: new Map(),
+    showMovable: humanMain(st),
+  };
+
   if (humanMain(st) && ui.selected) {
     const s = st.territories[ui.selected];
     if (s.owner === st.current && total(movable(s)) > 0 && total(s.units) > 1) {
       for (const nb of neighborsOf(st, ui.selected)) {
-        (st.territories[nb].owner === st.current ? o.moveTargets : o.attackTargets).add(nb);
+        const list = getNeighborActions(st, ui.selected, nb);
+        if (list.length) o.neighborActions.set(nb, list);
       }
     }
   }
@@ -123,11 +183,13 @@ function renderMap() {
   const canPlaceHex = humanMain(st) && st.settings?.mapMode === 'hex' && !st.tilePlacedThisTurn;
   map.placingTile = Boolean(canPlaceHex);
   map.pendingRot = pendingRot;
-  if (!canPlaceHex) map.hoverSlot = null;
+  if (!canPlaceHex) { map.hoverSlot = null; map.pendingSlot = null; }
+  $('#placementTools').hidden = !canPlaceHex || !map.pendingSlot;
+  if (map.pendingSlot) map.hoverSlot = map.pendingSlot;
   map.render(st, mapUi());
 }
 
-function onMapHover(id, ev, slot = null) {
+function onMapHover(id, ev, slot = null, action = null) {
   const tip = $('#tooltip');
   const prevSlot = map.hoverSlot;
   const slotChanged =
@@ -136,9 +198,19 @@ function onMapHover(id, ev, slot = null) {
 
   if (id !== ui.hover || slotChanged) {
     ui.hover = id;
-    map.hoverSlot = slot;
+    map.hoverSlot = map.pendingSlot ?? slot;
     renderMap();
   }
+
+  if (action && session) {
+    const target = tileMeta(session.state, action.to);
+    tip.innerHTML = `<b>${esc(action.label)}</b> ${esc(target.name)}`;
+    tip.hidden = false;
+    tip.style.left = Math.min(window.innerWidth - 250, ev.clientX + 16) + 'px';
+    tip.style.top = (ev.clientY + 16) + 'px';
+    return;
+  }
+
   if (!id || !session) { tip.hidden = true; return; }
 
   const st = session.state;
@@ -155,18 +227,30 @@ function onMapHover(id, ev, slot = null) {
   tip.style.top = (ev.clientY + 16) + 'px';
 }
 
-function onMapClick(id, slot = null) {
+
+function onMapClick(id, slot = null, action = null) {
   const st = session && session.state;
   if (!humanMain(st)) {
     if (online) { ui.selected = id; renderAll(); } // inspect while others play
     return;
   }
+  if (action) {
+    openMoveDialog(action.from, action.to, action);
+    return;
+  }
   if (!id) {
     if (slot && map.placingTile) {
+      if (window.matchMedia('(hover: none)').matches) {
+        map.pendingSlot = slot;
+        map.hoverSlot = slot;
+        renderMap();
+        return;
+      }
       const r = doDispatch({ type: 'PLACE_TILE', by: st.current, q: slot.q, r: slot.r, rot: pendingRot });
       if (r.ok) {
         pendingRot = 0;
         map.pendingRot = 0;
+        map.pendingSlot = null;
         map.hoverSlot = null;
       }
       return;
@@ -175,12 +259,7 @@ function onMapClick(id, slot = null) {
     renderAll();
     return;
   }
-  const me = st.current;
-  const from = ui.selected;
-  if (from && from !== id && st.territories[from].owner === me && neighborsOf(st, from).includes(id)) {
-    openMoveDialog(from, id);
-    return;
-  }
+  map.pendingSlot = null;
   ui.selected = id;
   renderAll();
 }
@@ -215,9 +294,14 @@ function renderTurn(st) {
   }
   const mine = humanMain(st);
   const inc = computeIncome(st, p.id).total;
+  const selected = ui.selected && st.territories[ui.selected] ? st.territories[ui.selected] : null;
+  const selectedName = selected
+    ? `${tileMeta(st, ui.selected).name} \u2022 ${selected.owner >= 0 ? st.players[selected.owner].name : 'Neutral'} \u2022 ${fmtUnits(selected.units)}`
+    : 'No tile selected';
   $('#turnBox').innerHTML = `
     <div class="turn-title"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}\u2019s turn</div>
     <div class="sub">Round ${st.round} of ${st.settings.maxRounds} \u2022 ${p.gold} gold \u2022 income ${inc}/turn \u2022 win at ${Math.ceil(TERRITORIES.length * st.settings.winPct)} territories</div>
+    <div class="selected-summary">${esc(selectedName)}</div>
     <div class="chips">${chips.join('')}</div>
     <button class="btn primary" data-act="end" ${mine ? '' : 'disabled'}>End turn</button>`;
 }
@@ -290,6 +374,9 @@ function renderOverlays(st) {
       colors: { A: st.players[b.attackerId].color, D: b.defenderId >= 0 ? st.players[b.defenderId].color : NEUTRAL_COLOR },
       territoryName: tileMeta(st, b.territory).name,
     });
+  } else if (st.phase === 'battleResult') {
+    const b = st.battle, ctrl = controllerOf(st);
+    battleView.showResult(b, { ctrl, colors: { A: st.players[b.attackerId].color, D: b.defenderId >= 0 ? st.players[b.defenderId].color : NEUTRAL_COLOR }, territoryName: tileMeta(st, b.territory).name });
   } else battleView.hide();
 }
 
@@ -370,10 +457,12 @@ async function promptMinigame(st) {
 // ------------------------------------------------------------------------------------------------
 // Move / attack dialog
 // ------------------------------------------------------------------------------------------------
-function openMoveDialog(from, to) {
+function openMoveDialog(from, to, action = null) {
   const st = session.state, me = st.current;
   const F = st.territories[from], T = st.territories[to];
   const attack = T.owner !== me;
+  const actionType = action?.id ?? (attack ? 'ATTACK' : 'MOVE');
+  const actionLabel = action?.label ?? (attack ? 'Attack' : 'Move');
   const mv = movable(F);
   const toMeta = tileMeta(st, to), fromMeta = tileMeta(st, from);
   if (st.modifiers.storm) mv.c = 0;
@@ -390,7 +479,7 @@ function openMoveDialog(from, to) {
     <div class="sendrow">
       <label for="send-${k}">${UNITS[k].name}</label>
       <input id="send-${k}" type="range" min="0" max="${mv[k]}" value="${vals[k]}" ${mv[k] === 0 ? 'disabled' : ''}>
-      <output id="out-${k}">${vals[k]}</output><span class="muted">/ ${mv[k]}</span>
+      <div class="stepper"><button class="btn" type="button" data-step="-1" data-unit="${k}" aria-label="Send one fewer ${UNITS[k].name}">−</button><output id="out-${k}">${vals[k]}</output><button class="btn" type="button" data-step="1" data-unit="${k}" aria-label="Send one more ${UNITS[k].name}">+</button></div>
     </div>`).join('');
   const notes = [];
   if (attack) {
@@ -400,13 +489,13 @@ function openMoveDialog(from, to) {
   }
   if (st.modifiers.storm && F.units.c > 0) notes.push('A storm grounds your cavalry this round.');
   const m = modal(`
-    <h2>${attack ? 'Attack' : 'Move to'} ${esc(toMeta.name)}</h2>
+    <h2>${esc(actionLabel)}: ${esc(toMeta.name)}</h2>
     <p class="muted">From ${esc(fromMeta.name)}. One unit must stay behind.</p>
     ${notes.map(n => `<p>${n}</p>`).join('')}
     ${rows}
     <div class="warn-text" id="sendWarn"></div>
     <div class="btns">
-      <button class="btn primary" id="sendGo">${attack ? 'Attack' : 'Move'}</button>
+      <button class="btn primary" id="sendGo">${esc(actionLabel)}</button>
       <button class="btn" id="sendAll">Send all</button>
       <button class="btn" id="sendCancel">Cancel</button>
     </div>`);
@@ -431,6 +520,12 @@ function openMoveDialog(from, to) {
       vals[k] = v; sync();
     });
   }
+  m.el.querySelectorAll('[data-step]').forEach(button => button.addEventListener('click', () => {
+    const k = button.dataset.unit;
+    const others = sum() - vals[k];
+    vals[k] = Math.max(0, Math.min(mv[k], maxSend - others, vals[k] + Number(button.dataset.step)));
+    sync();
+  }));
   m.el.querySelector('#sendAll').addEventListener('click', () => {
     let r = maxSend;
     for (const k of UNIT_KEYS) { vals[k] = Math.min(mv[k], r); r -= vals[k]; }
@@ -439,8 +534,8 @@ function openMoveDialog(from, to) {
   m.el.querySelector('#sendCancel').addEventListener('click', m.close);
   m.el.querySelector('#sendGo').addEventListener('click', () => {
     m.close();
-    const r = doDispatch({ type: attack ? 'ATTACK' : 'MOVE', by: me, from, to, units: { ...vals } });
-    if (r.ok && !attack) ui.selected = to;
+    const r = doDispatch({ type: actionType, by: me, from, to, units: { ...vals } });
+    if (r.ok && actionType === 'MOVE') ui.selected = to;
   });
   sync();
 }

@@ -30,11 +30,22 @@
     <main id="layout">
       <section id="mapWrap">
         <canvas id="map" width="960" height="600" aria-label="Strategic map"></canvas>
+        <div class="map-tools" aria-label="Map controls">
+          <button class="btn" id="zoomIn" aria-label="Zoom in">+</button>
+          <button class="btn" id="zoomOut" aria-label="Zoom out">−</button>
+          <button class="btn" id="zoomReset">Reset</button>
+        </div>
+        <div class="placement-tools" id="placementTools" hidden>
+          <button class="btn" id="rotateTile">Rotate 60°</button>
+          <button class="btn primary" id="placeTile">Place tile</button>
+          <button class="btn" id="cancelTile">Cancel</button>
+        </div>
         <div id="hint"></div>
         <div id="tooltip" hidden></div>
       </section>
 
       <aside id="side">
+        <button class="btn side-toggle" id="sideToggle" aria-expanded="false">Game details</button>
         <div id="turnBox"></div>
         <div id="players"></div>
         <div id="selBox"></div>

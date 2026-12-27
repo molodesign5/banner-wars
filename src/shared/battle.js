@@ -131,6 +131,7 @@ export function move(b, id, x, y) {
   if (cost === undefined) return 'Cannot reach that tile.';
   s.moveDist = Math.abs(s.x - x) + Math.abs(s.y - y);
   s.x = x; s.y = y; s.moved = true;
+  autoEnd(b);
   return null;
 }
 
@@ -169,7 +170,17 @@ export function hold(b, id) {
 }
 
 function autoEnd(b) {
-  if (!b.result && live(b, b.turn).every(s => s.attacked)) endTurn(b);
+  if (b.result) return;
+  for (const s of live(b, b.turn)) {
+    if (s.attacked || targetsFrom(b, s, s.x, s.y).length) continue;
+    // Let an unmoved unit reposition first. Once moved, or if it has no legal
+    // move, no in-range target means it has no remaining action this turn.
+    if (s.moved || reachable(b, s).size === 0) {
+      s.attacked = true;
+      say(b, `${label(b, s)} has no target and is done for this turn.`);
+    }
+  }
+  if (live(b, b.turn).every(s => s.attacked)) endTurn(b);
 }
 
 export function endTurn(b) {
@@ -184,6 +195,7 @@ export function endTurn(b) {
     }
   }
   for (const s of live(b, b.turn)) { s.moved = false; s.attacked = false; s.moveDist = 0; }
+  autoEnd(b);
   return null;
 }
 
