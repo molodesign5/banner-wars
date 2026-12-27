@@ -233,6 +233,7 @@ table.final th, table.final td { text-align: left; padding: 4px 6px; border-bott
 .home-byline { text-align: center; color: var(--muted); font-size: 15px; letter-spacing: 0.12em; text-transform: uppercase; margin: 4px 0 10px; }
 .home-lead { text-align: center; color: var(--muted); margin: 4px 0 28px; }
 .home-actions { display: flex; justify-content: center; margin-top: 22px; }
+.app-version { position: fixed; right: 12px; bottom: 8px; z-index: 60; font-size: 12px; color: var(--muted); opacity: 0.7; pointer-events: none; user-select: none; }
 .banners { display: flex; justify-content: center; gap: clamp(14px, 6vw, 56px); border-top: 6px solid var(--brass-dark); border-radius: 3px; max-width: 580px; margin: 0 auto; padding: 0 16px; }
 .banner { flex: 1; min-height: 300px; border: 0; cursor: pointer; padding: 28px 14px 70px; display: flex; flex-direction: column; justify-content: center; gap: 10px; color: #fff; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 84%, 0 100%); transform-origin: top; transition: transform .2s; }
 .banner strong { font: 700 clamp(20px, 4vw, 28px) Georgia, serif; }
