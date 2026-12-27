@@ -30,7 +30,7 @@ button, select, input { font: inherit; color: inherit; }
 .event { flex: 1 1 320px; background: var(--panel-2); border-left: 4px solid var(--brass); padding: 6px 12px; border-radius: 4px; font-size: 14px; }
 .event b { font-family: Georgia, serif; color: var(--brass); }
 
-.btn { background: var(--panel-2); border: 1px solid var(--line); border-radius: 7px; padding: 7px 14px; cursor: pointer; }
+.btn { background: var(--panel-2); border: 1px solid var(--line); border-radius: 7px; padding: 7px 14px; cursor: pointer; touch-action: manipulation; user-select: none; }
 .btn:hover:not(:disabled) { border-color: var(--brass); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .btn.primary { background: var(--brass); color: #1b1305; border-color: var(--brass-dark); font-weight: 700; }
@@ -40,12 +40,19 @@ button, select, input { font: inherit; color: inherit; }
 
 #layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; align-items: start; }
 #mapWrap { position: relative; background: var(--sea); border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
-#map { width: 100%; height: auto; display: block; border-radius: 6px; cursor: pointer; touch-action: manipulation; }
+#map { width: 100%; height: auto; display: block; border-radius: 6px; cursor: pointer; touch-action: none; }
+.map-tools, .placement-tools { position: absolute; z-index: 3; display: flex; gap: 6px; }
+.map-tools { top: 14px; right: 14px; }
+.map-tools .btn { min-width: 44px; min-height: 44px; padding: 6px 10px; }
+.placement-tools { left: 50%; bottom: 42px; transform: translateX(-50%); padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: #0e1820eF; box-shadow: 0 5px 18px #0008; }
+.placement-tools .btn { min-height: 44px; white-space: nowrap; }
 #hint { min-height: 22px; padding: 8px 4px 2px; color: var(--muted); font-size: 14px; }
 #tooltip { position: fixed; z-index: 30; pointer-events: none; background: #0b1319f2; border: 1px solid var(--line); border-radius: 7px; padding: 7px 10px; font-size: 13px; max-width: 240px; }
 #tooltip b { font-family: Georgia, serif; }
+@media (hover: none) { #tooltip { display: none !important; } }
 
 #side { display: flex; flex-direction: column; gap: 12px; }
+.side-toggle { display: none; }
 #side > div, .logbox { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
 #players { padding: 8px; display: grid; gap: 6px; }
 #turnBox .turn-title { font-family: Georgia, serif; font-size: 17px; margin-bottom: 4px; }
@@ -87,6 +94,9 @@ button, select, input { font: inherit; color: inherit; }
 .field select { width: auto; }
 .sendrow { display: grid; grid-template-columns: 96px 1fr 40px 44px; gap: 10px; align-items: center; margin: 8px 0; }
 .sendrow input[type=range] { width: 100%; accent-color: var(--brass); }
+.sendrow .stepper { display: flex; align-items: center; gap: 4px; }
+.sendrow .stepper .btn { min-width: 44px; min-height: 44px; padding: 4px; }
+.sendrow .stepper output { min-width: 22px; text-align: center; }
 .reward { color: var(--brass); }
 .warn-text { color: var(--danger); min-height: 20px; font-size: 13px; }
 table.final { width: 100%; border-collapse: collapse; margin-top: 8px; }
@@ -109,10 +119,45 @@ table.final th, table.final td { text-align: left; padding: 4px 6px; border-bott
 .mini-wrap h2 { font-size: 22px; color: var(--brass); }
 .touch { display: flex; gap: 12px; justify-content: center; }
 .touch .btn { flex: 1; max-width: 240px; }
+#miniOverlay .touch { position: fixed; z-index: 2; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); justify-content: space-between; pointer-events: none; }
+#miniOverlay .touch .btn { pointer-events: auto; flex: 0 1 190px; min-height: 64px; }
 
 @media (max-width: 980px) {
   #layout { grid-template-columns: 1fr; }
   .battle-wrap { grid-template-columns: 1fr; }
+}
+@media (max-width: 860px) {
+  html, body { height: 100%; overflow: hidden; }
+  #app { height: 100dvh; max-width: none; padding: 0; display: flex; flex-direction: column; }
+  #topbar { flex: 0 0 auto; gap: 8px; padding: 5px 8px; }
+  #topbar h1 { font-size: 19px; }
+  .top-actions { gap: 5px; }
+  .top-actions .btn { padding: 6px 9px; }
+  .speed { display: none; }
+  #layout { flex: 1 1 auto; min-height: 0; display: block; position: relative; }
+  #mapWrap { height: 100%; min-height: 0; padding: 0; border: 0; border-radius: 0; overflow: hidden; display: flex; align-items: flex-start; justify-content: center; }
+  #map { width: auto; height: 100%; max-width: none; aspect-ratio: 8 / 5; object-fit: contain; border-radius: 0; flex: 0 0 auto; }
+  #hint { display: none; }
+  .map-tools { top: max(10px, env(safe-area-inset-top)); right: 10px; flex-direction: row; gap: 4px; }
+  .map-tools .btn { min-width: 34px; min-height: 34px; padding: 3px 7px; font-size: 13px; }
+  .placement-tools { bottom: max(14px, calc(env(safe-area-inset-bottom) + 10px)); max-width: calc(100vw - 20px); justify-content: center; flex-wrap: wrap; }
+  #side { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; max-height: min(72dvh, 680px); padding: 8px 10px calc(10px + env(safe-area-inset-bottom)); gap: 8px; overflow-y: auto; background: #101f28f2; border-top: 1px solid var(--line); border-radius: 14px 14px 0 0; touch-action: pan-y; }
+  #side > div, .logbox { flex: 0 0 auto; }
+  #side:not(.expanded) > #players, #side:not(.expanded) > #selBox, #side:not(.expanded) > .logbox { display: none; }
+  #side:not(.expanded) { max-height: none; padding-top: 6px; }
+  #sideToggle { display: block; min-height: 38px; padding: 4px 12px; }
+  #turnBox { padding: 8px 10px !important; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; }
+  #turnBox .turn-title, #turnBox .sub, #turnBox .chips { grid-column: 1; margin: 0; }
+  #turnBox .btn { grid-column: 2; grid-row: 1 / span 4; min-height: 44px; }
+  #turnBox .selected-summary { color: var(--muted); font-size: 12px; }
+  #log { max-height: 28dvh; }
+  .modal { max-height: calc(100dvh - 24px); }
+  .sendrow { grid-template-columns: 72px minmax(40px, 1fr) auto; gap: 6px; }
+  .sendrow .muted { display: none; }
+  .sendrow input[type=range] { min-width: 50px; }
+  .setup-row input, .setup-row select, .field select, #home input:not([type=checkbox]), #home select { font-size: 16px; }
+  #miniOverlay .touch { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); }
+  #miniOverlay .touch .btn { flex-basis: 42vw; min-height: 68px; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
 

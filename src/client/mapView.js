@@ -76,6 +76,7 @@ export class MapView {
     this.lastState = null;
     this.lastUi = null;
     this.pendingRot = 0;
+    this.pendingSlot = null;
     this.actionBadges = [];
 
     this.unsubSprites = sprites?.subscribe(() => {
@@ -139,19 +140,17 @@ export class MapView {
   hexAtEvent(ev) {
     const { x, y } = this.camera.screenToWorld(ev);
     return pixelToAxial(x, y, HEX_R, ORIGIN_X, ORIGIN_Y);
-    const rect = this.canvas.getBoundingClientRect();
-    const mx = (ev.clientX - rect.left) * (this.canvas.width / rect.width);
-    const my = (ev.clientY - rect.top) * (this.canvas.height / rect.height);
-    return pixelToAxial(mx, my, HEX_R, ORIGIN_X, ORIGIN_Y);
   }
 
   actionAtEvent(ev) {
     const { x, y } = this.camera.screenToWorld(ev);
-    return (this.actionBadges ?? []).find((b) => Math.hypot(x - b.x, y - b.y) <= b.r + 3) ?? null;
     const rect = this.canvas.getBoundingClientRect();
-    const mx = (ev.clientX - rect.left) * (this.canvas.width / rect.width);
-    const my = (ev.clientY - rect.top) * (this.canvas.height / rect.height);
-    return (this.actionBadges ?? []).find((b) => Math.hypot(mx - b.x, my - b.y) <= b.r + 3) ?? null;
+    const cssToCanvas = this.canvas.width / rect.width;
+    const minWorldHit = 22 * cssToCanvas / this.camera.state.zoom;
+    return (this.actionBadges ?? []).find((b) => {
+      const hitR = Math.max(b.r + 4, minWorldHit);
+      return Math.hypot(x - b.x, y - b.y) <= hitR;
+    }) ?? null;
   }
 
   territoryAtEvent(ev) {

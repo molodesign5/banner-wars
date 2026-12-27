@@ -103,6 +103,40 @@ const map = new MapView(
 );
 const battleView = new BattleView($('#battleOverlay'), { dispatch: doDispatch }, sprites);
 
+$('#zoomIn').addEventListener('click', () => map.camera.zoomIn());
+$('#zoomOut').addEventListener('click', () => map.camera.zoomOut());
+$('#zoomReset').addEventListener('click', () => map.camera.reset());
+$('#rotateTile').addEventListener('click', () => {
+  if (!map.pendingSlot || !map.placingTile) return;
+  pendingRot = (pendingRot + 1) % 6;
+  map.pendingRot = pendingRot;
+  renderMap();
+});
+$('#cancelTile').addEventListener('click', () => {
+  map.pendingSlot = null;
+  map.hoverSlot = null;
+  pendingRot = 0;
+  renderMap();
+});
+$('#placeTile').addEventListener('click', () => {
+  const st = session?.state, slot = map.pendingSlot;
+  if (!slot || !humanMain(st) || !map.placingTile) return;
+  const r = doDispatch({ type: 'PLACE_TILE', by: st.current, q: slot.q, r: slot.r, rot: pendingRot });
+  if (r.ok) {
+    pendingRot = 0;
+    map.pendingSlot = null;
+    map.hoverSlot = null;
+    renderMap();
+  }
+});
+
+$('#sideToggle').addEventListener('click', () => {
+  const side = $('#side');
+  const expanded = side.classList.toggle('expanded');
+  $('#sideToggle').setAttribute('aria-expanded', String(expanded));
+  $('#sideToggle').textContent = expanded ? 'Hide game details' : 'Game details';
+});
+
 function getNeighborActions(st, fromId, toId) {
   const from = st.territories[fromId];
   const to = st.territories[toId];
@@ -149,7 +183,9 @@ function renderMap() {
   const canPlaceHex = humanMain(st) && st.settings?.mapMode === 'hex' && !st.tilePlacedThisTurn;
   map.placingTile = Boolean(canPlaceHex);
   map.pendingRot = pendingRot;
-  if (!canPlaceHex) map.hoverSlot = null;
+  if (!canPlaceHex) { map.hoverSlot = null; map.pendingSlot = null; }
+  $('#placementTools').hidden = !canPlaceHex || !map.pendingSlot;
+  if (map.pendingSlot) map.hoverSlot = map.pendingSlot;
   map.render(st, mapUi());
 }
 
@@ -162,7 +198,7 @@ function onMapHover(id, ev, slot = null, action = null) {
 
   if (id !== ui.hover || slotChanged) {
     ui.hover = id;
-    map.hoverSlot = slot;
+    map.hoverSlot = map.pendingSlot ?? slot;
     renderMap();
   }
 
@@ -204,10 +240,17 @@ function onMapClick(id, slot = null, action = null) {
   }
   if (!id) {
     if (slot && map.placingTile) {
+      if (window.matchMedia('(hover: none)').matches) {
+        map.pendingSlot = slot;
+        map.hoverSlot = slot;
+        renderMap();
+        return;
+      }
       const r = doDispatch({ type: 'PLACE_TILE', by: st.current, q: slot.q, r: slot.r, rot: pendingRot });
       if (r.ok) {
         pendingRot = 0;
         map.pendingRot = 0;
+        map.pendingSlot = null;
         map.hoverSlot = null;
       }
       return;
@@ -216,6 +259,7 @@ function onMapClick(id, slot = null, action = null) {
     renderAll();
     return;
   }
+  map.pendingSlot = null;
   ui.selected = id;
   renderAll();
 }
@@ -250,9 +294,14 @@ function renderTurn(st) {
   }
   const mine = humanMain(st);
   const inc = computeIncome(st, p.id).total;
+  const selected = ui.selected && st.territories[ui.selected] ? st.territories[ui.selected] : null;
+  const selectedName = selected
+    ? `${tileMeta(st, ui.selected).name} \u2022 ${selected.owner >= 0 ? st.players[selected.owner].name : 'Neutral'} \u2022 ${fmtUnits(selected.units)}`
+    : 'No tile selected';
   $('#turnBox').innerHTML = `
     <div class="turn-title"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}\u2019s turn</div>
     <div class="sub">Round ${st.round} of ${st.settings.maxRounds} \u2022 ${p.gold} gold \u2022 income ${inc}/turn \u2022 win at ${Math.ceil(TERRITORIES.length * st.settings.winPct)} territories</div>
+    <div class="selected-summary">${esc(selectedName)}</div>
     <div class="chips">${chips.join('')}</div>
     <button class="btn primary" data-act="end" ${mine ? '' : 'disabled'}>End turn</button>`;
 }
@@ -427,7 +476,7 @@ function openMoveDialog(from, to, action = null) {
     <div class="sendrow">
       <label for="send-${k}">${UNITS[k].name}</label>
       <input id="send-${k}" type="range" min="0" max="${mv[k]}" value="${vals[k]}" ${mv[k] === 0 ? 'disabled' : ''}>
-      <output id="out-${k}">${vals[k]}</output><span class="muted">/ ${mv[k]}</span>
+      <div class="stepper"><button class="btn" type="button" data-step="-1" data-unit="${k}" aria-label="Send one fewer ${UNITS[k].name}">−</button><output id="out-${k}">${vals[k]}</output><button class="btn" type="button" data-step="1" data-unit="${k}" aria-label="Send one more ${UNITS[k].name}">+</button></div>
     </div>`).join('');
   const notes = [];
   if (attack) {
@@ -468,6 +517,12 @@ function openMoveDialog(from, to, action = null) {
       vals[k] = v; sync();
     });
   }
+  m.el.querySelectorAll('[data-step]').forEach(button => button.addEventListener('click', () => {
+    const k = button.dataset.unit;
+    const others = sum() - vals[k];
+    vals[k] = Math.max(0, Math.min(mv[k], maxSend - others, vals[k] + Number(button.dataset.step)));
+    sync();
+  }));
   m.el.querySelector('#sendAll').addEventListener('click', () => {
     let r = maxSend;
     for (const k of UNIT_KEYS) { vals[k] = Math.min(mv[k], r); r -= vals[k]; }
