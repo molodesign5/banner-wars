@@ -137,11 +137,13 @@ export class BattleView {
 
   startAttackAnimation(attacker, target) {
     if (this.animationFrame) cancelAnimationFrame(this.animationFrame);
+    const melee = Math.abs(attacker.x - target.x) + Math.abs(attacker.y - target.y) <= 1;
     this.animation = {
       from: { x: attacker.x, y: attacker.y },
       to: { x: target.x, y: target.y },
+      melee,
       started: performance.now(),
-      duration: 360,
+      duration: melee ? 270 : 440,
     };
     const frame = now => {
       if (!this.animation) return;
@@ -290,28 +292,45 @@ export class BattleView {
     if (!a) return;
     const ctx = this.ctx;
     const elapsed = now - a.started;
-    const travel = 150;
+    const travel = 190;
     const t = Math.max(0, Math.min(1, elapsed / travel));
     const x1 = a.from.x * TILE + TILE / 2, y1 = a.from.y * TILE + TILE / 2;
     const x2 = a.to.x * TILE + TILE / 2, y2 = a.to.y * TILE + TILE / 2;
     const x = x1 + (x2 - x1) * t, y = y1 + (y2 - y1) * t;
 
     ctx.save();
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = 'rgba(255, 190, 85, 0.75)';
-    ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x, y); ctx.stroke();
-    if (elapsed < travel) {
+    const hitStart = a.melee ? 45 : travel;
+    if (elapsed >= hitStart) {
+      const p = Math.min(1, (elapsed - hitStart) / (a.duration - hitStart));
+      const alpha = Math.max(0, 0.72 * (1 - p));
+      ctx.fillStyle = `rgba(220, 35, 38, ${alpha * 0.48})`;
+      ctx.beginPath(); ctx.arc(x2, y2, 12 + p * 22, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = `rgba(255, 66, 58, ${alpha})`;
+      ctx.lineWidth = 4 * (1 - p) + 1;
+      ctx.beginPath(); ctx.arc(x2, y2, 10 + p * 22, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    if (a.melee) {
+      if (elapsed < 150) {
+        const p = Math.min(1, elapsed / 150);
+        const spread = 8 + p * 15;
+        ctx.lineCap = 'round';
+        ctx.shadowColor = '#fff0d0'; ctx.shadowBlur = 10;
+        ctx.strokeStyle = `rgba(255, 239, 211, ${1 - p * 0.45})`;
+        ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(x2 - spread, y2 + spread); ctx.lineTo(x2 + spread, y2 - spread); ctx.stroke();
+        ctx.strokeStyle = `rgba(255, 116, 86, ${0.9 - p * 0.5})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(x2 - spread, y2 - spread * 0.45); ctx.lineTo(x2 + spread, y2 + spread * 0.45); ctx.stroke();
+      }
+    } else if (elapsed < travel) {
+      ctx.translate(x, y);
+      ctx.rotate(Math.atan2(y2 - y1, x2 - x1));
       ctx.shadowColor = '#ffd36a'; ctx.shadowBlur = 12;
+      ctx.fillStyle = '#d98532';
+      ctx.beginPath(); ctx.ellipse(0, 0, 10, 4, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#fff1b0';
-      ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
-    } else {
-      const p = Math.min(1, (elapsed - travel) / (a.duration - travel));
-      ctx.strokeStyle = `rgba(255, 213, 112, ${1 - p})`;
-      ctx.lineWidth = 5 * (1 - p) + 1;
-      ctx.beginPath(); ctx.arc(x2, y2, 10 + p * 25, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = `rgba(255, 238, 175, ${1 - p})`;
-      ctx.beginPath(); ctx.arc(x2, y2, 8 * (1 - p), 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(6, 0, 2.4, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
   }
