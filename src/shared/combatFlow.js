@@ -70,23 +70,27 @@ export function createCombatFlow({ log, checkWin, meta, formatUnits = fmtUnits }
     if (out === 'A') {
       log(st, `Victory for ${b.names.A} at ${nameOf(st, pd.to)}.`);
       capture(st, sa);
-      return;
-    }
-    T.units = sd;
-    for (const k of UNIT_KEYS) T.locked[k] = Math.min(T.locked[k], T.units[k]);
-    if (out === 'D') {
-      log(st, `${b.names.D} hold ${nameOf(st, pd.to)}; the attackers are destroyed.`);
     } else {
-      for (const k of UNIT_KEYS) {
-        F.units[k] += sa[k];
-        F.locked[k] += sa[k];
+      T.units = sd;
+      for (const k of UNIT_KEYS) T.locked[k] = Math.min(T.locked[k], T.units[k]);
+      if (out === 'D') {
+        log(st, `${b.names.D} hold ${nameOf(st, pd.to)}; the attackers are destroyed.`);
+      } else {
+        for (const k of UNIT_KEYS) {
+          F.units[k] += sa[k];
+          F.locked[k] += sa[k];
+        }
+        log(st, `${b.names.A} fall back to ${nameOf(st, pd.from)} with ${formatUnits(sa)}.`);
       }
-      log(st, `${b.names.A} fall back to ${nameOf(st, pd.from)} with ${formatUnits(sa)}.`);
+      st.pending = null;
+      st.phase = 'main';
+      checkWin(st);
     }
-    st.pending = null;
-    st.battle = null;
-    st.phase = 'main';
-    checkWin(st);
+    // Keep the completed battle available to the result screen. Closing it restores
+    // the phase reached by normal combat resolution, including game over.
+    st.battleResultReturn = st.phase;
+    st.battle = b;
+    st.phase = 'battleResult';
   }
 
   function advanceAttack(st) {
@@ -152,6 +156,13 @@ export function createCombatFlow({ log, checkWin, meta, formatUnits = fmtUnits }
   }
 
   function doBattle(st, a) {
+    if (a.type === 'BATTLE_RESULT_CLOSE') {
+      if (st.phase !== 'battleResult') return 'No battle result is waiting.';
+      st.phase = st.battleResultReturn || 'main';
+      st.battleResultReturn = null;
+      st.battle = null;
+      return null;
+    }
     if (st.phase !== 'battle') return 'No battle is in progress.';
     const b = st.battle;
     let err = null;

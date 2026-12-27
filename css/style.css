@@ -105,6 +105,10 @@ table.final th, table.final td { text-align: left; padding: 4px 6px; border-bott
 .overlay { position: fixed; inset: 0; z-index: 50; background: #070d12f2; display: flex; align-items: center; justify-content: center; padding: 12px; overflow-y: auto; }
 .overlay[hidden], [hidden] { display: none !important; }
 .battle-wrap { display: grid; grid-template-columns: minmax(0, 680px) 300px; gap: 16px; align-items: start; max-width: 1020px; width: 100%; }
+.battle-result { width: min(520px, 100%); padding: 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 18px 64px #0008; }
+.battle-result h2 { margin: 0 0 12px; color: var(--brass); }
+.battle-result p { margin: 8px 0; }
+.battle-result #bResultArmies { margin: 18px 0; padding: 10px 12px; background: var(--panel-2); border-radius: 8px; }
 .battle-main h2 { font-size: 20px; margin-bottom: 8px; }
 .battle-main h2 em { color: var(--muted); font-style: normal; font-weight: 400; font-size: 15px; }
 #bCanvas, #miniCanvas { width: 100%; height: auto; display: block; border-radius: 8px; border: 1px solid var(--line); background: #0b1319; }
@@ -114,6 +118,9 @@ table.final th, table.final td { text-align: left; padding: 4px 6px; border-bott
 .srow.sel { background: var(--panel-2); outline: 1px solid var(--brass); }
 .srow small { color: var(--muted); }
 #bLog { font-size: 13px; display: grid; gap: 3px; color: var(--muted); }
+#bLogDetails { font-size: 13px; }
+#bLogDetails summary { color: var(--muted); cursor: pointer; }
+#bLogDetails #bLog { margin-top: 6px; max-height: 120px; overflow-y: auto; }
 .turnline { margin-top: 2px; }
 .mini-wrap { width: min(760px, 100%); display: grid; gap: 8px; }
 .mini-stage { position: relative; }
@@ -160,6 +167,37 @@ table.final th, table.final td { text-align: left; padding: 4px 6px; border-bott
   .setup-row input, .setup-row select, .field select, #home input:not([type=checkbox]), #home select { font-size: 16px; }
   #miniOverlay .touch { left: 8px; right: 8px; bottom: 0; }
   #miniOverlay .touch .btn { flex-basis: 34vw; max-width: 136px; min-height: 42px; }
+}
+@media (max-width: 860px) {
+  .overlay { height: 100dvh; overflow: hidden; padding: max(6px, env(safe-area-inset-top)) 8px max(6px, env(safe-area-inset-bottom)); }
+  .battle-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; max-height: 100%; overflow: hidden; }
+  .battle-main { width: 100%; min-height: 0; }
+  .battle-main h2 { font-size: 17px; margin-bottom: 2px; }
+  #bCanvas { width: min(100%, 50.6dvh); max-height: 38dvh; margin: 0 auto; }
+  .battle-main .hint { padding: 2px; font-size: 12px; }
+  .battle-side { width: 100%; padding: 6px 8px; gap: 4px; }
+  #bInfo { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
+  #bStacks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 6px; }
+  .srow { padding: 1px 3px; font-size: 12px; }
+  .srow .dot { width: 10px; height: 10px; margin-right: 3px; }
+  .battle-side .btns { margin-top: 2px; justify-content: center; }
+  .battle-side .btn { padding: 5px 9px; }
+  #bLogDetails { display: block; }
+  .battle-result { max-height: 100%; overflow: auto; padding: 16px; }
+  #miniOverlay { justify-content: center; }
+  #miniOverlay .mini-wrap { max-height: 100%; }
+  #miniCanvas { width: auto; height: min(66dvh, 50vw); max-width: 100%; margin: 0 auto; }
+}
+@media (max-width: 860px) and (max-height: 520px) and (orientation: landscape) {
+  .battle-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(190px, 0.75fr); gap: 8px; }
+  .battle-main { min-width: 0; }
+  #bCanvas { width: min(100%, 72dvh); max-height: 54dvh; }
+  .battle-side { align-self: center; }
+}
+@media (max-width: 860px) {
+  html:has(body.sandbox-page) { height: 100%; overflow: hidden; }
+  body.sandbox-page { position: fixed; inset: 0; height: auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
+  body.sandbox-page #app { height: auto; min-height: 100%; display: block; overflow: visible; padding: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
 

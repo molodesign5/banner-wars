@@ -48,6 +48,10 @@ export class BattleView {
       if (this.b) this.draw();
     }) ?? null;
     this.canvas.addEventListener('click', ev => this.onClick(ev));
+    root.querySelector('#bResultClose').addEventListener('click', () => {
+      if (this.vm?.onClose) this.vm.onClose();
+      else this.act({ type: 'BATTLE_RESULT_CLOSE' });
+    });
     root.querySelector('#bEnd').addEventListener('click', () => this.act({ type: 'BATTLE_END_TURN' }));
     root.querySelector('#bRetreat').addEventListener('click', () => this.act({ type: 'BATTLE_RETREAT' }));
     root.querySelector('#bAuto').addEventListener('click', () => this.act({ type: 'BATTLE_AUTO' }));
@@ -64,6 +68,8 @@ export class BattleView {
 
   update(b, vm) {
     this.b = b; this.vm = vm;
+    this.root.querySelector('#bResult').hidden = true;
+    this.root.querySelector('.battle-wrap').hidden = false;
     this.root.hidden = false;
     if (this.sel) {
       const s = B.getStack(b, this.sel);
@@ -79,6 +85,25 @@ export class BattleView {
         this.act({ type: 'BATTLE_ATTACK', stack: q.stack, target: q.target });
       } else if (!s || s.side !== b.turn) this.queued = null;
     }
+  }
+
+  showResult(b, vm) {
+    this.b = b; this.vm = { ...vm, human: true };
+    const result = this.root.querySelector('#bResult');
+    this.root.querySelector('.battle-wrap').hidden = true;
+    result.hidden = false;
+    const outcome = b.result.outcome;
+    const title = outcome === 'A' ? `${b.names.A} win` : outcome === 'D' ? `${b.names.D} hold` : outcome === 'retreat' ? `${b.names.A} retreat` : 'Battle ends in a draw';
+    this.root.querySelector('#bResultTitle').textContent = title;
+    this.root.querySelector('#bResultSummary').textContent = `Battle for ${vm.territoryName}.`;
+    this.root.querySelector('#bResultDefender').textContent = `Defender: ${b.names.D}.`;
+    this.root.querySelector('#bResultLand').textContent = `Land lost: ${outcome === 'A' ? 'Yes — captured by the attackers.' : 'No — held by the defender.'}`;
+    const army = side => {
+      const survivors = B.survivors(b, side);
+      const label = Object.entries(survivors).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${UNITS[k].name.toLowerCase()}`).join(', ') || 'none';
+      return `<p><strong>${esc(b.names[side])}:</strong> ${esc(label)} remaining</p>`;
+    };
+    this.root.querySelector('#bResultArmies').innerHTML = army('A') + army('D');
   }
 
   hide() { this.root.hidden = true; this.sel = null; this.queued = null; }

@@ -374,6 +374,9 @@ function renderOverlays(st) {
       colors: { A: st.players[b.attackerId].color, D: b.defenderId >= 0 ? st.players[b.defenderId].color : NEUTRAL_COLOR },
       territoryName: tileMeta(st, b.territory).name,
     });
+  } else if (st.phase === 'battleResult') {
+    const b = st.battle, ctrl = controllerOf(st);
+    battleView.showResult(b, { ctrl, colors: { A: st.players[b.attackerId].color, D: b.defenderId >= 0 ? st.players[b.defenderId].color : NEUTRAL_COLOR }, territoryName: tileMeta(st, b.territory).name });
   } else battleView.hide();
 }
 

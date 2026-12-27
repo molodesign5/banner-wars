@@ -17,9 +17,20 @@ const BATTLE_HTML = `
         <button class="btn" id="bRetreat">Retreat</button>
         <button class="btn" id="bAuto">Auto-resolve</button>
       </div>
-      <div id="bLog"></div>
+      <details id="bLogDetails">
+        <summary>Battle log</summary>
+        <div id="bLog"></div>
+      </details>
     </div>
   </div>
+  <section id="bResult" class="battle-result" hidden aria-live="polite">
+    <h2 id="bResultTitle">Battle result</h2>
+    <p id="bResultSummary"></p>
+    <p id="bResultDefender"></p>
+    <p id="bResultLand"></p>
+    <div id="bResultArmies"></div>
+    <button class="btn primary" id="bResultClose">Close</button>
+  </section>
 </div>`;
 
 const MINI_HTML = `

@@ -119,6 +119,11 @@ function refreshLive() {
 function applyBattleAction(a) {
   if (!live) return { ok: false, error: 'No battle running.' };
   const b = live.b;
+  if (a.type === 'BATTLE_RESULT_CLOSE') {
+    battleView.hide();
+    live = null;
+    return { ok: true };
+  }
   if (a.by !== b.turn) { toast('It is not that side\u2019s turn.'); return { ok: false, error: 'wrong side' }; }
   let err = null;
   switch (a.type) {
@@ -138,9 +143,17 @@ function applyBattleAction(a) {
 function finishLive() {
   clearTimeout(aiTimer);
   const { b, cfg } = live;
-  battleView.hide();
   showBattleResult(cfg, summarizeBattle(cfg, b), 'Battle result');
-  live = null;
+  showBattleResultOverlay(b, cfg, () => { live = null; });
+}
+
+function showBattleResultOverlay(b, cfg, onClose = () => {}) {
+  battleView.showResult(b, {
+    ctrl: b.attackerId,
+    territoryName: `Sandbox: ${cfg.terrain}${cfg.fortress ? ', fortress' : ''}`,
+    colors: COLORS,
+    onClose: () => { battleView.hide(); onClose(); },
+  });
 }
 
 function showBattleResult(cfg, r, title) {
@@ -149,6 +162,8 @@ function showBattleResult(cfg, r, title) {
   $('#battleOut').innerHTML = `
     <h3>${esc(title)}: ${esc(who)}</h3>
     <div class="muted">${r.rounds} round(s), seed ${cfg.seed}, ${esc(cfg.terrain)}${cfg.fortress ? ' + fortress' : ''}</div>
+    <div><b>Defender:</b> Defenders</div>
+    <div><b>Land lost:</b> ${r.outcome === 'A' ? 'Yes — captured by the attackers' : 'No — held by the defenders'}</div>
     <table>
       <tr><th></th><th>Started</th><th>Survivors</th><th>Lost</th></tr>
       <tr><td>Attackers</td><td>${units(cfg.attacker)}</td><td>${units(r.survivors.A)}</td><td>${r.losses.A}</td></tr>
@@ -165,7 +180,12 @@ function showBattleResult(cfg, r, title) {
 }
 
 $('#battleForm').addEventListener('submit', e => { e.preventDefault(); startLive(readCfg()); });
-$('#b-quick').addEventListener('click', () => { const cfg = readCfg(); showBattleResult(cfg, runBattle(cfg), 'Auto-resolved'); });
+$('#b-quick').addEventListener('click', () => {
+  const cfg = readCfg(), b = makeBattle(cfg);
+  B.autoResolve(b);
+  showBattleResult(cfg, summarizeBattle(cfg, b), 'Auto-resolved');
+  showBattleResultOverlay(b, cfg);
+});
 $('#b-stats').addEventListener('click', () => {
   const cfg = readCfg();
   const n = Math.max(10, Math.min(5000, Number($('#b-n').value) || 300));

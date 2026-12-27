@@ -138,6 +138,7 @@ export function controllerOf(st) {
   if (st.phase === 'main') return st.current;
   if (st.phase === 'minigame') return st.pendingMinigame.player;
   if (st.phase === 'battle') return st.battle.turn === 'A' ? st.battle.attackerId : st.battle.defenderId;
+  if (st.phase === 'battleResult') return st.battle.attackerId;
   return null;
 }
 
@@ -312,7 +313,9 @@ export function applyAction(state, action) {
 }
 
 function handle(st, a) {
-  if (a.by !== controllerOf(st)) return 'It is not your turn.';
+  if (st.phase === 'battleResult') {
+    if (a.type !== 'BATTLE_RESULT_CLOSE' || ![st.battle.attackerId, st.battle.defenderId].includes(a.by)) return 'It is not your turn.';
+  } else if (a.by !== controllerOf(st)) return 'It is not your turn.';
   switch (a.type) {
     case 'RECRUIT': return doRecruit(st, a);
     case 'MOVE': return doMove(st, a, false);
@@ -326,7 +329,7 @@ function handle(st, a) {
     case 'MINIGAME_RESULT': return doMinigame(st, a, false);
     case 'MINIGAME_SKIP': return doMinigame(st, a, true);
     case 'BATTLE_MOVE': case 'BATTLE_ATTACK': case 'BATTLE_HOLD':
-    case 'BATTLE_END_TURN': case 'BATTLE_RETREAT': case 'BATTLE_AUTO':
+    case 'BATTLE_END_TURN': case 'BATTLE_RETREAT': case 'BATTLE_AUTO': case 'BATTLE_RESULT_CLOSE':
       return doBattle(st, a);
     case 'PLACE_TILE':
       return applyPlaceTile(st, a);
