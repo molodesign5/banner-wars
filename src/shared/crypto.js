@@ -10,9 +10,19 @@ export const toB64u = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g
 export const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 
 /** Creates a fresh identity: { pubKey, sign(data) -> Promise<signature string> }. */
-export async function createIdentity() {
-  const kp = await subtle.generateKey(ALG, true, ['sign', 'verify']);
-  const jwk = await subtle.exportKey('jwk', kp.publicKey);
+export async function createIdentity(storage = null, key = 'bw:key') {
+  // With a storage (e.g. sessionStorage) the same identity survives a reload, so a player keeps their seat.
+  let kp = null;
+  try {
+    const saved = storage && JSON.parse(storage.getItem(key));
+    if (saved) kp = { publicKey: saved, privateKey: await subtle.importKey('jwk', saved, ALG, false, ['sign']) };
+  } catch { kp = null; }
+  let jwk = kp?.publicKey;
+  if (!kp) {
+    kp = await subtle.generateKey(ALG, true, ['sign', 'verify']);
+    jwk = await subtle.exportKey('jwk', kp.publicKey);
+    storage?.setItem(key, JSON.stringify(await subtle.exportKey('jwk', kp.privateKey)));
+  }
   const pubKey = JSON.stringify({ crv: jwk.crv, kty: jwk.kty, x: jwk.x, y: jwk.y });
   return {
     pubKey,

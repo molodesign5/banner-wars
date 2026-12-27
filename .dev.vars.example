@@ -1,0 +1,13 @@
+# Copy to .dev.vars for local development (git-ignored).
+# Deployed: set each secret with `npx wrangler secret put NAME`.
+
+# Required. Signs session tokens. Use a long random value when deployed.
+SESSION_SECRET=local-dev-secret-change-me
+
+# Optional bot protection: active only when both are set.
+TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET_KEY=
+
+# Optional TURN (Metered). Without it, only public STUN is offered and the relay covers the rest.
+METERED_DOMAIN=
+METERED_API_KEY=

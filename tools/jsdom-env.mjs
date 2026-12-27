@@ -22,7 +22,7 @@ export async function bootPage(file, { canvasW = 960, canvasH = 600 } = {}) {
   });
   window.HTMLCanvasElement.prototype.getContext = () => ctxStub;
   window.HTMLCanvasElement.prototype.getBoundingClientRect = () => ({ left: 0, top: 0, width: canvasW, height: canvasH });
-  for (const k of ['window', 'document', 'requestAnimationFrame', 'cancelAnimationFrame']) {
+  for (const k of ['window', 'document', 'requestAnimationFrame', 'cancelAnimationFrame', 'Image']) {
     Object.defineProperty(globalThis, k, { value: window[k], configurable: true, writable: true });
   }
   const errors = [];

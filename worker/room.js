@@ -43,6 +43,9 @@ export class Room extends DurableObject {
       const body = await request.json();
       return this.core.init(body) ? new Response('ok') : new Response('exists', { status: 409 });
     }
+    if (url.pathname === '/info') { // internal only: the public route forwards /ws/room/... paths
+      return this.core.initialized ? Response.json({ hostPubKey: this.core.meta.hostPubKey }) : new Response('No such room.', { status: 404 });
+    }
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket upgrade.', { status: 426 });
     if (!this.core.initialized) return new Response('No such room.', { status: 404 });
     const pair = new WebSocketPair();

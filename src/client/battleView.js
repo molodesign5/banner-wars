@@ -71,9 +71,17 @@ export class BattleView {
     }
     this.draw();
     this.panel();
+    const q = this.queued;
+    if (q) {
+      const s = B.getStack(b, q.stack);
+      if (s && s.x === q.x && s.y === q.y) {
+        this.queued = null;
+        this.act({ type: 'BATTLE_ATTACK', stack: q.stack, target: q.target });
+      } else if (!s || s.side !== b.turn) this.queued = null;
+    }
   }
 
-  hide() { this.root.hidden = true; this.sel = null; }
+  hide() { this.root.hidden = true; this.sel = null; this.queued = null; }
 
   sideColor(side) { return this.vm.colors[side]; }
 
@@ -106,7 +114,8 @@ export class BattleView {
       }
       if (bestSpot) {
         const r1 = this.act({ type: 'BATTLE_MOVE', stack: sel.id, x: bestSpot[0], y: bestSpot[1] });
-        if (r1 && r1.ok) this.act({ type: 'BATTLE_ATTACK', stack: sel.id, target: here.id });
+        if (r1?.pending) this.queued = { stack: sel.id, target: here.id, x: bestSpot[0], y: bestSpot[1] }; // online: wait for the host
+        else if (r1?.ok) this.act({ type: 'BATTLE_ATTACK', stack: sel.id, target: here.id });
       }
       return;
     }
@@ -263,7 +272,7 @@ export class BattleView {
     root.querySelector('#bInfo').innerHTML =
       `<div><b>${esc(tname)}</b> (${esc(extras)})</div>
        <div>Round <b>${Math.min(b.round, b.maxRounds)}</b> of ${b.maxRounds}</div>
-       <div class="turnline"><span class="dot" style="background:${this.sideColor(b.turn)}"></span><b>${esc(turnName)}</b>\u2019s turn${info.human ? '' : ' (computer)'}</div>`;
+       <div class="turnline"><span class="dot" style="background:${this.sideColor(b.turn)}"></span><b>${esc(turnName)}</b>\u2019s turn${info.human || info.waiting ? '' : ' (computer)'}</div>`;
     const row = s => {
       const mark = s.side === b.turn ? (s.attacked ? 'done' : s.moved ? 'moved' : 'ready') : '';
       return `<div class="srow ${s.id === this.sel ? 'sel' : ''}"><span class="dot" style="background:${this.sideColor(s.side)}"></span>${UNITS[s.type].name} \u00d7${B.count(s)} <small>${Math.ceil(s.hp)}/${s.n0 * 10} hp ${mark}</small></div>`;
@@ -272,11 +281,11 @@ export class BattleView {
     root.querySelector('#bLog').innerHTML = b.log.slice(-7).map(l => `<div>${esc(l)}</div>`).join('');
     const human = info.human;
     root.querySelector('#bEnd').disabled = !human;
-    root.querySelector('#bAuto').disabled = !human;
+    root.querySelector('#bAuto').disabled = !human || !!info.noAuto;
     root.querySelector('#bRetreat').disabled = !(human && b.turn === 'A');
     root.querySelector('#bHint').textContent = human
       ? (this.sel ? 'Blue tiles: move. Click a ringed enemy to attack (dashed ring: move, then attack).'
                   : 'Select one of your units. Infantry beat artillery, artillery beat cavalry, cavalry beat infantry.')
-      : 'The computer is playing\u2026';
+      : info.waiting || 'The computer is playing\u2026';
   }
 }

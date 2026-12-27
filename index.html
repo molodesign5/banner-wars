@@ -21,6 +21,7 @@
             <option value="instant">Instant</option>
           </select>
         </label>
+        <button class="btn" id="btnHome">Menu</button>
         <button class="btn" id="btnHelp">How to play</button>
         <button class="btn" id="btnNew">New game</button>
       </div>
@@ -41,6 +42,57 @@
       </aside>
     </main>
   </div>
+
+  <section id="home" hidden>
+    <div class="home-inner">
+      <h1>Banner Wars</h1>
+
+      <div id="homeChoose">
+        <p class="home-lead">A war for the continent, for two to six banners.</p>
+        <div class="banners">
+          <button class="banner local" id="homeLocal"><strong>Local game</strong><span>Share this screen or play the computer.</span></button>
+          <button class="banner online" id="homeOnline"><strong>Online game</strong><span>Play friends on their own devices.</span></button>
+        </div>
+      </div>
+
+      <div id="homeLobby" hidden>
+        <div class="home-bar">
+          <button class="btn" data-home="choose">Back</button>
+          <label>Your name <input id="netName" maxlength="16" autocomplete="nickname"></label>
+        </div>
+        <p id="netStatus" class="warn-text" role="status"></p>
+        <div class="lobby-grid">
+          <form id="createForm" class="sb-panel">
+            <h2>Create a game</h2>
+            <label class="sb-field">Players <select id="netPlayers"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label>
+            <label class="sb-field">Computers <select id="netAi"></select></label>
+            <label class="sb-field">Battles <select id="netBattle"><option value="manual">Play them out</option><option value="auto">Auto-resolve</option></select></label>
+            <label class="sb-field">Map <select id="netMap"><option value="classic">Classic</option><option value="hex">Hex Frontier</option></select></label>
+            <label><input type="checkbox" id="netPublic" checked> List in the public lobby</label>
+            <div class="btns"><button class="btn primary" type="submit">Create game</button></div>
+          </form>
+          <div class="sb-panel">
+            <h2>Join a game</h2>
+            <form id="joinForm" class="sb-inline">
+              <input id="netCode" maxlength="5" placeholder="Room code" aria-label="Room code" autocomplete="off">
+              <button class="btn" type="submit">Join</button>
+            </form>
+            <div class="btns"><button class="btn" id="netQuick">Quick match</button></div>
+            <h3>Public games</h3>
+            <ul id="netGames"></ul>
+          </div>
+        </div>
+      </div>
+
+      <div id="homeRoom" class="sb-panel" hidden>
+        <h2>Room <span id="roomCode"></span></h2>
+        <div class="sb-inline"><input id="roomLink" readonly aria-label="Invite link"><button class="btn" id="copyLink">Copy link</button></div>
+        <ul id="roomSeats"></ul>
+        <p id="roomNote" class="muted" role="status"></p>
+        <div class="btns"><button class="btn primary" id="roomStart">Start war</button><button class="btn" id="roomLeave">Leave room</button></div>
+      </div>
+    </div>
+  </section>
 
   <div id="modalRoot"></div>
   <div id="toast" role="status" hidden></div>

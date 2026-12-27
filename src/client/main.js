@@ -10,6 +10,7 @@ import { NEUTRAL_COLOR } from '../shared/data.js';
 import { createSpriteStore } from './sprites.js';
 import { createAudio } from './audio.js';
 import { TERRAIN_LABELS } from '../shared/data.js';
+import { createHome } from './home.js';
 
 export const sprites = createSpriteStore();
 export const audio = createAudio();
@@ -48,6 +49,8 @@ const ui = {
   promptKey: null, miniBusy: false, over: false, speed: 'normal',
 };
 let session = null;
+let online = null;      // { seat, isHost, leave } while playing over the network
+let unsubscribe = null;
 
 // ------------------------------------------------------------------------------------------------
 // Small UI helpers
@@ -78,7 +81,8 @@ function doDispatch(action) {
 }
 
 const isAi = (st, id) => id === -1 || (id !== null && st.players[id].ai);
-const humanMain = st => st && st.phase === 'main' && !isAi(st, st.current);
+const isMine = (st, id) => !isAi(st, id) && (!online || id === online.seat);
+const humanMain = st => st && st.phase === 'main' && isMine(st, st.current);
 
 // ------------------------------------------------------------------------------------------------
 // Views
@@ -153,7 +157,10 @@ function onMapHover(id, ev, slot = null) {
 
 function onMapClick(id, slot = null) {
   const st = session && session.state;
-  if (!humanMain(st)) return;
+  if (!humanMain(st)) {
+    if (online) { ui.selected = id; renderAll(); } // inspect while others play
+    return;
+  }
   if (!id) {
     if (slot && map.placingTile) {
       const r = doDispatch({ type: 'PLACE_TILE', by: st.current, q: slot.q, r: slot.r, rot: pendingRot });
@@ -192,7 +199,7 @@ function renderPlayers(st) {
   $('#players').innerHTML = st.players.map(p => `
     <div class="pcard ${p.id === st.current && st.phase !== 'gameover' ? 'cur' : ''} ${p.alive ? '' : 'dead'}">
       <span class="swatch" style="background:${p.color}"></span>
-      <div class="pname">${esc(p.name)}${p.ai ? '<em>AI</em>' : ''}</div>
+      <div class="pname">${esc(p.name)}${p.ai ? '<em>AI</em>' : ''}${online && p.id === online.seat ? '<em>You</em>' : ''}</div>
       <div class="pstats">${stats[p.id].land} land \u2022 ${stats[p.id].troops} troops \u2022 ${p.gold} gold</div>
     </div>`).join('');
 }
@@ -261,6 +268,7 @@ function renderHint(st) {
   let h = '';
   if (st.phase === 'main') {
     if (isAi(st, st.current)) h = `${st.players[st.current].name} (computer) is thinking\u2026`;
+    else if (!isMine(st, st.current)) h = `Waiting for ${st.players[st.current].name}\u2026`;
     else if (!ui.selected) h = 'Select one of your territories. Gold dots mark territories with troops that can still move.';
     else {
       const s = st.territories[ui.selected];
@@ -276,7 +284,9 @@ function renderOverlays(st) {
   if (st.phase === 'battle') {
     const b = st.battle, ctrl = controllerOf(st);
     battleView.update(b, {
-      ctrl, human: !isAi(st, ctrl),
+      ctrl, human: isMine(st, ctrl),
+      waiting: online && !isAi(st, ctrl) && !isMine(st, ctrl) ? `Waiting for ${st.players[ctrl].name}\u2026` : '',
+      noAuto: online && [b.attackerId, b.defenderId].some(id => !isAi(st, id) && id !== online.seat),
       colors: { A: st.players[b.attackerId].color, D: b.defenderId >= 0 ? st.players[b.defenderId].color : NEUTRAL_COLOR },
       territoryName: tileMeta(st, b.territory).name,
     });
@@ -292,7 +302,10 @@ function renderAll() {
 // ------------------------------------------------------------------------------------------------
 // State changes, AI and flow control
 // ------------------------------------------------------------------------------------------------
-function onState(st) {
+function onState(st, meta) {
+  if (meta?.error) toast(meta.error);
+  if (meta?.fault) toast('This game is frozen: ' + meta.fault);
+  if (!st || meta?.error || meta?.fault) return;
   if (st.phase === 'main' && ui.selected && st.territories[ui.selected] === undefined) ui.selected = null;
   renderAll();
   afterState(st);
@@ -308,8 +321,11 @@ function afterState(st) {
   clearTimeout(ui.aiTimer);
   if (st.phase === 'gameover') { showGameOver(st); return; }
   const ctrl = controllerOf(st);
-  if (isAi(st, ctrl)) { ui.aiTimer = setTimeout(runAiStep, aiDelay(st)); return; }
-  if (st.phase === 'minigame') promptMinigame(st);
+  if (isAi(st, ctrl)) {
+    if (!online || online.isHost) ui.aiTimer = setTimeout(runAiStep, aiDelay(st)); // online: the host drives computer players
+    return;
+  }
+  if (st.phase === 'minigame' && isMine(st, ctrl)) promptMinigame(st);
 }
 
 function runAiStep() {
@@ -343,9 +359,10 @@ async function promptMinigame(st) {
   m.el.querySelector('[data-play]').addEventListener('click', async () => {
     m.close();
     ui.miniBusy = true;
+    const playedIn = session;
     const { inputs } = await playMinigame({ game: mg.game, seed: mg.seed, color: st.players[by].color });
     ui.miniBusy = false;
-    doDispatch({ type: 'MINIGAME_RESULT', by, inputs });
+    if (session === playedIn) doDispatch({ type: 'MINIGAME_RESULT', by, inputs });
   });
   m.el.querySelector('[data-play]').focus();
 }
@@ -456,17 +473,44 @@ $('#aiSpeed').addEventListener('change', e => {
   if (session) afterState(session.state);
 });
 $('#btnNew').addEventListener('click', () => showSetup());
+$('#btnHome').addEventListener('click', goHome);
 $('#btnHelp').addEventListener('click', () => showHelp());
 
 // ------------------------------------------------------------------------------------------------
 // Setup, help, game over
 // ------------------------------------------------------------------------------------------------
-function startGame(opts) {
+function leaveGame() {
   clearTimeout(ui.aiTimer);
+  unsubscribe?.();
+  online?.leave();
+  session = null; online = null; unsubscribe = null;
   ui.selected = null; ui.promptKey = null; ui.over = false; ui.aiFails = 0;
-  session = new LocalSession(createGame(opts));
-  session.subscribe(onState);
+  $('#modalRoot').innerHTML = '';
+  battleView.hide();
+  $('#btnNew').hidden = false;
+}
+
+function startSession(next, net = null) {
+  leaveGame();
+  session = next; online = net;
+  $('#btnNew').hidden = !!net;
+  unsubscribe = session.subscribe(onState);
   onState(session.state);
+}
+
+const startGame = opts => startSession(new LocalSession(createGame(opts)));
+
+const home = createHome({
+  onLocal: () => showSetup(),
+  onOnlineGame: (next, net) => startSession(next, net),
+  toast,
+});
+
+function goHome() {
+  if (online && session.state.phase !== 'gameover' &&
+      !window.confirm(online.isHost ? 'Leave? You are the host, so the game ends for everyone.' : 'Leave this online game?')) return;
+  leaveGame();
+  home.show();
 }
 
 function showSetup() {
@@ -502,14 +546,14 @@ function showSetup() {
           <input data-name="${i}" value="${esc(names[i])}" maxlength="16" aria-label="Name of player ${i + 1}">
           <select data-ai="${i}" aria-label="Type of player ${i + 1}"><option value="0" ${ai[i] ? '' : 'selected'}>Human</option><option value="1" ${ai[i] ? 'selected' : ''}>Computer</option></select>
         </div>`).join('')}
-      <div class="btns"><button class="btn primary" id="startBtn">Start war</button>${session ? '<button class="btn" id="cancelBtn">Cancel</button>' : ''}</div>`;
+      <div class="btns"><button class="btn primary" id="startBtn">Start war</button><button class="btn" id="cancelBtn">${session ? 'Cancel' : 'Back'}</button></div>`;
     body.querySelector('#pcount').addEventListener('change', e => { count = Number(e.target.value); draw(); });
     body.querySelector('#bmode').addEventListener('change', e => { battleMode = e.target.value; });
     body.querySelector('#mmode').addEventListener('change', e => { mapMode = e.target.value; });
     body.querySelectorAll('[data-name]').forEach(el => el.addEventListener('input', () => { names[el.dataset.name] = el.value; }));
     body.querySelectorAll('[data-ai]').forEach(el => el.addEventListener('change', () => { ai[el.dataset.ai] = el.value === '1'; }));
     const cancel = body.querySelector('#cancelBtn');
-    if (cancel) cancel.addEventListener('click', m.close);
+    cancel.addEventListener('click', () => { m.close(); if (!session) home.show(); });
     body.querySelector('#startBtn').addEventListener('click', () => {
       m.close();
       pendingRot = 0;
@@ -554,8 +598,8 @@ function showGameOver(st) {
     <p>The war ends in round ${st.round}.</p>
     <table class="final">${rows}</table>
     <div class="btns"><button class="btn primary" data-new>New game</button><button class="btn" data-close>Admire the map</button></div>`);
-  m.el.querySelector('[data-new]').addEventListener('click', () => { m.close(); showSetup(); });
+  m.el.querySelector('[data-new]').addEventListener('click', () => { m.close(); if (online) goHome(); else showSetup(); });
   m.el.querySelector('[data-close]').addEventListener('click', m.close);
 }
 
-showSetup();
+home.show();
