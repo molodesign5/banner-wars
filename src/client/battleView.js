@@ -43,6 +43,9 @@ export class BattleView {
     this.ctx = this.canvas.getContext('2d');
     this.sel = null;
     this.b = null; this.vm = null;
+    this.lastUnits = null;
+    this.animation = null;
+    this.animationFrame = 0;
     this.sprites = sprites;
     this.unsubSprites = sprites?.subscribe(() => {
       if (this.b) this.draw();
@@ -67,6 +70,24 @@ export class BattleView {
   }
 
   update(b, vm) {
+    const nowUnits = new Map(b.stacks.map(s => [s.id, { x: s.x, y: s.y, hp: s.hp, attacked: s.attacked, side: s.side }]));
+    if (this.lastUnits) {
+      const actors = b.stacks.filter(s => {
+        const old = this.lastUnits.get(s.id);
+        return old && !old.attacked && s.attacked;
+      });
+      for (const actor of actors) {
+        const victim = b.stacks.find(s => {
+          const old = this.lastUnits.get(s.id);
+          return old && old.side !== actor.side && old.hp > s.hp;
+        });
+        if (victim) {
+          this.startAttackAnimation(actor, victim);
+          break;
+        }
+      }
+    }
+    this.lastUnits = nowUnits;
     this.b = b; this.vm = vm;
     this.root.querySelector('#bResult').hidden = true;
     this.root.querySelector('.battle-wrap').hidden = false;
@@ -106,7 +127,35 @@ export class BattleView {
     this.root.querySelector('#bResultArmies').innerHTML = army('A') + army('D');
   }
 
-  hide() { this.root.hidden = true; this.sel = null; this.queued = null; }
+  hide() {
+    this.root.hidden = true; this.sel = null; this.queued = null;
+    this.animation = null;
+    if (this.animationFrame) cancelAnimationFrame(this.animationFrame);
+    this.animationFrame = 0;
+    this.lastUnits = null;
+  }
+
+  startAttackAnimation(attacker, target) {
+    if (this.animationFrame) cancelAnimationFrame(this.animationFrame);
+    this.animation = {
+      from: { x: attacker.x, y: attacker.y },
+      to: { x: target.x, y: target.y },
+      started: performance.now(),
+      duration: 360,
+    };
+    const frame = now => {
+      if (!this.animation) return;
+      if (now - this.animation.started >= this.animation.duration) {
+        this.animation = null;
+        this.animationFrame = 0;
+        this.draw();
+        return;
+      }
+      this.draw(now);
+      this.animationFrame = requestAnimationFrame(frame);
+    };
+    this.animationFrame = requestAnimationFrame(frame);
+  }
 
   sideColor(side) { return this.vm.colors[side]; }
 
@@ -151,7 +200,7 @@ export class BattleView {
     this.sel = null; this.draw(); this.panel();
   }
 
-  draw() {
+  draw(now = performance.now()) {
     const ctx = this.ctx, b = this.b;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
@@ -221,9 +270,50 @@ export class BattleView {
         ctx.fillStyle = 'rgba(80,170,255,0.38)'; ctx.fillRect(x * TILE + 2, y * TILE + 2, TILE - 4, TILE - 4);
         if (!sel.attacked) for (const t of B.targetsFrom(b, sel, x, y)) canMove.add(t.id);
       }
+      const range = UNITS[sel.type].range;
+      if (!sel.attacked && range > 1) {
+        for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) {
+          if (x === sel.x && y === sel.y) continue;
+          if (Math.abs(sel.x - x) + Math.abs(sel.y - y) > range) continue;
+          ctx.fillStyle = 'rgba(242, 145, 55, 0.3)';
+          ctx.fillRect(x * TILE + 3, y * TILE + 3, TILE - 6, TILE - 6);
+        }
+      }
       if (!sel.attacked) for (const t of B.targetsFrom(b, sel, sel.x, sel.y)) canNow.add(t.id);
     }
     for (const s of b.stacks) if (s.hp > 0) this.drawStack(ctx, s, s.id === this.sel, canNow.has(s.id), canMove.has(s.id), b);
+    this.drawAttackAnimation(now);
+  }
+
+  drawAttackAnimation(now) {
+    const a = this.animation;
+    if (!a) return;
+    const ctx = this.ctx;
+    const elapsed = now - a.started;
+    const travel = 150;
+    const t = Math.max(0, Math.min(1, elapsed / travel));
+    const x1 = a.from.x * TILE + TILE / 2, y1 = a.from.y * TILE + TILE / 2;
+    const x2 = a.to.x * TILE + TILE / 2, y2 = a.to.y * TILE + TILE / 2;
+    const x = x1 + (x2 - x1) * t, y = y1 + (y2 - y1) * t;
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(255, 190, 85, 0.75)';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x, y); ctx.stroke();
+    if (elapsed < travel) {
+      ctx.shadowColor = '#ffd36a'; ctx.shadowBlur = 12;
+      ctx.fillStyle = '#fff1b0';
+      ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
+    } else {
+      const p = Math.min(1, (elapsed - travel) / (a.duration - travel));
+      ctx.strokeStyle = `rgba(255, 213, 112, ${1 - p})`;
+      ctx.lineWidth = 5 * (1 - p) + 1;
+      ctx.beginPath(); ctx.arc(x2, y2, 10 + p * 25, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = `rgba(255, 238, 175, ${1 - p})`;
+      ctx.beginPath(); ctx.arc(x2, y2, 8 * (1 - p), 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
   }
 
   drawStack(ctx, s, selected, hitNow, hitMove, b) {
@@ -321,7 +411,7 @@ export class BattleView {
     root.querySelector('#bAuto').disabled = !human || !!info.noAuto;
     root.querySelector('#bRetreat').disabled = !(human && b.turn === 'A');
     root.querySelector('#bHint').textContent = human
-      ? (this.sel ? 'Blue tiles: move. Click a ringed enemy to attack (dashed ring: move, then attack).'
+      ? (this.sel ? `Blue tiles: move. Click a ringed enemy to attack (dashed ring: move, then attack).${UNITS[B.getStack(b, this.sel)?.type]?.range > 1 ? ' Orange tiles: attack range.' : ''}`
                   : 'Select one of your units. Infantry beat artillery, artillery beat cavalry, cavalry beat infantry.')
       : info.waiting || 'The computer is playing\u2026';
   }
