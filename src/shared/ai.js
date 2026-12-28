@@ -2,11 +2,11 @@
 // (an AI player or the neutral garrison). Used for AI slots, neutral defenders and tests.
 
 import { rulesFor, hasTrait } from './packs/index.js';
-import { ADJ, controllerOf, total, movable, unitCost } from './rules.js';
+import { controllerOf, total, movable, unitCost, neighborsOf as sharedNeighbors } from './rules.js';
 import * as B from './battle.js';
 
 const territoryIds = st => Object.keys(st.territories);
-const neighborsOf = (st, id) => (st.adj?.[id] ?? ADJ[id] ?? []).filter(nid => st.territories[nid]);
+const neighborsOf = (st, id) => sharedNeighbors(st, id).filter(nid => st.territories[nid]);
 const BATTLE_MAP = {
   move: a => ({ type: 'BATTLE_MOVE', stack: a.stack, x: a.x, y: a.y }),
   attack: a => ({ type: 'BATTLE_ATTACK', stack: a.stack, target: a.target }),

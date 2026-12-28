@@ -1,7 +1,7 @@
 // Wire protocol between the host (authority) and clients. Hand-rolled validators for now;
 // swap for Zod schemas when the build moves to Vite + TypeScript (see docs/NETWORKING.md).
 
-import { canonical } from './gamedef.js';
+import { canonical } from './hash.js';
 
 export const MSG_TYPES = new Set(['hello', 'sync', 'intent', 'steps', 'ack', 'resync', 'reject', 'lobby', 'error', 'ping', 'pong']);
 export const MAX_NAME = 24;

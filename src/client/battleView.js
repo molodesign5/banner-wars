@@ -74,6 +74,7 @@ export class BattleView {
   showResult(b, vm) {
     this.b = b;
     this.vm = { ...vm, human: true };
+    this.root.hidden = false;
     renderBattleResult(this.root, b, this.vm);
   }
 

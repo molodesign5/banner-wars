@@ -3,7 +3,7 @@
 import { getPack, packRef, DEFAULT_PACK } from '../packs/index.js';
 import { rndInt, shuffle } from '../rng.js';
 import { generateHexMap } from '../tiles.js';
-import { deriveHexAdjacency } from '../hex.js';
+import { applyClassicHexLayout, deriveHexAdjacency } from '../hex.js';
 import { NEUTRAL, log, meta, zero } from './helpers.js';
 import { beginTurn } from './turns.js';
 
@@ -67,12 +67,8 @@ export function createGame({
   if (resolvedMapMode === 'hex') {
     generateHexMap(st, CAMPAIGN.hexTiles, seed);
   } else {
-    R.territories.forEach((t, idx) => {
-      const col = (idx % 5) - 2;
-      const row = Math.floor(idx / 5) - 2;
-      const q = t.q !== undefined ? t.q : col - Math.floor(row / 2);
-      const r = t.r !== undefined ? t.r : row;
-      st.territories[t.id] = { owner: NEUTRAL, units: zero(R), locked: zero(R), q, r };
+    applyClassicHexLayout(R.territories).forEach((t) => {
+      st.territories[t.id] = { owner: NEUTRAL, units: zero(R), locked: zero(R), q: t.q, r: t.r };
     });
     st.adj = deriveHexAdjacency(st.territories);
   }

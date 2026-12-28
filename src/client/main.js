@@ -1,4 +1,4 @@
-import { createGame, controllerOf, total, movable, fmtUnits, unitCost, computeIncome, ADJ } from '../shared/rules.js';
+import { createGame, controllerOf, total, movable, fmtUnits, unitCost, computeIncome, neighborsOf as sharedNeighbors } from '../shared/rules.js';
 import { nextAiAction } from '../shared/ai.js';
 import { TB, REGION_BY_ID, UNITS, UNIT_KEYS, PLAYER_COLORS, TERRITORIES } from '../shared/data.js';
 import { LocalSession } from './session.js';
@@ -20,7 +20,7 @@ audio.bindUnlockListeners(window);
 sprites.preload();
 
 const tileMeta = (st, id) => (st?.territories?.[id]?.name ? st.territories[id] : TB[id]);
-const neighborsOf = (st, id) => st?.adj?.[id] ?? ADJ[id] ?? [];
+const neighborsOf = (st, id) => sharedNeighbors(st, id);
 let pendingRot = 0;
 
 audio.bindUnlockListeners(window);

@@ -3,7 +3,7 @@
 import { TERRITORIES, MAP_W, MAP_H, NEUTRAL_COLOR } from '../shared/data.js';
 import { total, movable, peekTileTemplate } from '../shared/rules.js';
 import { drawBox, drawTile } from './drawHelpers.js';
-import { axialToPixel, hexKey, openPlacementSlots, pixelToAxial } from '../shared/hex.js';
+import { axialToPixel, hexKey, openPlacementSlots, pixelToAxial, applyClassicHexLayout } from '../shared/hex.js';
 import { createCamera } from './camera.js';
 
 const BADGE_R = 13;
@@ -26,13 +26,9 @@ const ORIGIN_Y = MAP_H / 2;
 
 // Convert territory list into axial coords (preserves explicit q/r; centers legacy 5x5 layout around 0,0)
 export function layoutTerritoryHexes(territories) {
-  return territories.map((t, idx) => {
-    const col = (idx % 5) - 2;
-    const row = Math.floor(idx / 5) - 2;
-    const q = t.q !== undefined ? t.q : col - Math.floor(row / 2);
-    const r = t.r !== undefined ? t.r : row;
-    const { x, y } = axialToPixel(q, r, HEX_R, ORIGIN_X, ORIGIN_Y);
-    return { ...t, q, r, x, y };
+  return applyClassicHexLayout(territories).map((t) => {
+    const { x, y } = axialToPixel(t.q, t.r, HEX_R, ORIGIN_X, ORIGIN_Y);
+    return { ...t, q: t.q, r: t.r, x, y };
   });
 }
 

@@ -60,6 +60,16 @@ export function openPlacementSlots(placedKeys) {
   return [...open.values()];
 }
 
+export function applyClassicHexLayout(territories) {
+  return territories.map((t, idx) => {
+    const col = (idx % 5) - 2;
+    const row = Math.floor(idx / 5) - 2;
+    const q = t.q !== undefined ? t.q : col - Math.floor(row / 2);
+    const r = t.r !== undefined ? t.r : row;
+    return { ...t, q, r };
+  });
+}
+
 export function deriveHexAdjacency(territoriesById) {
   const byCoord = new Map();
   const adj = {};

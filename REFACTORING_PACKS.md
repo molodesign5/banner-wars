@@ -1,6 +1,6 @@
 # Banner Wars: moving game rules into packs
 
-Based on reading the attached sources. Nothing was run, so treat the findings as "check with a test first". `scripts/stage.mjs` and `sw.js` were not attached.
+Based on reading the attached sources and developer decisions. Nothing was run, so treat the findings as "check with a test first". `scripts/stage.mjs` and `sw.js` were not attached.
 
 **Contents**
 1. [Fix or decide first](#1-fix-or-decide-first)
@@ -10,7 +10,7 @@ Based on reading the attached sources. Nothing was run, so treat the findings as
 5. [Adding a new pack](#5-adding-a-new-pack)
 6. [Buildings on hexagons](#6-buildings-on-hexagons)
 7. [Order of work](#7-order-of-work)
-8. [Questions for you](#8-questions-for-you)
+8. [Decisions log (Q1–Q6 & housekeeping)](#8-decisions-log-q1q6--housekeeping)
 
 ---
 
@@ -18,82 +18,101 @@ Based on reading the attached sources. Nothing was run, so treat the findings as
 
 ### 1.1 Likely bugs
 
-| # | Finding | Where | Suggested fix |
+| # | Finding | Where | Fix |
 |---|---|---|---|
 | B1 | **Auto-resolve can lock the game.** `finishBattle` always ends in phase `battleResult`. `showResult` never un-hides `#battleOverlay`, which is still hidden when no battle was played on screen. A human attacker then has no Close button. | `combatFlow.js`, `battleView.js` | Set `this.root.hidden = false` in `showResult`, or skip `battleResult` in auto mode. |
-| B3 | `bench-test.mjs` expects an auto attack to end in `main`, `gameover` or `minigame`, not `battleResult`. It may pass only because of which attack comes first. | `tools/bench-test.mjs` | Decide B1, then test a battle with no mini-game. |
+| B3 | `bench-test.mjs` expects an auto attack to end in `main`, `gameover` or `minigame`, not `battleResult`. It may pass only because of which attack comes first. | `tools/bench-test.mjs` | Decide B1 first, then test a battle with no mini-game. |
 
-### 1.2 Things that will block the refactor
+### 1.2 Refactoring blockers (with developer decisions applied)
 
-| # | Finding | Why it matters | Developer input |
+| # | Finding | Why it matters | Resolution |
 |---|---|---|---|
-| R1 | The pack `hash` covers JSON only. | Once rules are code, two peers with different code pass the join check and only fail later with "Desync". | Pack version / hashed pack file will be used to verify |
-| R2 | `registerPack` runs `structuredClone` on the pack. | It throws on functions, so code must be kept apart from data. | Not sure on the issue |
-| R3 | The UI reads `data.js`, which is always `classic`. | A pack with a new unit can crash the battle panel (`UNITS[s.type].name`). | Important to solve as part of refactoring, likely each pack will have their own data.js to wire. Classic keyword will need to disappear |
-| R4 | `buildSprites` ignores `sprites.json`. The game draws from a second copy of the SVGs inside `sprites.js` (which also defines `hexTile` twice). | A themed pack's art would not appear. | This is expected, sprite.json is only here for admin convenience to see existing files |
-| R5 | `data.js`, `tiles.js` and `mapgen.js` call `getPack()` while loading. | Pack code that imports the engine can create import cycles. | Refactor should take that into account, Pack should import the engine, only have generic interface instead providing state so functions can use it. Pack should be able to maintain / mutate the state as well. |
-| R6 | `protocol.js` imports `canonical` from `gamedef.js`, so the Worker pulls in the whole rules engine and every pack. | Import it from `hash.js` instead. The server is meant to have no rules. | low priority but fair indeed server is only here to connect players. |
-| R7 | `ADJ` (from `mapgen.js`, using x/y) is not the adjacency the game uses (`st.adj`, from a 5-column hex layout). `sim-test.mjs` checks `ADJ`. | Movement rules need one source of truth. Remove `ADJ`, and share the layout code now duplicated in `setup.js` and `mapView.js`. | clear good to have |
+| R1 | The pack `hash` covers JSON only. | Once rules are code, two peers with different code pass the join check and only fail later with "Desync". | Include `rulesVersion` in the digest (`digest({ data, rulesVersion })`) and enforce it with a test that hashes every file under `packs/<id>/rules/*.js`. |
+| R2 | `registerPack` runs `structuredClone` on the pack object. | `structuredClone` throws a `DataCloneError` whenever a JavaScript function is inside the cloned object (unlike plain JSON). | Split registration into `registerPack(data, rules)`: clone, merge, and hash `data` only; store `rules` by reference in a separate `Map`. |
+| R3 | The UI reads `data.js`, which is hardcoded to `classic`. | A pack with a new or renamed unit crashes the battle panel (`UNITS[s.type].name`). | Remove the `classic` keyword and direct `data.js` imports from UI code; each pack provides its own `data.js`, and the UI reads `packFor(state).data`. |
+| R4 | `buildSprites` ignores `sprites.json` and draws from inline SVGs inside `sprites.js` (which also had duplicate `hexTile` definitions). | `sprites.json` is intentionally kept as an admin file index, while packs still need per-pack SVG overrides without breaking inline defaults. | Keep inline SVGs as defaults in `sprites.js` (with duplicates removed), keep `sprites.json` as the admin index, and let packs override any sprite key with external `.svg` files via `store.loadOverrides(pack.data.visuals?.svgs)`. |
+| R5 | `data.js`, `tiles.js` and `mapgen.js` call `getPack()` while loading. | Pack code importing the engine can create circular imports. | Invert the dependency: packs import pure engine helpers (`hex.js`, `rng.js`, `hash.js`) and never import the registry. Engine calls pack functions with `(state, ctx, api)` so packs can read and mutate state directly. |
+| R6 | `protocol.js` imports `canonical` from `gamedef.js`, so the Worker pulls in the whole rules engine and every pack. | The relay server is only meant to connect players and hold no game rules. | Import `canonical` from `hash.js` instead (low priority). |
+| R7 | `ADJ` (from `mapgen.js`, using x/y) is not the adjacency the game uses (`st.adj`, from a 5-column hex layout). `sim-test.mjs` checks `ADJ`. | Movement and building rules need one source of truth. | Delete `ADJ` and share one layout helper between `setup.js` and `mapView.js`. |
 
 ---
 
 ## 2. Target structure
 
-**Principle: the engine says *when* something happens, the pack says *what* happens.**
+**Principle: the engine owns *when* something happens and state invariants; the pack owns *what* happens (via hooks by default, with full-module replacement supported via `rules.overrides`).**
+
+Rename the default pack directory from `classic` to `base` so the `classic` keyword disappears from imports and UI code:
 
 ```
 src/shared/
   engine/              no game-specific rules
     actions.js         applyAction: clone, check turn, call the pack
-    battleCore.js      grid, stacks, move, turn order
+    battleCore.js      grid, stacks, move, turn order (replaceable via rules.overrides)
     hex.js  rng.js  hash.js
   packs/
-    index.js           registry
-    classic/
+    index.js           registry: Map<id, { data, rules }>
+    base/
       index.js         assembles data + rules
-      *.json           numbers and text, same place as today (the editor relies on it)
+      data.js          exports merged pack JSON for UI and engine
+      *.json           numbers, text, optional SVG override paths
       rules/
         battle.js      damage modifiers, abilities, battle end, battle AI
         turn.js        setup, income, turn and round start, win condition
         movement.js    what may move or attack where
         events.js      event operations
         minigames.js   triggers and rewards
-        buildings.js   build checks and effects
+        buildings.js   build checks, effects, and onCapture policy
       sprites/
 ```
 
-A pack is two separate objects:
+A pack exports two separate objects so `structuredClone` never touches functions (R2):
 
 ```js
-// packs/classic/index.js
+// packs/base/index.js
+import data from './data.js';
+import * as battle from './rules/battle.js';
+import * as turn from './rules/turn.js';
+import * as movement from './rules/movement.js';
+import * as events from './rules/events.js';
+import * as miniGames from './rules/minigames.js';
+import * as buildings from './rules/buildings.js';
+
 export default {
-  data,                      // plain JSON: cloned, merged, hashed, editable
-  rules: { battle, turn, movement, events, miniGames, buildings },  // code
+  data, // plain JSON: cloned, merged, hashed, editable
+  rules: {
+    battle,
+    turn,
+    movement,
+    events,
+    miniGames,
+    buildings,
+    overrides: {}, // optional full-module replacements (e.g. battleCore) for Option C -> B
+  },
 };
 ```
 
 Conventions that keep it readable and safe:
 
 - One file per topic, with small named functions.
-- State stays plain JSON. No classes or functions in `st` or `b`.
-- Randomness comes only from `st.rng` or `b.rng`. No `Math.random` or `Date`.
-- Pack files receive engine helpers as arguments and do not import the registry.
-- A child pack overrides with object spread, so each difference is visible.
+- State stays plain JSON (no classes or functions inside `st` or `b`).
+- Randomness comes only from `st.rng` or `b.rng` (no `Math.random` or `Date`).
+- Pack files import pure engine utilities directly and receive state plus `api` helpers as arguments; they never import the pack registry.
+- A child pack overrides with object spread, keeping every difference explicit.
 
 ### Version check for code (R1)
 
-Include a `rulesVersion` in the hash: `digest({ data, rulesVersion })`. Set it by hand in `manifest.json`, and add a test that hashes the pack's `rules/*.js` files and fails if they changed without a bump. A child pack's hash must include its parent's version.
+Include `rulesVersion` in the digest: `digest({ data, rulesVersion })`. Maintain `rulesVersion` in `manifest.json`, and add a test that hashes every `packs/<id>/rules/*.js` file and fails if any file changed without a bump. A child pack's digest includes its parent's `rulesVersion`.
 
-`docs/VARIANTS.md` rules out script hooks in packs. This proposal keeps that for **uploaded** packs (JSON only, using the parent's code) and allows code only in packs committed to the repo.
+Uploaded packs remain JSON-only and inherit their parent pack's code and hash; JavaScript rule modules live only in packs committed to the repository.
 
 ---
 
 ## 3. Battle rules in the pack
 
-`battleCore.js` keeps the mechanics. `rules/battle.js` holds everything you would want to tune.
+`battleCore.js` keeps default grid mechanics (and can be replaced wholesale via `pack.rules.overrides.battleCore` if a future pack needs Option B freedom). `rules/battle.js` holds damage modifiers, optional unit abilities, and battle AI scoring.
 
 ```js
-// packs/classic/rules/battle.js
+// packs/base/rules/battle.js
 // Each modifier returns a damage multiplier (1 = no effect). They apply in this order.
 export const damageModifiers = [
   { id: 'weakInMelee', apply: c => c.has(c.att, 'weakInMelee') && c.distance === 1 ? c.mods.artilleryMeleeMult : 1 },
@@ -104,44 +123,17 @@ export const damageModifiers = [
   { id: 'counter',      apply: c => c.counter ? c.mods.counterMult : 1 },
 ];
 
-export const abilities = {};            // classic has none
-export function onTurnStart(battle) {}  // e.g. regain mana
+export const abilities = {};            // self-contained per pack; unused in base
+export function onTurnStart(battle) {}  // no-op in base
 ```
 
-A magic variant:
+Design guardrails (magic and unit abilities stay self-contained per pack and are not developed in this pass):
 
-```js
-// packs/arcane/rules/battle.js
-import * as classic from '../../classic/rules/battle.js';
-
-export const damageModifiers = [
-  ...classic.damageModifiers,
-  { id: 'blessed', apply: c => c.att.blessed ? 1.2 : 1 },
-];
-
-export const abilities = {
-  fireball: {
-    name: 'Fireball', cost: 3, range: 3,
-    canUse: (b, caster) => caster.mana >= 3,
-    use(b, caster, target, api) {
-      caster.mana -= 3;
-      api.damage(target, 8 + api.rollInt(b.rng, 5));
-    },
-  },
-};
-
-export function onTurnStart(b) {
-  for (const s of b.stacks) if (s.side === b.turn) s.mana = Math.min(6, (s.mana ?? 0) + 1);
-}
-```
-
-Points to watch:
-
-- **Keep `calcDamage` free of random rolls and state changes.** The battle AI calls it to score moves.
-- **Keep the multiplication order.** A reorder can change rounding and break the baseline digests.
-- **Add one generic action,** `BATTLE_ABILITY { stack, ability, target }`, rather than one per spell. Wire it in `engine/actions.js`, the combat flow, the sandbox and the battle panel.
-- **The AI must know about abilities,** so `aiAction` belongs in the pack too.
-- Consider a total cap on bonuses (for example ±30%) so stacked modifiers stay balanced.
+- **Keep `calcDamage` free of random rolls and state mutations.** The battle AI calls it to score candidate moves.
+- **Keep the multiplication order.** Reordering can alter rounding and break baseline digests.
+- **Reserve one generic action shape,** `BATTLE_ABILITY { stack, ability, target }`, rather than one per ability. No-op when `pack.rules.battle.abilities[ability]` is absent.
+- **Keep `aiAction` in the pack** so packs that add abilities can teach the battle AI how to use them.
+- Consider a total cap on stacked bonuses (for example ±30%) when designing custom packs.
 
 ---
 
@@ -155,10 +147,10 @@ Points to watch:
 | `events.js` `EFFECTS` | `events.ops` |
 | `actions.js` `queue.push('rail' / 'citadel')` | `miniGames.triggers` |
 | `combatFlow.js` rewards, `minigames.js` `rewardOf` | `miniGames.games[id].apply` |
-| `ai.js` (fortress factor 1.35 is hardcoded) | pack-supplied or pack-weighted AI |
+| `ai.js` (fortress factor `1.35` is hardcoded) | pack-supplied or pack-weighted AI |
 
 ```js
-// packs/classic/rules/movement.js
+// packs/base/rules/movement.js
 // Return an error message, or null when the move is allowed.
 export function checkMove(ctx) {
   if (!ctx.adjacent) return 'Those territories are not adjacent.';
@@ -168,7 +160,7 @@ export function checkMove(ctx) {
 ```
 
 ```js
-// packs/classic/rules/minigames.js
+// packs/base/rules/minigames.js
 export const triggers = [                       // order = play order
   { game: 'rail',    when: t => t.railway },
   { game: 'citadel', when: t => t.fortress },
@@ -187,10 +179,10 @@ export const games = {
 };
 ```
 
-- **Checks every pack must get** (ownership, unit counts, leaving one unit behind) stay in the engine, so a pack cannot drop them by accident.
-- **Event operations:** `validate.js` should accept the pack's own `Object.keys(events.ops)` instead of the fixed `EVENT_OPS` list. The same applies to `TRAITS`.
-- **Mini-games:** `simulate`, `rewardOf`, the sandbox and the test bench need the pack as a parameter. The drawing code in `minigameView.js` can stay in the client, selected by a `view` name. A new kind of game needs new client code.
-- **Text:** `MG_INFO` in `main.js` says "Rail Dash" while the log says "Caravan Raid". Move titles and blurbs into the pack.
+- **Core invariants** (ownership, unit counts, leaving one unit behind) remain in the engine so a pack cannot drop them by accident.
+- **Event operations and traits:** `validate.js` validates against `Object.keys(events.ops)` and the active pack's trait list rather than fixed constants.
+- **Mini-games:** `simulate`, `rewardOf`, the sandbox, and the test bench accept the active pack. Client rendering in `minigameView.js` selects by `view` name. Shared deterministic seeds are accepted as-is for games among friends (Q5).
+- **Text alignment:** Move titles and blurbs out of `MG_INFO` in `main.js` (which says `"Rail Dash"` while the log says `"Caravan Raid"`) into `miniGames.games[id]`.
 
 ---
 
@@ -199,95 +191,114 @@ export const games = {
 ### Step 1: create the folder
 
 ```
-packs/arcane/
+packs/frontier/
   index.js
-  manifest.json     { "id": "arcane", "version": 1, "rulesVersion": 1, "name": "Arcane", "extends": "classic" }
-  units.json        only what differs from classic
-  rules/battle.js
+  data.js
+  manifest.json     { "id": "frontier", "version": 1, "rulesVersion": 1, "name": "Frontier", "extends": "base" }
+  buildings.json    only what differs from base
+  rules/buildings.js
 ```
 
 ```js
-// packs/arcane/index.js
-import classic from '../classic/index.js';
+// packs/frontier/index.js
+import base from '../base/index.js';
 import manifest from './manifest.json' with { type: 'json' };
-import units from './units.json' with { type: 'json' };
-import * as battle from './rules/battle.js';
+import buildingsData from './buildings.json' with { type: 'json' };
+import * as buildings from './rules/buildings.js';
 
 export default {
-  data: { manifest, units },
-  rules: { ...classic.rules, battle },
+  data: { ...base.data, manifest, buildings: buildingsData },
+  rules: { ...base.rules, buildings },
 };
 ```
 
 ### Step 2: register it (two lines in `packs/index.js`)
 
 ```js
-import arcane from './arcane/index.js';
-registerPack(arcane.data, arcane.rules);   // after classic
+import frontier from './frontier/index.js';
+registerPack(frontier.data, frontier.rules);   // after base
 ```
 
-`registerPack(data, rules)` merges and clones `data` as today, and attaches `rules` unchanged.
+`registerPack(data, rules)` merges and clones `data` only, and stores `rules` unchanged by reference (R2).
 
 ### Step 3: offer it as an option (once)
 
 | Place | Change |
 |---|---|
-| `main.js` `showSetup` | Add a select filled from `listPacks()`, and pass `pack` to `createGame`. |
-| `index.html`, `home.js` `host()` | Add `#netPack` and put `pack` in the `HostSession` config. `start()` already turns it into id, version and hash. |
-| `worker/index.js` listing, `home.js` `refresh` | Carry and show the pack name. |
-| `main.js`, `mapView.js`, `battle/*` | Replace `data.js` imports with `rulesFor(state)` (R3). **Do this before showing the picker.** |
-| `sprites.js` | Build the sprite store from the chosen pack (R4). |
-| `validate.js` | Check that required rule functions exist. |
+| `main.js` `showSetup` | Populate a pack `<select>` from `listPacks()` and pass `pack` to `createGame`. |
+| `index.html`, `home.js` `host()` | Add `#netPack` and pass `pack` in the `HostSession` config. `start()` converts it into id, version, and hash. |
+| `worker/index.js` listing, `home.js` `refresh` | Carry and display the pack name. |
+| `main.js`, `mapView.js`, `battle/*` | Replace direct `data.js` imports with `packFor(state).data` (R3). **Do this before showing the picker.** |
+| `sprites.js` | Initialize `createSpriteStore()` with inline SVG defaults and apply `store.loadOverrides(pack.data.visuals?.svgs)` (R4). |
+| `validate.js` | Check that required rule functions exist on `pack.rules`. |
 
-A client without the pack is already refused by `createGame` or `getPack`, but the player sees "Internal error". Show a clear message instead. Also check that `scripts/stage.mjs` and `sw.js` pick up new pack files.
+Show a clear error message when a peer lacks the selected pack instead of `"Internal error"`. Also verify that `scripts/stage.mjs` and `sw.js` include new pack subdirectories.
 
 ---
 
 ## 6. Buildings on hexagons
 
-### Data
+Buildings work on both maps since both use hexagon coordinates (Q6). The first showcase pack pays with **gold only** (Q3), while using a generic `cost` map (`{ gold: 4 }`) so other packs can require additional resources without changing engine actions.
 
-```json
-// resources.json
-{ "gold":  { "name": "Gold" },
-  "wood":  { "name": "Wood",  "from": { "forest": 1 } },
-  "stone": { "name": "Stone", "from": { "hill": 1 } } }
-```
+### Data (gold-only showcase)
 
 ```json
 // buildings.json
 {
   "palisade": {
     "name": "Palisade",
-    "cost": { "gold": 4, "wood": 3 },
+    "cost": { "gold": 4 },
     "terrain": ["plain", "forest", "hill"],
     "effects": { "defMult": 0.9 }
   },
-  "sawmill": {
-    "name": "Sawmill",
-    "cost": { "gold": 5 },
-    "terrain": ["forest"],
-    "effects": { "produces": { "wood": 2 } }
+  "watchtower": {
+    "name": "Watchtower",
+    "cost": { "gold": 6 },
+    "terrain": ["hill", "forest"],
+    "effects": { "atkMult": 1.08 }
   },
   "keep": {
     "name": "Keep",
-    "cost": { "gold": 10, "stone": 5 },
+    "cost": { "gold": 10 },
     "requires": ["palisade"],
     "effects": { "grants": "fortress" }
   }
 }
 ```
 
-### Rules
+### Rules & capture hook
 
-- **State:** `player.resources` and `st.territories[id].buildings = []`. Add them only when the pack defines buildings, so `classic` digests stay the same.
-- **Action:** `BUILD { territory, building }`. Check phase, ownership, terrain, prerequisites, a slot limit and cost. It goes through the existing signed intent flow.
-- **Code:** `buildings.js` handles checks and any effect too special for JSON.
-- **One lookup:** write `territoryTraits(st, id)` to combine the tile's flags with its buildings. Battles, mini-game triggers, AI, tooltip and map must all use it. A built Keep then triggers Citadel Raid automatically.
-- **UI:** a "Build here" list under "Recruit here", and an icon on the hexagon.
-- **AI:** without a simple build priority, computer players fall behind.
+```js
+// packs/base/rules/buildings.js
+// Q4: capture policy belongs to the pack. Default keeps buildings on the hexagon.
+export function onCapture({ territory, rng, defs }) {
+  return territory.buildings ?? [];
+}
 
-This is different from `PLACE_TILE`, which adds a new hexagon. `BUILD` improves one you own.
+export function canBuild({ st, player, territory, buildingId, defs }) {
+  const def = defs[buildingId];
+  if (!def) return 'Unknown building.';
+  if (def.terrain && !def.terrain.includes(territory.terrain)) {
+    return `Cannot build ${def.name} on ${territory.terrain}.`;
+  }
+  const built = territory.buildings ?? [];
+  if (built.includes(buildingId)) return `${def.name} is already built here.`;
+  if (def.requires?.some(req => !built.includes(req))) {
+    return `Missing prerequisite for ${def.name}.`;
+  }
+  for (const [res, amount] of Object.entries(def.cost ?? {})) {
+    const have = res === 'gold' ? player.gold : (player.resources?.[res] ?? 0);
+    if (have < amount) return `Not enough ${res}.`;
+  }
+  return null;
+}
+```
+
+- **State:** Add `st.territories[id].buildings = []` (and optional `player.resources` when a pack defines non-gold resources) only when the pack enables buildings, keeping base digests unchanged.
+- **Action:** `BUILD { territory, building }`. Checks phase, ownership, slot limit, and `buildings.canBuild(...)` through the signed intent pipeline. Distinct from `PLACE_TILE`, which adds a new hexagon.
+- **Single lookup:** Route battles, mini-game triggers, AI, tooltips, and map rendering through `territoryTraits(st, id)` so a built Keep automatically grants `fortress` and triggers Citadel Raid.
+- **UI:** Add a `"Build here"` list under `"Recruit here"`, plus an icon overlay on the hexagon.
+- **AI:** Add a basic build priority so computer players do not fall behind.
 
 ---
 
@@ -295,60 +306,27 @@ This is different from `PLACE_TILE`, which adds a new hexagon. `BUILD` improves 
 
 | Step | Work | Done when |
 |---|---|---|
-| 0 | Fix B1 and B3, R6, R7 | Tests pass; re-record the baseline only for intended changes |
-| 1 | Registry accepts `data` + `rules`; add `rulesVersion` | All baseline digests match |
-| 2 | Move battle rules | All baseline digests match |
-| 3 | Move turn, movement, events, mini-games | All baseline digests match |
-| 4 | Remove classic-only UI and sprite paths; add the picker | A test pack with a 4th unit is playable in the browser |
-| 5 | Buildings, in a new pack | Replay and network tests pass with `BUILD`; classic unchanged |
-| 6 | Magic abilities | Sandbox can run them; balance checked with the bench |
+| 0 | Fix B1 and B3, R6, R7; remove duplicate root `NETWORKING.md` (keep `docs/NETWORKING.md`) | Tests pass; re-record baseline only for intended changes |
+| 1 | Split `registerPack(data, rules)` (R2); add `rulesVersion` hash check (R1) | All baseline digests match |
+| 2 | Move battle rules into `packs/base/rules/battle.js` | All baseline digests match |
+| 3 | Move turn, movement, events, mini-games into `packs/base/rules/` | All baseline digests match |
+| 4 | Remove `classic`-only UI imports (R3), wire `loadOverrides` in `sprites.js` (R4), add pack picker | A test pack with a 4th unit is playable in the browser |
+| 5 | Add `BUILD`, `onCapture`, and the gold-only showcase pack on both hex maps | Replay and network tests pass with `BUILD`; base pack unchanged |
 
-Move one topic per commit. `tools/baseline-test.mjs` is your safety net, but it covers AI play only, so add tests for human-only actions (tile placement, retreat, build).
+Move one topic per commit. `tools/baseline-test.mjs` covers AI play only, so add tests for human-only actions (tile placement, retreat, build).
 
-Balance: `TESTING.md` reports attackers winning an even 8 v 8 about 85% of the time. Tune that before adding bonuses on top.
+Balance note: `TESTING.md` reports attackers winning an even 8 v 8 about 85% of the time. Tune that before stacking extra bonuses on top.
 
 ---
 
-## 8. Questions for you
+## 8. Decisions log (Q1–Q6 & housekeeping)
 
-**Q1. How much may a pack change?**
-- A. Hooks only: the engine keeps the loop. Safest, less freedom.
-- B. Whole modules: a pack can replace `battle.js` entirely. Maximum freedom, but fixes get duplicated.
-- C. Hooks by default, whole-module replacement allowed. **Recommended.**
-
-answer: C. assuming it is possible to move to B. in the future if/when needed
-
-**Q2. What should magic look like?**
-- A. Passive bonuses only. No new UI.
-- B. Unit abilities with mana (the example above). **Recommended.**
-- C. Player-level spells on the strategic map. More actions, UI and AI work.
-
-answer: B. unit abilities with mana yes although this is self contained in the pack, no need to develop right now
-
-**Q3. Which resources pay for buildings?**
-- A. Gold only. Smallest change. **Recommended for a first version.**
-- B. Gold, wood and stone in one shared stock per player.
-- C. Resources stored per territory and transported. Much larger.
-
-answer: This will be dependent on the rules, but A. sounds a good showcase to try.
-
-**Q4. What happens to buildings on capture?**
-- A. They stay with the hexagon. Simple, but may favour the leader. **Recommended to start.**
-- B. They are destroyed.
-- C. Each has a chance to be damaged (using `st.rng`).
-
-answer: A. although this should be part of the pack decision
-
-**Q5. Mini-games can be solved in advance.** The seed is in the shared state, so a modified client could compute a perfect run (the test bot does) and capture a fortress instantly. Replay checks only that the inputs are valid.
-- A. Accept it for games among friends. **Recommended for now.**
-- B. Make the best reward weaker (no instant capture), per pack.
-- C. Have the host issue the seed only when play starts, with a time limit. This makes it harder, not impossible.
-
-answer: A.
-
-**Q6. Should buildings work on both maps?** The recommendation is yes, since both now use hexagon coordinates.
-
-answer: yes
-
-**Also worth tidying:** `NETWORKING.md` exists at the root and in `docs/`, and the two differ in section 8. Keep one.
-=> makes sense
+| # | Question | Decision |
+|---|---|---|
+| Q1 | How much may a pack change? | **C (hooks by default, whole-module replacement allowed via `rules.overrides`)**, keeping a clean path to **B** whenever a pack needs full control. |
+| Q2 | What should magic look like? | **B (unit abilities with mana)**, kept self-contained inside packs that use it; no implementation in this refactor. |
+| Q3 | Which resources pay for buildings? | Pack-dependent, starting with **A (gold only)** as the first showcase pack while keeping a generic `cost` map for multi-resource packs later. |
+| Q4 | What happens to buildings on capture? | **A (stay with the hexagon)** by default, routed through `buildings.onCapture(...)` so each pack decides its own capture rule. |
+| Q5 | Mini-games solvable from shared seed | **A** — accept shared seeds for games among friends. |
+| Q6 | Should buildings work on both maps? | **Yes** — both maps use hexagon coordinates. |
+| Docs | Duplicate `NETWORKING.md` | Keep `docs/NETWORKING.md` and remove root `NETWORKING.md`. |

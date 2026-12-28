@@ -88,6 +88,13 @@ export function createCombatFlow({ log, checkWin, meta, formatUnits = fmtUnits }
       st.phase = 'main';
       checkWin(st);
     }
+    // In auto mode no battle is played on screen, so skip the result screen and
+    // leave the phase reached by normal combat resolution (main/gameover/minigame).
+    if (st.settings?.battleMode === 'auto') {
+      st.battle = null;
+      st.battleResultReturn = null;
+      return;
+    }
     // Keep the completed battle available to the result screen. Closing it restores
     // the phase reached by normal combat resolution, including game over.
     st.battleResultReturn = st.phase;
