@@ -1,0 +1,23 @@
+{
+  "artillery": "sprites/artillery.svg",
+  "artillery_atk": "sprites/artillery_atk.svg",
+  "artillery_def": "sprites/artillery_def.svg",
+  "caravan": "sprites/caravan.svg",
+  "cavalry": "sprites/cavalry.svg",
+  "cavalry_atk": "sprites/cavalry_atk.svg",
+  "cavalry_def": "sprites/cavalry_def.svg",
+  "compassRose": "sprites/compassRose.svg",
+  "forest": "sprites/forest.svg",
+  "fortress": "sprites/fortress.svg",
+  "hexRingAttack": "sprites/hexRingAttack.svg",
+  "hexRingMove": "sprites/hexRingMove.svg",
+  "hexRingSelect": "sprites/hexRingSelect.svg",
+  "hexTile": "sprites/hexTile.svg",
+  "hill": "sprites/hill.svg",
+  "infantry": "sprites/infantry.svg",
+  "infantry_atk": "sprites/infantry_atk.svg",
+  "infantry_def": "sprites/infantry_def.svg",
+  "meadow": "sprites/meadow.svg",
+  "runner": "sprites/runner.svg",
+  "water": "sprites/water.svg"
+}

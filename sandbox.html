@@ -145,12 +145,14 @@
         <button class="btn re-tab" data-tab="config" role="tab">Config <span class="re-dirty" id="dirty-config" hidden></span></button>
         <button class="btn re-tab" data-tab="map" role="tab">Map <span class="re-dirty" id="dirty-map" hidden></span></button>
         <button class="btn re-tab" data-tab="terrain" role="tab">Terrain <span class="re-dirty" id="dirty-terrain" hidden></span></button>
+        <button class="btn re-tab" data-tab="sprites" role="tab">Sprites <span class="re-dirty" id="dirty-sprites" hidden></span></button>
       </div>
       <section id="tab-units" class="re-panel"></section>
       <section id="tab-combat" class="re-panel" hidden></section>
       <section id="tab-config" class="re-panel" hidden></section>
       <section id="tab-map" class="re-panel" hidden></section>
       <section id="tab-terrain" class="re-panel" hidden></section>
+      <section id="tab-sprites" class="re-panel" hidden></section>
 
       <section class="re-panel">
         <div class="re-subhead">
@@ -168,13 +170,23 @@
 
     <section id="sprite-preview" style="margin: 16px 0; padding: 12px; border: 1px solid #3a3f45; border-radius: 8px;">
       <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 10px;">
-        <strong>Sprite Preview</strong>
+        <strong>Default Sprite Preview</strong>
         <label style="font-size: 13px;">
           Faction color:
           <input id="sprite-preview-color" type="color" value="#b83b3b" />
         </label>
       </div>
       <div id="sprite-preview-grid" style="display: flex; flex-wrap: wrap; gap: 10px;"></div>
+    </section>
+    <section id="pack-sprite-preview" style="margin: 16px 0; padding: 12px; border: 1px solid #3a3f45; border-radius: 8px;">
+      <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 10px;">
+        <strong>Pack Sprite Preview</strong>
+        <label style="font-size: 13px;">
+          Faction color:
+          <input id="pack-sprite-preview-color" type="color" value="#b83b3b" />
+        </label>
+      </div>
+      <div id="pack-sprite-preview-grid" style="display: flex; flex-wrap: wrap; gap: 10px;"></div>
     </section>
     <section id="map-sandbox" style="margin: 16px 0; padding: 12px; border: 1px solid #3a3f45; border-radius: 8px;">
       <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 10px;">

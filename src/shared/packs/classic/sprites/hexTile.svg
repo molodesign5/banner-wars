@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 120 120">
+    <defs>
+      <linearGradient id="hexBevel" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.24"/>
+        <stop offset="55%" stop-color="#ffffff" stop-opacity="0"/>
+        <stop offset="100%" stop-color="#14181e" stop-opacity="0.34"/>
+      </linearGradient>
+    </defs>
+    <polygon points="60,4 109,32 109,88 60,116 11,88 11,32"
+             fill="var(--color, #3b82f6)" stroke="#1d1a14" stroke-width="4" stroke-linejoin="round"/>
+    <polygon points="60,4 109,32 109,88 60,116 11,88 11,32"
+             fill="url(#hexBevel)"/>
+    <polygon points="60,11 103,35.5 103,84.5 60,109 17,84.5 17,35.5"
+             fill="none" stroke="rgba(248,240,216,0.34)" stroke-width="1.6" stroke-linejoin="round"/>
+  </svg>

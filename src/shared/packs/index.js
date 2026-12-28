@@ -9,6 +9,7 @@ import config from './classic/config.json' with { type: 'json' };
 import map from './classic/map.json' with { type: 'json' };
 import terrain from './classic/terrain.json' with { type: 'json' };
 import tiles from './classic/tiles.json' with { type: 'json' };
+import sprites from './classic/sprites.json' with { type: 'json' };
 import starfall from './starfall/manifest.json' with { type: 'json' };
 import starfallUnits from './starfall/units.json' with { type: 'json' };
 import starfallCombat from './starfall/combat.json' with { type: 'json' };
@@ -81,8 +82,8 @@ export function registerPack(input) {
   return pack;
 }
 
-registerPack({ manifest, units, combat, config, map, terrain, tiles });
-registerPack({ manifest: starfall, units: starfallUnits, combat: starfallCombat, config: starfallConfig, map: starfallMap });
+registerPack({ manifest, units, combat, config, map, terrain, tiles, sprites });
+registerPack({ manifest: starfall, units: starfallUnits, combat: starfallCombat, config: starfallConfig, map: starfallMap, sprites: {} });
 
 export const listPacks = () => [...packs.values()].map(({ id, name }) => ({ id, name }));
 

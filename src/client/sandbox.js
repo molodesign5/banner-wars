@@ -348,6 +348,61 @@ function mountSpritePreview() {
 
 mountSpritePreview();
 
+async function mountPackSpritePreview() {
+  const grid = document.getElementById('pack-sprite-preview-grid');
+  const picker = document.getElementById('pack-sprite-preview-color');
+  if (!grid || !picker) return;
+
+  // Cache SVG templates
+  const spritesManifest = rulesFor().sprites || {};
+  const spriteKeys = Object.keys(spritesManifest);
+  const templates = {};
+  for (const key of spriteKeys) {
+    try {
+      const resp = await fetch(`src/shared/packs/${selectedPack}/${spritesManifest[key]}`);
+      templates[key] = await resp.text();
+    } catch (e) {
+      templates[key] = '';
+    }
+  }
+
+  const render = () => {
+    const color = picker.value;
+    grid.innerHTML = '';
+
+    for (const key of spriteKeys) {
+      const tmpl = templates[key];
+      if (!tmpl) return;
+      const svg = tmpl.replace(/var\(--color,\s*#[0-9a-f]+\)/g, color);
+
+      const card = document.createElement('figure');
+      card.style.cssText =
+        'margin:0; width:88px; padding:8px 6px; text-align:center; background:#1c2128; border:1px solid #30363d; border-radius:6px; color:#e6edf3; font:12px/1.2 system-ui,sans-serif;';
+
+      const img = document.createElement('img');
+      img.width = 56;
+      img.height = 56;
+      img.alt = key;
+      img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+
+      const caption = document.createElement('figcaption');
+      caption.textContent = key;
+      caption.style.marginTop = '6px';
+
+      card.append(img, caption);
+      grid.append(card);
+    }
+  };
+
+  picker.addEventListener('input', render);
+  render();
+}
+
+mountPackSpritePreview();
+const packSelForSprites = document.getElementById('pack-select');
+if (packSelForSprites) packSelForSprites.addEventListener('change', () => { selectedPack = packSelForSprites.value; mountPackSpritePreview(); });
+
+
 function mountMapSandbox(sprites) {
   const canvas = document.getElementById('map-sandbox-canvas');
   if (!canvas) return;

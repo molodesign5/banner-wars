@@ -7,7 +7,7 @@ import { getPack, listPacks, merge, registerPack } from '../shared/packs/index.j
 import { diffPack } from '../shared/packs/diff.js';
 import { DEFAULT_SPRITE_MANIFEST, buildSvgDataUrl } from './sprites.js';
 
-const TABS = ['units', 'combat', 'config', 'map', 'terrain'];
+const TABS = ['units', 'combat', 'config', 'map', 'terrain', 'sprites'];
 const requested = new URLSearchParams(window.location.search).get('pack');
 let packId = listPacks().some(p => p.id === requested) ? requested : 'classic';
 const fileOf = (id, tab) => `src/shared/packs/${id}/${tab}.json`;
@@ -35,8 +35,8 @@ const TERRAINS = ['plain', 'forest', 'hill', 'river'];
 
 const state = {
   tab: 'units',
-  data: { units: null, combat: null, config: null, map: null, terrain: null },
-  dirty: { units: false, combat: false, config: false, map: false, terrain: false },
+  data: { units: null, combat: null, config: null, map: null, terrain: null, sprites: null },
+  dirty: { units: false, combat: false, config: false, map: false, terrain: false, sprites: false },
 };
 
 const $ = sel => document.querySelector(sel);
@@ -100,6 +100,33 @@ async function loadFile(tab) {
   renderTab(tab);
 }
 
+
+function renderGlobalSpritePreview() {
+  const container = document.getElementById('global-sprite-preview-container');
+  if (!container) return;
+  const colorPicker = document.getElementById('sprite-color-picker');
+  const color = colorPicker ? colorPicker.value : '#b83b3b';
+  container.innerHTML = '';
+  const spritesManifest = (packRaw(packId).sprites) || {};
+  for (const [key, path] of Object.entries(spritesManifest)) {
+    const div = document.createElement('div');
+    div.style.textAlign = 'center';
+    const img = document.createElement('img');
+    img.src = `src/shared/packs/${packId}/${path}`;
+    img.width = 48; img.height = 48;
+    img.style.borderRadius = '4px';
+    img.onerror = () => { img.alt = key; };
+    div.style.setProperty('--color', color);
+    div.appendChild(img);
+    const label = document.createElement('div');
+    label.style.fontSize = '11px';
+    label.style.color = 'var(--muted)';
+    label.textContent = key;
+    div.appendChild(label);
+    container.appendChild(div);
+  }
+}
+
 async function loadAll() {
   setStatus('Loading…');
   $('#pack-info').textContent = parentOf(packId)
@@ -109,6 +136,7 @@ async function loadAll() {
     await Promise.all(TABS.map(loadFile));
     syncRaw();
     setStatus(`Loaded ${packName(packId)}.`, 'ok');
+    renderGlobalSpritePreview();
   } catch (err) {
     setStatus(err.message, 'err');
   }
@@ -134,11 +162,28 @@ function renderTab(tab) {
   else if (tab === 'combat') renderCombat();
   else if (tab === 'config') renderConfig();
   else if (tab === 'map') renderMap();
+  else if (tab === 'terrain') renderTerrain();
+  else if (tab === 'sprites') renderSprites();
 }
 
 // ---------------------------------------------------------------------------------------------
 // Units tab
 // ---------------------------------------------------------------------------------------------
+function spriteOpts(selected) {
+  const sprites = (packRaw(packId).sprites) || {};
+  const entries = Object.entries(sprites);
+  let html = '<option value="">(default)</option>';
+  for (const [k, path] of entries) {
+    const val = path;
+    html += `<option value="${esc(val)}" ${selected === val ? 'selected' : ''}>${esc(k)} (${esc(path)})</option>`;
+  }
+  // Also allow the stored value if it's a custom path not in manifest
+  if (selected && !entries.some(([, p]) => p === selected)) {
+    html += `<option value="${esc(selected)}" selected>${esc(selected)}</option>`;
+  }
+  return html;
+}
+
 function renderUnits() {
   const container = $('#tab-units');
   const units = state.data.units || {};
@@ -152,7 +197,7 @@ function renderUnits() {
       <td><input class="re-input num" type="number" step="1" min="1" data-field="hp" value="${esc(u.hp ?? 10)}"></td>
       <td><input class="re-input num" type="number" step="1" data-field="move" value="${esc(u.move)}"></td>
       <td><input class="re-input num" type="number" step="1" data-field="range" value="${esc(u.range)}"></td>
-      <td><input class="re-input" data-field="sprite" value="${esc(u.sprite || '')}" placeholder="sprites/infantry.svg"></td>
+      <td><select class="re-select" data-field="sprite">${spriteOpts(u.sprite || '')}</select></td>
       <td><button class="btn small" type="button" data-remove-unit="${esc(key)}">Remove</button></td>
     </tr>
   `).join('');
@@ -172,34 +217,7 @@ function renderUnits() {
     </div>
   `;
 
-  // Sprite preview section
-  const spriteSection = document.createElement('div');
-  spriteSection.style.marginTop = '12px';
-  spriteSection.innerHTML = '<h3 style="font-size:14px;margin:8px 0">Sprite preview</h3><div style="display:flex;gap:12px;flex-wrap:wrap" id="sprite-preview-units"></div>';
-  container.appendChild(spriteSection);
-  const previewContainer = spriteSection.querySelector('#sprite-preview-units');
-  const pack = packRaw(packId);
-  for (const key of Object.keys(state.data.units || {})) {
-    const tmpl = resolveSprite(key, pack);
-    const color = (state.data.config && state.data.config.playerColors && state.data.config.playerColors[0] && state.data.config.playerColors[0].hex) || '#b83b3b';
-    const div = document.createElement('div');
-    div.style.textAlign = 'center';
-    if (tmpl) {
-      const img = document.createElement('img');
-      img.src = buildSvgDataUrl(tmpl, color);
-      img.width = 48; img.height = 48;
-      img.style.borderRadius = '4px';
-      div.appendChild(img);
-    } else {
-      div.textContent = 'No sprite';
-    }
-    const label = document.createElement('div');
-    label.style.fontSize = '11px';
-    label.style.color = 'var(--muted)';
-    label.textContent = key;
-    div.appendChild(label);
-    previewContainer.appendChild(div);
-  }
+  // (Sprite previews moved to global section)
 
   container.querySelector('#add-unit').addEventListener('click', () => {
     let idx = 1;
@@ -219,7 +237,7 @@ function renderUnits() {
 
   container.querySelectorAll('tr[data-unit-key]').forEach(tr => {
     const oldKey = tr.dataset.unitKey;
-    tr.querySelectorAll('input').forEach(inp => {
+    tr.querySelectorAll('input, select').forEach(inp => {
       inp.addEventListener('change', () => {
         const field = inp.dataset.field;
         if (field === 'key') {
@@ -235,7 +253,11 @@ function renderUnits() {
           renderUnits();
           return;
         }
-        units[oldKey][field] = inp.type === 'number' ? Number(inp.value) : inp.value;
+        if (field === 'sprite' && !inp.value) {
+          delete units[oldKey].sprite;
+        } else {
+          units[oldKey][field] = inp.type === 'number' ? Number(inp.value) : inp.value;
+        }
         markDirty('units');
       });
     });
@@ -523,7 +545,102 @@ function renderConfig() {
 // ---------------------------------------------------------------------------------------------
 // Map tab
 // ---------------------------------------------------------------------------------------------
+function renderSprites() {
+  const container = $('#tab-sprites');
+  const sprites = state.data.sprites || {};
+  const rows = Object.entries(sprites).map(([key, path]) => `
+    <tr data-sprite-key="${esc(key)}">
+      <td><input class="re-input key" data-sprite-field="key" value="${esc(key)}"></td>
+      <td><input class="re-input" data-sprite-field="path" value="${esc(path)}" placeholder="sprites/my-sprite.svg"></td>
+      <td><button class="btn small" type="button" data-remove-sprite="${esc(key)}">Remove</button></td>
+    </tr>
+  `).join('');
+
+  container.innerHTML = `
+    <div class="re-subhead">
+      <h2>Sprites</h2>
+      <button class="btn small" type="button" id="add-sprite">+ Add sprite</button>
+    </div>
+    <div class="re-table-wrap">
+      <table class="re-table">
+        <thead>
+          <tr><th>Key</th><th>Path (relative to pack folder)</th><th></th></tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    <div style="margin-top:12px">
+      <h3 style="font-size:14px;margin:8px 0">Sprite preview</h3>
+      <div style="display:flex;gap:12px;flex-wrap:wrap" id="sprite-preview-sprites"></div>
+    </div>
+  `;
+
+  // Sprite preview
+  const previewContainer = container.querySelector('#sprite-preview-sprites');
+  for (const [key, path] of Object.entries(sprites)) {
+    const div = document.createElement('div');
+    div.style.textAlign = 'center';
+    const img = document.createElement('img');
+    img.src = `src/shared/packs/${packId}/${path}`;
+    img.width = 48; img.height = 48;
+    img.style.borderRadius = '4px';
+    img.onerror = () => { img.alt = key; };
+    div.appendChild(img);
+    const label = document.createElement('div');
+    label.style.fontSize = '11px';
+    label.style.color = 'var(--muted)';
+    label.textContent = key;
+    div.appendChild(label);
+    previewContainer.appendChild(div);
+  }
+
+  container.querySelector('#add-sprite').addEventListener('click', () => {
+    let key = 'new_sprite';
+    let idx = 1;
+    while (sprites[key]) { key = 'new_sprite' + idx++; }
+    sprites[key] = 'sprites/new.svg';
+    markDirty('sprites');
+    renderSprites();
+  });
+
+  container.querySelectorAll('[data-remove-sprite]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      delete sprites[btn.dataset.removeSprite];
+      markDirty('sprites');
+      renderSprites();
+    });
+  });
+
+  container.querySelectorAll('tr[data-sprite-key]').forEach(tr => {
+    const oldKey = tr.dataset.spriteKey;
+    tr.querySelectorAll('input, select').forEach(inp => {
+      inp.addEventListener('change', () => {
+        const field = inp.dataset.spriteField;
+        if (field === 'key') {
+          const newKey = inp.value.trim();
+          if (!newKey || newKey === oldKey) { inp.value = oldKey; return; }
+          if (sprites[newKey]) { setStatus(`Sprite key "${newKey}" already exists.`, 'err'); inp.value = oldKey; return; }
+          const rebuilt = {};
+          for (const [k, v] of Object.entries(sprites)) {
+            rebuilt[k === oldKey ? newKey : k] = v;
+          }
+          state.data.sprites = rebuilt;
+          markDirty('sprites');
+          renderSprites();
+          return;
+        }
+        if (field === 'path') {
+          sprites[oldKey] = inp.value;
+        }
+        markDirty('sprites');
+      });
+    });
+  });
+}
+
+
 function renderTerrain() {
+  console.log('renderTerrain called, data:', state.data.terrain);
   const container = $('#tab-terrain');
   const t = state.data.terrain || { tiles: {}, mix: {} };
   const tiles = t.tiles || {};
@@ -534,7 +651,7 @@ function renderTerrain() {
       <td><input class="re-input" data-tile-field="defMod" value="${esc(tile.defMod || '')}" placeholder="forestDefMult"></td>
       <td><input class="re-input" data-tile-field="atkMod" value="${esc(tile.atkMod || '')}" placeholder="hillAtkMult"></td>
       <td><input type="checkbox" data-tile-field="passable" ${tile.passable !== false ? 'checked' : ''}></td>
-      <td><input class="re-input" data-tile-field="sprite" value="${esc(tile.sprite || '')}" placeholder="sprites/forest.svg"></td>
+      <td><select class="re-select" data-tile-field="sprite">${spriteOpts(tile.sprite || '')}</select></td>
       <td><button class="btn small" type="button" data-remove-tile="${esc(key)}">Remove</button></td>
     </tr>
   `).join('');
@@ -624,6 +741,9 @@ function renderTerrain() {
           tiles[oldKey].passable = inp.checked;
         } else if (field === 'moveCost') {
           tiles[oldKey].moveCost = Number(inp.value);
+        } else if (field === 'sprite') {
+          if (!inp.value) delete tiles[oldKey].sprite;
+          else tiles[oldKey].sprite = inp.value;
         } else {
           tiles[oldKey][field] = inp.value;
         }
@@ -839,7 +959,10 @@ function loadSelectedPack() {
   }
   packId = select.value;
   window.history.replaceState(null, '', `?pack=${encodeURIComponent(packId)}`);
-  loadAll();
+  const colorPicker = document.getElementById('sprite-color-picker');
+if (colorPicker) colorPicker.addEventListener('input', renderGlobalSpritePreview);
+
+loadAll();
 }
 
 $('#pack-select').innerHTML = listPacks()
@@ -900,5 +1023,8 @@ if (folderInput) folderInput.addEventListener('change', async (e) => {
   setStatus(`Loaded pack ${raw.manifest.name}.`, 'ok');
   e.target.value = '';
 });
+
+const colorPicker = document.getElementById('sprite-color-picker');
+if (colorPicker) colorPicker.addEventListener('input', renderGlobalSpritePreview);
 
 loadAll();

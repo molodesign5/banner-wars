@@ -68,6 +68,7 @@
         <button class="btn re-tab" data-tab="config" role="tab">Config <span class="re-dirty" id="dirty-config" hidden></span></button>
         <button class="btn re-tab" data-tab="map" role="tab">Map <span class="re-dirty" id="dirty-map" hidden></span></button>
         <button class="btn re-tab" data-tab="terrain" role="tab">Terrain <span class="re-dirty" id="dirty-terrain" hidden></span></button>
+        <button class="btn re-tab" data-tab="sprites" role="tab">Sprites <span class="re-dirty" id="dirty-sprites" hidden></span></button>
       </div>
       <button class="btn" id="btn-reload" type="button">Reload</button>
       <button class="btn" id="btn-copy" type="button">Copy JSON</button>
@@ -77,12 +78,21 @@
 
     <p class="re-note" id="pack-info"></p>
 
+    <section class="re-panel" id="global-sprite-preview">
+      <div class="re-subhead">
+        <h2>Sprite preview (from pack SVG files)</h2>
+        <label class="re-field-inline">Faction color <input type="color" id="sprite-color-picker" value="#b83b3b"></label>
+      </div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap" id="global-sprite-preview-container"></div>
+    </section>
+
     <main class="re-section">
       <section id="tab-units" class="re-panel"></section>
       <section id="tab-combat" class="re-panel" hidden></section>
       <section id="tab-config" class="re-panel" hidden></section>
       <section id="tab-map" class="re-panel" hidden></section>
       <section id="tab-terrain" class="re-panel" hidden></section>
+      <section id="tab-sprites" class="re-panel" hidden></section>
 
       <section class="re-panel">
         <div class="re-subhead">

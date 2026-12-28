@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64">
+    <line x1="32" y1="5" x2="32" y2="18" stroke="#1b1f24" stroke-width="2.4"/>
+    <polygon points="32,6 45,10 32,14" fill="#d9534f" stroke="#1b1f24" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M11 55 V18 H19 V24 H25 V17 H39 V24 H45 V18 H53 V55 Z"
+          fill="#cfc7b6" stroke="#1b1f24" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M25 55 V40 A7 7 0 0 1 39 40 V55 Z" fill="#2a2421" stroke="#1b1f24" stroke-width="2.4"/>
+    <path d="M29 40 V54 M35 40 V54 M25 46 H39" stroke="#6c655c" stroke-width="1.4"/>
+  </svg>
