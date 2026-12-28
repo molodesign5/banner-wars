@@ -648,6 +648,8 @@ function renderHexagones() {
       <td><input class="re-input key" data-hex-field="key" value="${esc(key)}"></td>
       <td><input class="re-input" data-hex-field="name" value="${esc(hex.name || key)}"></td>
       <td><input class="re-input num" type="number" step="1" min="0" data-hex-field="income" value="${esc(hex.income ?? 1)}"></td>
+      <td style="text-align:center"><input type="checkbox" data-hex-field="fortress" ${hex.fortress ? 'checked' : ''}></td>
+      <td style="text-align:center"><input type="checkbox" data-hex-field="railway" ${hex.railway ? 'checked' : ''}></td>
       <td><select class="re-select" data-hex-field="sprite">${spriteOpts(typeof hex.sprite === 'string' && hex.sprite.startsWith('sprites/') ? hex.sprite : (hex.sprite || ''))}</select></td>
       <td><button class="btn small" type="button" data-remove-hex="${esc(key)}">Remove</button></td>
     </tr>
@@ -661,7 +663,7 @@ function renderHexagones() {
     <div class="re-table-wrap">
       <table class="re-table">
         <thead>
-          <tr><th>Key</th><th>Name</th><th>Income</th><th>Sprite</th><th></th></tr>
+          <tr><th>Key</th><th>Name</th><th>Income</th><th>Fort</th><th>Rail</th><th>Sprite</th><th></th></tr>
         </thead>
         <tbody>${rows}</tbody>
       </table>
@@ -707,7 +709,7 @@ function renderHexagones() {
     let key = 'new_hex';
     let idx = 1;
     while (hexes[key]) { key = 'new_hex' + idx++; }
-    hexes[key] = { name: 'New Hex', sprite: 'sprites/hexTile.svg', income: 1 };
+    hexes[key] = { name: 'New Hex', sprite: 'sprites/hexTile.svg', income: 1, fortress: false, railway: false };
     markDirty('hexagones');
     renderHexagones();
   });
@@ -743,6 +745,8 @@ function renderHexagones() {
           else hexes[oldKey].sprite = inp.value;
         } else if (field === 'income') {
           hexes[oldKey][field] = Number(inp.value);
+        } else if (field === 'fortress' || field === 'railway') {
+          hexes[oldKey][field] = inp.checked;
         } else {
           hexes[oldKey][field] = inp.value;
         }
@@ -754,7 +758,6 @@ function renderHexagones() {
 
 
 function renderTerrain() {
-  console.log('renderTerrain called, data:', state.data.terrain);
   const container = $('#tab-terrain');
   const t = state.data.terrain || { tiles: {}, mix: {} };
   const tiles = t.tiles || {};
@@ -987,10 +990,7 @@ function renderMap() {
       y: 300,
       terrain: 'plain',
       hex: 'plain',
-      income: 1,
       region: m.regions[0]?.id ?? 'frost',
-      fortress: false,
-      railway: false,
     });
     markDirty('map');
     renderMap();

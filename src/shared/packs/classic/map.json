@@ -39,8 +39,6 @@
       "y": 125,
       "terrain": "hill",
       "region": "frost",
-      "fortress": false,
-      "railway": false,
       "hex": "hill"
     },
     {
@@ -50,8 +48,6 @@
       "y": 108,
       "terrain": "plain",
       "region": "frost",
-      "fortress": true,
-      "railway": false,
       "hex": "fortress"
     },
     {
@@ -61,8 +57,6 @@
       "y": 132,
       "terrain": "forest",
       "region": "heart",
-      "fortress": false,
-      "railway": false,
       "hex": "forest"
     },
     {
@@ -72,8 +66,6 @@
       "y": 112,
       "terrain": "hill",
       "region": "heart",
-      "fortress": false,
-      "railway": false,
       "hex": "hill"
     },
     {
@@ -83,8 +75,6 @@
       "y": 128,
       "terrain": "hill",
       "region": "east",
-      "fortress": true,
-      "railway": false,
       "hex": "fortress"
     },
     {
@@ -94,8 +84,6 @@
       "y": 115,
       "terrain": "plain",
       "region": "east",
-      "fortress": false,
-      "railway": false,
       "hex": "plain"
     },
     {
@@ -105,8 +93,6 @@
       "y": 240,
       "terrain": "plain",
       "region": "frost",
-      "fortress": false,
-      "railway": false,
       "hex": "plain"
     },
     {
@@ -116,8 +102,6 @@
       "y": 228,
       "terrain": "plain",
       "region": "frost",
-      "fortress": false,
-      "railway": true,
       "hex": "railway"
     },
     {
@@ -127,8 +111,6 @@
       "y": 250,
       "terrain": "forest",
       "region": "heart",
-      "fortress": false,
-      "railway": false,
       "hex": "forest"
     },
     {
@@ -138,8 +120,6 @@
       "y": 232,
       "terrain": "plain",
       "region": "heart",
-      "fortress": false,
-      "railway": true,
       "hex": "railway"
     },
     {
@@ -149,8 +129,6 @@
       "y": 245,
       "terrain": "forest",
       "region": "east",
-      "fortress": false,
-      "railway": false,
       "hex": "forest"
     },
     {
@@ -160,8 +138,6 @@
       "y": 238,
       "terrain": "river",
       "region": "east",
-      "fortress": false,
-      "railway": false,
       "hex": "river"
     },
     {
@@ -171,8 +147,6 @@
       "y": 355,
       "terrain": "river",
       "region": "south",
-      "fortress": false,
-      "railway": false,
       "hex": "river"
     },
     {
@@ -182,8 +156,6 @@
       "y": 342,
       "terrain": "hill",
       "region": "south",
-      "fortress": true,
-      "railway": false,
       "hex": "fortress"
     },
     {
@@ -193,8 +165,6 @@
       "y": 365,
       "terrain": "forest",
       "region": "river",
-      "fortress": false,
-      "railway": false,
       "hex": "forest"
     },
     {
@@ -204,8 +174,6 @@
       "y": 350,
       "terrain": "plain",
       "region": "river",
-      "fortress": false,
-      "railway": true,
       "hex": "railway"
     },
     {
@@ -215,8 +183,6 @@
       "y": 362,
       "terrain": "river",
       "region": "sun",
-      "fortress": false,
-      "railway": false,
       "hex": "river"
     },
     {
@@ -226,8 +192,6 @@
       "y": 350,
       "terrain": "plain",
       "region": "sun",
-      "fortress": true,
-      "railway": false,
       "hex": "fortress"
     },
     {
@@ -237,8 +201,6 @@
       "y": 470,
       "terrain": "hill",
       "region": "south",
-      "fortress": false,
-      "railway": false,
       "hex": "hill"
     },
     {
@@ -248,8 +210,6 @@
       "y": 458,
       "terrain": "plain",
       "region": "south",
-      "fortress": true,
-      "railway": false,
       "hex": "fortress"
     },
     {
@@ -259,8 +219,6 @@
       "y": 480,
       "terrain": "plain",
       "region": "river",
-      "fortress": false,
-      "railway": true,
       "hex": "railway"
     },
     {
@@ -270,8 +228,6 @@
       "y": 462,
       "terrain": "plain",
       "region": "river",
-      "fortress": false,
-      "railway": false,
       "hex": "plain"
     },
     {
@@ -281,8 +237,6 @@
       "y": 476,
       "terrain": "river",
       "region": "sun",
-      "fortress": false,
-      "railway": false,
       "hex": "river"
     },
     {
@@ -292,8 +246,6 @@
       "y": 468,
       "terrain": "forest",
       "region": "sun",
-      "fortress": false,
-      "railway": false,
       "hex": "forest"
     }
   ]
