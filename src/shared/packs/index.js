@@ -28,6 +28,21 @@ export const merge = (base, over) => {
   return out;
 };
 
+function buildSprites(raw) {
+  const out = {};
+  // Unit sprites: linked to unit keys
+  for (const [key, u] of Object.entries(raw.units || {})) {
+    if (u.sprite) out[key] = u.sprite;
+    if (u.spriteAtk) out[key + '_atk'] = u.spriteAtk;
+    if (u.spriteDef) out[key + '_def'] = u.spriteDef;
+  }
+  // Terrain tile sprites
+  for (const [key, t] of Object.entries(raw.terrain?.tiles || {})) {
+    if (t.sprite) out[key] = t.sprite;
+  }
+  return out;
+}
+
 /** raw = { manifest, units, combat, config, map, terrain, tiles } */
 export function registerPack(input) {
   const parent = input.manifest.extends;
@@ -57,6 +72,7 @@ export function registerPack(input) {
     colors: raw.config.playerColors,
     terrain: raw.terrain,
     tiles: raw.tiles,
+    sprites: buildSprites(raw),
     territories,
     tb: Object.fromEntries(territories.map(t => [t.id, t])),
     regions: raw.map.regions.map(r => ({ ...r, territories: territories.filter(t => t.region === r.id).map(t => t.id) })),

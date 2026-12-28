@@ -11,14 +11,15 @@ import {
 import { BattleView } from './battleView.js';
 import { playMinigame } from './minigameView.js';
 import { mountOverlays } from './overlays.js';
-import { createSpriteStore, DEFAULT_SPRITE_MANIFEST  } from './sprites.js';
+import { createSpriteStore, DEFAULT_SPRITE_MANIFEST } from './sprites.js';
+import { rulesFor } from '../shared/packs/index.js';
 import { createAudio } from './audio.js';
 import { PLAYER_COLORS } from '../shared/data.js';
 import { listPacks, getPack } from '../shared/packs/index.js';
 import './rulesEditor.js';
 import { applyAction, generateHexMap } from '../shared/rules.js';
 import { MapView } from './mapView.js';
-export const sprites = createSpriteStore();
+export const sprites = createSpriteStore({ ...DEFAULT_SPRITE_MANIFEST, ...(rulesFor().sprites || {}) });
 sprites.preload();
 
 export const audio = createAudio();

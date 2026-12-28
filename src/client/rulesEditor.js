@@ -5,8 +5,9 @@
 import { checkPack } from '../shared/packs/validate.js';
 import { getPack, listPacks, merge, registerPack } from '../shared/packs/index.js';
 import { diffPack } from '../shared/packs/diff.js';
+import { DEFAULT_SPRITE_MANIFEST, buildSvgDataUrl } from './sprites.js';
 
-const TABS = ['units', 'combat', 'config', 'map'];
+const TABS = ['units', 'combat', 'config', 'map', 'terrain'];
 const requested = new URLSearchParams(window.location.search).get('pack');
 let packId = listPacks().some(p => p.id === requested) ? requested : 'classic';
 const fileOf = (id, tab) => `src/shared/packs/${id}/${tab}.json`;
@@ -17,13 +18,25 @@ const isLoaded = id => loadedPacks.has(id);
 const packRaw = id => isLoaded(id) ? loadedPacks.get(id).raw : getPack(id).raw;
 const packName = id => isLoaded(id) ? loadedPacks.get(id).raw.manifest.name : getPack(id).name;
 const packParent = id => packRaw(id).manifest?.extends ?? null;
+function resolveSprite(key, pack) {
+  const units = (pack && pack.units) || {};
+  const u = units[key] || {};
+  if (u.sprite && u.sprite.trim().startsWith('<')) return u.sprite;
+  if (DEFAULT_SPRITE_MANIFEST[key]) return DEFAULT_SPRITE_MANIFEST[key];
+  // try role-based mapping
+  const unit = (pack && pack.units && pack.units[key]) || {};
+  const role = unit.role || '';
+  const roleMap = { basic: 'infantry', fast: 'cavalry', ranged: 'artillery', cavalry: 'cavalry', artillery: 'artillery' };
+  const mapped = roleMap[role] || role;
+  return DEFAULT_SPRITE_MANIFEST[mapped] || DEFAULT_SPRITE_MANIFEST[key] || null;
+}
 
 const TERRAINS = ['plain', 'forest', 'hill', 'river'];
 
 const state = {
   tab: 'units',
-  data: { units: null, combat: null, config: null, map: null },
-  dirty: { units: false, combat: false, config: false, map: false },
+  data: { units: null, combat: null, config: null, map: null, terrain: null },
+  dirty: { units: false, combat: false, config: false, map: false, terrain: false },
 };
 
 const $ = sel => document.querySelector(sel);
@@ -139,6 +152,7 @@ function renderUnits() {
       <td><input class="re-input num" type="number" step="1" min="1" data-field="hp" value="${esc(u.hp ?? 10)}"></td>
       <td><input class="re-input num" type="number" step="1" data-field="move" value="${esc(u.move)}"></td>
       <td><input class="re-input num" type="number" step="1" data-field="range" value="${esc(u.range)}"></td>
+      <td><input class="re-input" data-field="sprite" value="${esc(u.sprite || '')}" placeholder="sprites/infantry.svg"></td>
       <td><button class="btn small" type="button" data-remove-unit="${esc(key)}">Remove</button></td>
     </tr>
   `).join('');
@@ -151,12 +165,41 @@ function renderUnits() {
     <div class="re-table-wrap">
       <table class="re-table">
         <thead>
-          <tr><th>Key</th><th>Name</th><th>Short</th><th>Cost</th><th>Atk</th><th>HP</th><th>Move</th><th>Range</th><th></th></tr>
+          <tr><th>Key</th><th>Name</th><th>Short</th><th>Cost</th><th>Atk</th><th>HP</th><th>Move</th><th>Range</th><th>Sprite path</th><th></th></tr>
         </thead>
         <tbody>${rows}</tbody>
       </table>
     </div>
   `;
+
+  // Sprite preview section
+  const spriteSection = document.createElement('div');
+  spriteSection.style.marginTop = '12px';
+  spriteSection.innerHTML = '<h3 style="font-size:14px;margin:8px 0">Sprite preview</h3><div style="display:flex;gap:12px;flex-wrap:wrap" id="sprite-preview-units"></div>';
+  container.appendChild(spriteSection);
+  const previewContainer = spriteSection.querySelector('#sprite-preview-units');
+  const pack = packRaw(packId);
+  for (const key of Object.keys(state.data.units || {})) {
+    const tmpl = resolveSprite(key, pack);
+    const color = (state.data.config && state.data.config.playerColors && state.data.config.playerColors[0] && state.data.config.playerColors[0].hex) || '#b83b3b';
+    const div = document.createElement('div');
+    div.style.textAlign = 'center';
+    if (tmpl) {
+      const img = document.createElement('img');
+      img.src = buildSvgDataUrl(tmpl, color);
+      img.width = 48; img.height = 48;
+      img.style.borderRadius = '4px';
+      div.appendChild(img);
+    } else {
+      div.textContent = 'No sprite';
+    }
+    const label = document.createElement('div');
+    label.style.fontSize = '11px';
+    label.style.color = 'var(--muted)';
+    label.textContent = key;
+    div.appendChild(label);
+    previewContainer.appendChild(div);
+  }
 
   container.querySelector('#add-unit').addEventListener('click', () => {
     let idx = 1;
@@ -480,6 +523,117 @@ function renderConfig() {
 // ---------------------------------------------------------------------------------------------
 // Map tab
 // ---------------------------------------------------------------------------------------------
+function renderTerrain() {
+  const container = $('#tab-terrain');
+  const t = state.data.terrain || { tiles: {}, mix: {} };
+  const tiles = t.tiles || {};
+  const rows = Object.entries(tiles).map(([key, tile]) => `
+    <tr data-terrain-key="${esc(key)}">
+      <td><input class="re-input key" data-tile-field="key" value="${esc(key)}"></td>
+      <td><input class="re-input num" type="number" step="1" min="1" data-tile-field="moveCost" value="${esc(tile.moveCost ?? 1)}"></td>
+      <td><input class="re-input" data-tile-field="defMod" value="${esc(tile.defMod || '')}" placeholder="forestDefMult"></td>
+      <td><input class="re-input" data-tile-field="atkMod" value="${esc(tile.atkMod || '')}" placeholder="hillAtkMult"></td>
+      <td><input type="checkbox" data-tile-field="passable" ${tile.passable !== false ? 'checked' : ''}></td>
+      <td><input class="re-input" data-tile-field="sprite" value="${esc(tile.sprite || '')}" placeholder="sprites/forest.svg"></td>
+      <td><button class="btn small" type="button" data-remove-tile="${esc(key)}">Remove</button></td>
+    </tr>
+  `).join('');
+
+  container.innerHTML = `
+    <div class="re-subhead">
+      <h2>Terrain tiles</h2>
+      <button class="btn small" type="button" id="add-tile">+ Add tile</button>
+    </div>
+    <div class="re-table-wrap">
+      <table class="re-table">
+        <thead>
+          <tr><th>Key</th><th>Move cost</th><th>Def mod</th><th>Atk mod</th><th>Passable</th><th>Sprite path</th><th></th></tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    <div style="margin-top:12px">
+      <h3 style="font-size:14px;margin:8px 0">Tile sprite preview</h3>
+      <div style="display:flex;gap:12px;flex-wrap:wrap" id="sprite-preview-terrain"></div>
+    </div>
+  `;
+
+  // Sprite preview
+  const previewContainer = container.querySelector('#sprite-preview-terrain');
+  const pack = packRaw(packId);
+  const terrainTiles = (pack.terrain && pack.terrain.tiles) || {};
+  for (const [key, tmpl] of Object.entries(terrainTiles)) {
+    const tile = tiles[key] || {};
+    const spriteVal = tile.sprite || tmpl;
+    if (typeof spriteVal !== 'string' || !spriteVal.trim()) continue;
+    const div = document.createElement('div');
+    div.style.textAlign = 'center';
+    if (spriteVal.trim().startsWith('<')) {
+      const img = document.createElement('img');
+      img.src = buildSvgDataUrl(spriteVal, '#8c7a5b');
+      img.width = 40; img.height = 40;
+      img.style.borderRadius = '4px';
+      div.appendChild(img);
+    } else {
+      div.textContent = spriteVal;
+    }
+    const label = document.createElement('div');
+    label.style.fontSize = '11px';
+    label.style.color = 'var(--muted)';
+    label.textContent = key;
+    div.appendChild(label);
+    previewContainer.appendChild(div);
+  }
+
+  container.querySelector('#add-tile').addEventListener('click', () => {
+    let key = 'x';
+    let idx = 1;
+    while (tiles[key]) { key = 'x' + idx++; }
+    tiles[key] = { moveCost: 1 };
+    markDirty('terrain');
+    renderTerrain();
+  });
+
+  container.querySelectorAll('[data-remove-tile]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      delete tiles[btn.dataset.removeTile];
+      markDirty('terrain');
+      renderTerrain();
+    });
+  });
+
+  container.querySelectorAll('tr[data-terrain-key]').forEach(tr => {
+    const oldKey = tr.dataset.terrainKey;
+    tr.querySelectorAll('input, select').forEach(inp => {
+      inp.addEventListener('change', () => {
+        const field = inp.dataset.tileField;
+        if (field === 'key') {
+          const newKey = inp.value.trim();
+          if (!newKey || newKey === oldKey) { inp.value = oldKey; return; }
+          if (tiles[newKey]) { setStatus(`Tile key "${newKey}" already exists.`, 'err'); inp.value = oldKey; return; }
+          const rebuilt = {};
+          for (const [k, v] of Object.entries(tiles)) {
+            rebuilt[k === oldKey ? newKey : k] = v;
+          }
+          state.data.terrain.tiles = rebuilt;
+          markDirty('terrain');
+          renderTerrain();
+          return;
+        }
+        if (field === 'passable') {
+          tiles[oldKey].passable = inp.checked;
+        } else if (field === 'moveCost') {
+          tiles[oldKey].moveCost = Number(inp.value);
+        } else {
+          tiles[oldKey][field] = inp.value;
+        }
+        markDirty('terrain');
+      });
+    });
+  });
+}
+
+
 function renderMap() {
   const container = $('#tab-map');
   const m = state.data.map || { regions: [], territories: [] };
@@ -564,6 +718,31 @@ function renderMap() {
       if (inp.dataset.regField === 'name' || inp.dataset.regField === 'id') renderMap();
     });
   });
+
+  // Sprite preview for terrain tiles
+  const tileSprites = document.createElement('div');
+  tileSprites.style.marginTop = '12px';
+  tileSprites.innerHTML = '<h3 style="font-size:14px;margin:8px 0">Tile sprite preview</h3><div style="display:flex;gap:12px;flex-wrap:wrap" id="sprite-preview-tiles"></div>';
+  container.appendChild(tileSprites);
+  const tilePreviewContainer = tileSprites.querySelector('#sprite-preview-tiles');
+  const pack = packRaw(packId);
+  const terrainTiles = (pack.terrain && pack.terrain.tiles) || {};
+  for (const [key, tmpl] of Object.entries(terrainTiles)) {
+    if (typeof tmpl !== 'string') continue;
+    const div = document.createElement('div');
+    div.style.textAlign = 'center';
+    const img = document.createElement('img');
+    img.src = buildSvgDataUrl(tmpl, '#8c7a5b');
+    img.width = 40; img.height = 40;
+    img.style.borderRadius = '4px';
+    div.appendChild(img);
+    const label = document.createElement('div');
+    label.style.fontSize = '11px';
+    label.style.color = 'var(--muted)';
+    label.textContent = key;
+    div.appendChild(label);
+    tilePreviewContainer.appendChild(div);
+  }
 
   container.querySelector('#add-ter').addEventListener('click', () => {
     const nextNum = String(m.territories.length + 1).padStart(2, '0');

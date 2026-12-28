@@ -164,7 +164,7 @@ export const DEFAULT_SPRITE_MANIFEST = {
   </svg>`,
 };
 
-function buildSvgDataUrl(template, colour) {
+export function buildSvgDataUrl(template, colour) {
   const fill = colour || DEFAULT_FALLBACK_COLOR;
   const svg = template
     .replace(/xmlns="[^"]*"/, `xmlns="${SVG_NS}"`)
