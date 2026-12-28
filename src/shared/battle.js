@@ -109,14 +109,24 @@ export function calcDamage(b, att, ax, ay, def, counter = false) {
   const MODS = R.combat.modifiers;
   const mult = R.combat.matchup[att.type]?.[def.type] ?? 1;
   let d = count(att) * R.units[att.type].atk * mult;
-  if (hasTrait(R, att.type, 'weakInMelee') && dist(def, ax, ay) === 1) d *= MODS.artilleryMeleeMult;
-  const atkMod = R.terrain.tiles[b.tiles[ay][ax]].atkMod;
-  if (atkMod) d *= MODS[atkMod];
-  const defMod = R.terrain.tiles[b.tiles[def.y][def.x]].defMod;
-  if (defMod) d *= MODS[defMod];
-  if (def.side === 'D' && b.fortress) d *= MODS.fortressDefMult;
-  if (!counter && hasTrait(R, att.type, 'charge') && att.moveDist >= MODS.cavalryChargeMinDist) d *= MODS.cavalryChargeMult;
-  if (counter) d *= MODS.counterMult;
+  const modifiers = R.rules?.battle?.damageModifiers ?? [
+    { id: 'weakInMelee', apply: c => c.has(c.att, 'weakInMelee') && c.distance === 1 ? c.mods.artilleryMeleeMult : 1 },
+    { id: 'attackerTile', apply: c => c.tileMod(c.from, 'atkMod') },
+    { id: 'defenderTile', apply: c => c.tileMod(c.def, 'defMod') },
+    { id: 'fortress',     apply: c => c.def.side === 'D' && c.battle.fortress ? c.mods.fortressDefMult : 1 },
+    { id: 'charge',       apply: c => !c.counter && c.has(c.att, 'charge') && c.att.moveDist >= c.mods.cavalryChargeMinDist ? c.mods.cavalryChargeMult : 1 },
+    { id: 'counter',      apply: c => c.counter ? c.mods.counterMult : 1 },
+  ];
+  const ctx = {
+    att, def, distance: dist(def, ax, ay), from: { x: ax, y: ay }, counter,
+    battle: b, mods: MODS,
+    has: (u, trait) => hasTrait(R, u.type, trait),
+    tileMod: (pos, kind) => {
+      const code = R.terrain.tiles[b.tiles[pos.y][pos.x]]?.[kind];
+      return code ? MODS[code] : 1;
+    },
+  };
+  for (const m of modifiers) d *= (m.apply(ctx) ?? 1);
   return d;
 }
 

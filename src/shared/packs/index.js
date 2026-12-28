@@ -2,15 +2,16 @@
 // or map data directly; it asks for the pack named by the state: rulesFor(st).
 // A pack may `extends` another one: objects merge key by key, arrays are replaced whole.
 
-import manifest from './classic/manifest.json' with { type: 'json' };
-import units from './classic/units.json' with { type: 'json' };
-import combat from './classic/combat.json' with { type: 'json' };
-import config from './classic/config.json' with { type: 'json' };
-import map from './classic/map.json' with { type: 'json' };
-import terrain from './classic/terrain.json' with { type: 'json' };
-import tiles from './classic/tiles.json' with { type: 'json' };
-import sprites from './classic/sprites.json' with { type: 'json' };
-import hexagones from './classic/hexagones.json' with { type: 'json' };
+import manifest from './base/manifest.json' with { type: 'json' };
+import units from './base/units.json' with { type: 'json' };
+import combat from './base/combat.json' with { type: 'json' };
+import config from './base/config.json' with { type: 'json' };
+import map from './base/map.json' with { type: 'json' };
+import terrain from './base/terrain.json' with { type: 'json' };
+import tiles from './base/tiles.json' with { type: 'json' };
+import sprites from './base/sprites.json' with { type: 'json' };
+import hexagones from './base/hexagones.json' with { type: 'json' };
+import * as battle from './base/rules/battle.js';
 import { digest } from '../hash.js';
 import { checkPack } from './validate.js';
 
@@ -96,7 +97,7 @@ export function registerPack(data, rules) {
   return pack;
 }
 
-registerPack({ manifest, units, combat, config, map, terrain, tiles, sprites, hexagones }, {});
+registerPack({ manifest, units, combat, config, map, terrain, tiles, sprites, hexagones }, { battle });
 
 export const listPacks = () => [...packs.values()].map(({ id, name }) => ({ id, name }));
 
