@@ -13,7 +13,7 @@ const ok = (c, m) => { if (!c) { failed++; console.error('FAIL:', m); } else con
 const four = registerPack({
   manifest: { id: 'test-four', version: 1, name: 'Four units', extends: 'classic' },
   units: { s: { name: 'Scouts', short: 'Sct', cost: 3, atk: 3, hp: 8, move: 4, range: 1, traits: ['mounted'], aiRatio: 3 } },
-});
+}, {});
 ok(four.unitKeys.join() === 'i,c,a,s' && getPack().unitKeys.join() === 'i,c,a', 'a pack can add a unit without changing classic');
 
 for (const mapMode of ['classic', 'hex']) for (const battleMode of ['auto', 'manual']) {
@@ -47,7 +47,7 @@ let message = '';
 try { createGame({ players: [{}, {}], seed: 1, pack: { id: 'classic', hash: 'something-else' } }); } catch (e) { message = e.message; }
 ok(/different version/.test(message), 'a peer with different rules is refused');
 
-registerPack({ manifest: { id: 'test-bad-event', version: 1, name: 'x', extends: 'classic' }, config: { eventChance: 1 } });
+registerPack({ manifest: { id: 'test-bad-event', version: 1, name: 'x', extends: 'classic' }, config: { eventChance: 1 } }, {});
 const broken = { settings: { pack: { id: 'test-bad-event' } }, rng: { s: 1 } };
 getPack('test-bad-event').events.splice(0, Infinity, { id: 'new_event', weight: 1, title: 'New' });
 rollEvent(broken);

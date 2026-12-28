@@ -16,6 +16,7 @@ import { checkPack } from './validate.js';
 
 export const DEFAULT_PACK = 'classic';
 const packs = new Map();
+const rulesMap = new Map();
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 export const merge = (base, over) => {
@@ -41,10 +42,17 @@ function buildSprites(raw) {
 }
 
 /** raw = { manifest, units, combat, config, map, terrain, tiles } */
-export function registerPack(input) {
-  const parent = input.manifest.extends;
+export function registerPack(data, rules) {
+  if (rules === undefined && data && typeof data === 'object' && ('rules' in data) && ('data' in data)) {
+    rules = data.rules;
+    data = data.data;
+  }
+  const parent = data?.manifest?.extends;
   if (parent && !packs.has(parent)) throw new Error(`Unknown parent pack "${parent}".`);
-  const raw = structuredClone(parent ? merge(packs.get(parent).raw, input) : input);
+  const parentRaw = parent ? packs.get(parent).raw : null;
+  const parentRules = parent ? (rulesMap.get(parent) ?? {}) : {};
+  const mergedRules = rules ? { ...parentRules, ...rules } : parentRules;
+  const raw = structuredClone(parent ? merge(parentRaw, data) : data);
   const errors = checkPack(raw);
   if (errors.length) throw new Error(`Pack "${raw.manifest.id}": ${errors.join(' ')}`);
 
@@ -56,7 +64,7 @@ export function registerPack(input) {
     id: raw.manifest.id,
     version: raw.manifest.version,
     name: raw.manifest.name,
-    hash: digest(raw),
+    hash: digest({ data: raw, rulesVersion: raw.manifest?.rulesVersion }),
     units: raw.units,
     unitKeys,
     roles: Object.fromEntries(unitKeys.filter(k => raw.units[k].role).map(k => [raw.units[k].role, k])),
@@ -71,6 +79,7 @@ export function registerPack(input) {
     tiles: raw.tiles,
     sprites: buildSprites(raw),
     hexagones: raw.hexagones || {},
+    rules: mergedRules,
     territories: territories.map(t => {
       const hex = t.hex ? raw.hexagones?.[t.hex] : null;
       return hex ? { ...t, terrain: hex.terrain ?? t.terrain, fortress: hex.fortress ?? t.fortress, railway: hex.railway ?? t.railway, income: hex.income ?? t.income, hexSprite: hex.sprite } : t;
@@ -83,10 +92,11 @@ export function registerPack(input) {
     regions: raw.map.regions.map(r => ({ ...r, territories: territories.filter(t => t.region === r.id).map(t => t.id) })),
   });
   packs.set(pack.id, pack);
+  rulesMap.set(pack.id, mergedRules);
   return pack;
 }
 
-registerPack({ manifest, units, combat, config, map, terrain, tiles, sprites, hexagones });
+registerPack({ manifest, units, combat, config, map, terrain, tiles, sprites, hexagones }, {});
 
 export const listPacks = () => [...packs.values()].map(({ id, name }) => ({ id, name }));
 
