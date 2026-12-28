@@ -373,7 +373,7 @@ async function mountPackSpritePreview() {
     for (const key of spriteKeys) {
       const tmpl = templates[key];
       if (!tmpl) return;
-      const svg = tmpl.replace(/var\(--color,\s*#[0-9a-f]+\)/g, color);
+      const svg = tmpl.replace(/var\(--color,\s*#[0-9a-f]+\)/g, color).replace(/\{\{COLOR\}\}/g, color).replace(/\{\{INCOME\}\}/g, '1');
 
       const card = document.createElement('figure');
       card.style.cssText =

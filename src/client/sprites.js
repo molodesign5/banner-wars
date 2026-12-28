@@ -162,13 +162,191 @@ export const DEFAULT_SPRITE_MANIFEST = {
     <polygon points="110,60 68,52 60,60 68,68" fill="#c7b280" stroke="#1b1f24" stroke-width="1.8"/>
     <circle cx="60" cy="60" r="5" fill="#f6cf63" stroke="#1b1f24" stroke-width="1.8"/>
   </svg>`,
+  hexForest: `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-105 -105 210 210" width="210" height="210">
+  <defs>
+    <clipPath id="hex-forest">
+      <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46"/>
+    </clipPath>
+  </defs>
+  <polygon points="0,-100 86.6,-50 86.6,50 0,100 -86.6,50 -86.6,-50" fill="#d9c69e" stroke="#3c4a2e" stroke-width="4" stroke-linejoin="round"/>
+  <g clip-path="url(#hex-forest)">
+    <rect x="-95" y="-95" width="190" height="190" fill="#4e7d44"/>
+    <path d="M-95,22 Q-20,6 95,24 L95,95 L-95,95 Z" fill="#3d6635"/>
+    <g stroke="#1e361a" stroke-width="2" stroke-linejoin="round">
+      <rect x="-41" y="4" width="6" height="12" fill="#6b4423"/>
+      <polygon points="-38,-36 -58,-8 -18,-8" fill="#2d5a27"/>
+      <polygon points="-38,-22 -61,8 -15,8" fill="#234a1e"/>
+      <rect x="35" y="6" width="6" height="12" fill="#6b4423"/>
+      <polygon points="38,-34 18,-6 58,-6" fill="#2d5a27"/>
+      <polygon points="38,-20 15,10 61,10" fill="#234a1e"/>
+      <rect x="-3" y="14" width="6" height="13" fill="#6b4423"/>
+      <polygon points="0,-28 -22,2 22,2" fill="#3a7332"/>
+      <polygon points="0,-13 -25,18 25,18" fill="#2d5a27"/>
+    </g>
+    <text x="0" y="-56" text-anchor="middle" font-family="Georgia, serif" font-size="11" font-weight="bold" letter-spacing="1.5" fill="#e9f5e1">FOREST</text>
+    <circle cx="0" cy="54" r="18" fill="{{COLOR}}" stroke="#3c4a2e" stroke-width="2.5"/>
+    <text x="0" y="60" text-anchor="middle" font-family="Georgia, serif" font-size="17" font-weight="bold" fill="#2f2618">{{INCOME}}</text>
+  </g>
+  <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="none" stroke="#8c724c" stroke-width="2.5" stroke-linejoin="round"/>
+</svg>`,
+  hexFortress: `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-105 -105 210 210" width="210" height="210">
+  <defs>
+    <clipPath id="hex-fortress">
+      <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46"/>
+    </clipPath>
+  </defs>
+  <polygon points="0,-100 86.6,-50 86.6,50 0,100 -86.6,50 -86.6,-50" fill="#d9c69e" stroke="#45484f" stroke-width="4" stroke-linejoin="round"/>
+  <g clip-path="url(#hex-fortress)">
+    <rect x="-95" y="-95" width="190" height="190" fill="#9ea4ad"/>
+    <path d="M-95,28 H95 V95 H-95 Z" fill="#7c828c"/>
+    <g stroke="#2f3238" stroke-width="2.2" stroke-linejoin="round">
+      <polygon points="-42,-16 -32,-16 -32,-8 -24,-8 -24,-16 -14,-16 -14,-8 -6,-8 -6,-16 6,-16 6,-8 14,-8 14,-16 24,-16 24,-8 32,-8 32,-16 42,-16 42,28 -42,28" fill="#6f7580"/>
+      <rect x="-15" y="-34" width="30" height="24" fill="#858c96"/>
+      <polygon points="-18,-34 -18,-42 -10,-42 -10,-34 -4,-34 -4,-42 4,-42 4,-34 10,-34 10,-42 18,-42 18,-34" fill="#6f7580"/>
+      <path d="M-11,28 V10 A11,11 0 0,1 11,10 V28 Z" fill="#3a291e"/>
+    </g>
+    <text x="0" y="-56" text-anchor="middle" font-family="Georgia, serif" font-size="11" font-weight="bold" letter-spacing="1.2" fill="#23262b">FORTRESS</text>
+    <circle cx="0" cy="54" r="18" fill="{{COLOR}}" stroke="#45484f" stroke-width="2.5"/>
+    <text x="0" y="60" text-anchor="middle" font-family="Georgia, serif" font-size="17" font-weight="bold" fill="#2f2618">{{INCOME}}</text>
+  </g>
+  <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="none" stroke="#8c724c" stroke-width="2.5" stroke-linejoin="round"/>
+</svg>`,
+  hexHill: `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-105 -105 210 210" width="210" height="210">
+  <defs>
+    <clipPath id="hex-hill">
+      <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46"/>
+    </clipPath>
+  </defs>
+  <polygon points="0,-100 86.6,-50 86.6,50 0,100 -86.6,50 -86.6,-50" fill="#d9c69e" stroke="#5e3a24" stroke-width="4" stroke-linejoin="round"/>
+  <g clip-path="url(#hex-hill)">
+    <rect x="-95" y="-95" width="190" height="190" fill="#d99b66"/>
+    <path d="M-86,28 Q-38,-44 10,28 Z" fill="#b86b3b" stroke="#6e3b1c" stroke-width="2"/>
+    <path d="M-12,30 Q36,-48 86,30 Z" fill="#a65a2e" stroke="#6e3b1c" stroke-width="2"/>
+    <path d="M-56,34 Q0,-34 56,34 Z" fill="#c97b46" stroke="#6e3b1c" stroke-width="2.2"/>
+    <path d="M-95,28 H95 V95 H-95 Z" fill="#8f4c27"/>
+    <path d="M-18,-2 Q0,-12 18,-2" fill="none" stroke="#e6b081" stroke-width="2" stroke-linecap="round"/>
+    <text x="0" y="-56" text-anchor="middle" font-family="Georgia, serif" font-size="11" font-weight="bold" letter-spacing="1.5" fill="#4f2912">HILL</text>
+    <circle cx="0" cy="54" r="18" fill="{{COLOR}}" stroke="#5e3a24" stroke-width="2.5"/>
+    <text x="0" y="60" text-anchor="middle" font-family="Georgia, serif" font-size="17" font-weight="bold" fill="#2f2618">{{INCOME}}</text>
+  </g>
+  <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="none" stroke="#8c724c" stroke-width="2.5" stroke-linejoin="round"/>
+</svg>`,
+  hexPlain: `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-105 -105 210 210" width="210" height="210">
+  <defs>
+    <clipPath id="hex-plain">
+      <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46"/>
+    </clipPath>
+  </defs>
+  <polygon points="0,-100 86.6,-50 86.6,50 0,100 -86.6,50 -86.6,-50" fill="#d9c69e" stroke="#5c4a32" stroke-width="4" stroke-linejoin="round"/>
+  <g clip-path="url(#hex-plain)">
+    <rect x="-95" y="-95" width="190" height="190" fill="#c7d66d"/>
+    <path d="M-95,10 Q-40,-15 15,8 T95,-5 L95,95 L-95,95 Z" fill="#b4c855"/>
+    <path d="M-95,42 Q-30,24 30,44 T95,35 L95,95 L-95,95 Z" fill="#9fb542"/>
+    <g stroke="#7d912b" stroke-width="2.5" stroke-linecap="round" fill="none">
+      <path d="M-48,-18 q-3,-9 -8,-12 M-48,-18 q3,-10 7,-13 M-48,-18 v-14"/>
+      <path d="M36,-24 q-3,-9 -8,-12 M36,-24 q3,-10 7,-13 M36,-24 v-14"/>
+      <path d="M-22,22 q-3,-8 -7,-11 M-22,22 q3,-9 6,-12"/>
+      <path d="M44,18 q-3,-8 -7,-11 M44,18 q3,-9 6,-12"/>
+    </g>
+    <text x="0" y="-56" text-anchor="middle" font-family="Georgia, serif" font-size="11" font-weight="bold" letter-spacing="1.5" fill="#475417">PLAIN</text>
+    <circle cx="0" cy="54" r="18" fill="{{COLOR}}" stroke="#5c4a32" stroke-width="2.5"/>
+    <text x="0" y="60" text-anchor="middle" font-family="Georgia, serif" font-size="17" font-weight="bold" fill="#2f2618">{{INCOME}}</text>
+  </g>
+  <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="none" stroke="#8c724c" stroke-width="2.5" stroke-linejoin="round"/>
+</svg>`,
+  hexRailway: `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-105 -105 210 210" width="210" height="210">
+  <defs>
+    <clipPath id="hex-railway">
+      <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46"/>
+    </clipPath>
+  </defs>
+  <polygon points="0,-100 86.6,-50 86.6,50 0,100 -86.6,50 -86.6,-50" fill="#d9c69e" stroke="#4a4038" stroke-width="4" stroke-linejoin="round"/>
+  <g clip-path="url(#hex-railway)">
+    <rect x="-95" y="-95" width="190" height="190" fill="#cbb793"/>
+    <line x1="-90" y1="22" x2="90" y2="-28" stroke="#998b78" stroke-width="34"/>
+    <line x1="-90" y1="22" x2="90" y2="-28" stroke="#634128" stroke-width="26" stroke-dasharray="6,10"/>
+    <line x1="-92" y1="15" x2="88" y2="-35" stroke="#3b4047" stroke-width="3.5"/>
+    <line x1="-88" y1="29" x2="92" y2="-21" stroke="#3b4047" stroke-width="3.5"/>
+    <text x="0" y="-56" text-anchor="middle" font-family="Georgia, serif" font-size="11" font-weight="bold" letter-spacing="1.2" fill="#3a3028">RAILWAY</text>
+    <circle cx="0" cy="54" r="18" fill="{{COLOR}}" stroke="#4a4038" stroke-width="2.5"/>
+    <text x="0" y="60" text-anchor="middle" font-family="Georgia, serif" font-size="17" font-weight="bold" fill="#2f2618">{{INCOME}}</text>
+  </g>
+  <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="none" stroke="#8c724c" stroke-width="2.5" stroke-linejoin="round"/>
+</svg>`,
+  hexRiver: `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-105 -105 210 210" width="210" height="210">
+  <defs>
+    <clipPath id="hex-river">
+      <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46"/>
+    </clipPath>
+  </defs>
+  <polygon points="0,-100 86.6,-50 86.6,50 0,100 -86.6,50 -86.6,-50" fill="#d9c69e" stroke="#2c536e" stroke-width="4" stroke-linejoin="round"/>
+  <g clip-path="url(#hex-river)">
+    <rect x="-95" y="-95" width="190" height="190" fill="#8fc272"/>
+    <path d="M-92,-38 C-28,-38 -42,26 92,16" fill="none" stroke="#e6d2a2" stroke-width="42" stroke-linecap="round"/>
+    <path d="M-92,-38 C-28,-38 -42,26 92,16" fill="none" stroke="#3b8ec2" stroke-width="32" stroke-linecap="round"/>
+    <path d="M-78,-38 C-34,-38 -36,12 18,16 M34,18 C52,18 68,18 82,16" fill="none" stroke="#a7dcf7" stroke-width="3" stroke-linecap="round"/>
+    <text x="0" y="-56" text-anchor="middle" font-family="Georgia, serif" font-size="11" font-weight="bold" letter-spacing="1.5" fill="#1e4057">RIVER</text>
+    <circle cx="0" cy="54" r="18" fill="{{COLOR}}" stroke="#2c536e" stroke-width="2.5"/>
+    <text x="0" y="60" text-anchor="middle" font-family="Georgia, serif" font-size="17" font-weight="bold" fill="#2f2618">{{INCOME}}</text>
+  </g>
+  <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="none" stroke="#8c724c" stroke-width="2.5" stroke-linejoin="round"/>
+</svg>`,
+  hexTile: `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 120 120">
+    <defs>
+      <linearGradient id="hexBevel" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.24"/>
+        <stop offset="55%" stop-color="#ffffff" stop-opacity="0"/>
+        <stop offset="100%" stop-color="#14181e" stop-opacity="0.34"/>
+      </linearGradient>
+    </defs>
+    <polygon points="60,4 109,32 109,88 60,116 11,88 11,32"
+             fill="var(--color, #3b82f6)" stroke="#1d1a14" stroke-width="4" stroke-linejoin="round"/>
+    <polygon points="60,4 109,32 109,88 60,116 11,88 11,32"
+             fill="url(#hexBevel)"/>
+    <polygon points="60,11 103,35.5 103,84.5 60,109 17,84.5 17,35.5"
+             fill="none" stroke="rgba(248,240,216,0.34)" stroke-width="1.6" stroke-linejoin="round"/>
+  </svg>`,
+  hexRingSelect: `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 120 120">
+    <polygon points="60,4 109,32 109,88 60,116 11,88 11,32"
+             fill="rgba(255,248,220,0.16)" stroke="#f6cf63" stroke-width="5.5" stroke-linejoin="round"/>
+  </svg>`,
+  hexRingAttack: `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 120 120">
+    <polygon points="60,4 109,32 109,88 60,116 11,88 11,32"
+             fill="rgba(255,120,70,0.2)" stroke="#ff6a45" stroke-width="5" stroke-dasharray="10 6" stroke-linejoin="round"/>
+  </svg>`,
+  hexRingMove: `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 120 120">
+    <polygon points="60,4 109,32 109,88 60,116 11,88 11,32"
+             fill="rgba(130,220,255,0.18)" stroke="#7fd8ff" stroke-width="4.5" stroke-linejoin="round"/>
+  </svg>`,
+  compassRose: `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 120 120">
+    <circle cx="60" cy="60" r="42" fill="none" stroke="rgba(226,208,162,0.38)" stroke-width="1.8"/>
+    <circle cx="60" cy="60" r="35" fill="none" stroke="rgba(226,208,162,0.25)" stroke-width="1.2" stroke-dasharray="3 4"/>
+    <polygon points="60,10 68,52 60,60 52,52" fill="#e6cf95" stroke="#1b1f24" stroke-width="1.8"/>
+    <polygon points="60,110 68,68 60,60 52,68" fill="#8f7e58" stroke="#1b1f24" stroke-width="1.8"/>
+    <polygon points="10,60 52,52 60,60 52,68" fill="#8f7e58" stroke="#1b1f24" stroke-width="1.8"/>
+    <polygon points="110,60 68,52 60,60 68,68" fill="#c7b280" stroke="#1b1f24" stroke-width="1.8"/>
+    <circle cx="60" cy="60" r="5" fill="#f6cf63" stroke="#1b1f24" stroke-width="1.8"/>
+  </svg>`,
 };
 
 export function buildSvgDataUrl(template, colour) {
   const fill = colour || DEFAULT_FALLBACK_COLOR;
   const svg = template
     .replace(/xmlns="[^"]*"/, `xmlns="${SVG_NS}"`)
-    .replaceAll('{{COLOR}}', fill);
+    .replaceAll('{{COLOR}}', fill)
+    .replaceAll(/var\(--color,\s*#[0-9a-f]+\)/g, fill)
+    .replaceAll('{{INCOME}}', '1');
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 

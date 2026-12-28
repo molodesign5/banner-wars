@@ -13,7 +13,7 @@
     <line x1="-92" y1="15" x2="88" y2="-35" stroke="#3b4047" stroke-width="3.5"/>
     <line x1="-88" y1="29" x2="92" y2="-21" stroke="#3b4047" stroke-width="3.5"/>
     <text x="0" y="-56" text-anchor="middle" font-family="Georgia, serif" font-size="11" font-weight="bold" letter-spacing="1.2" fill="#3a3028">RAILWAY</text>
-    <circle cx="0" cy="54" r="18" fill="#fbf3dc" stroke="#4a4038" stroke-width="2.5"/>
+    <circle cx="0" cy="54" r="18" fill="{{COLOR}}" stroke="#4a4038" stroke-width="2.5"/>
     <text x="0" y="60" text-anchor="middle" font-family="Georgia, serif" font-size="17" font-weight="bold" fill="#2f2618">{{INCOME}}</text>
   </g>
   <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="none" stroke="#8c724c" stroke-width="2.5" stroke-linejoin="round"/>
