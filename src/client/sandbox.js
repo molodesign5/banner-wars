@@ -14,6 +14,7 @@ import { mountOverlays } from './overlays.js';
 import { createSpriteStore, DEFAULT_SPRITE_MANIFEST  } from './sprites.js';
 import { createAudio } from './audio.js';
 import { PLAYER_COLORS } from '../shared/data.js';
+import './rulesEditor.js';
 import { applyAction, generateHexMap } from '../shared/rules.js';
 import { MapView } from './mapView.js';
 export const sprites = createSpriteStore();
@@ -43,6 +44,8 @@ for (const b of document.querySelectorAll('.tab')) {
     for (const x of document.querySelectorAll('.tab')) x.classList.toggle('active', x === b);
     $('#tab-battle').hidden = b.dataset.tab !== 'battle';
     $('#tab-mini').hidden = b.dataset.tab !== 'mini';
+    const rulesTab = document.getElementById('tab-rules');
+    if (rulesTab) rulesTab.hidden = b.dataset.tab !== 'rules';
   });
 }
 

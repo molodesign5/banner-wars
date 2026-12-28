@@ -57,11 +57,16 @@
 
     <div class="re-bar">
       <label class="re-field-inline">Pack <select class="re-select" id="pack-select"></select></label>
+      <button class="btn" id="btn-load-pack" type="button">Load pack</button>
+      <button class="btn" id="btn-load" type="button" hidden>Load</button>
+      <button class="btn" id="load-pack" type="button" hidden>Load</button>
+      <label class="btn" for="pack-folder">Load folder…</label>
+      <input type="file" id="pack-folder" webkitdirectory directory multiple hidden>
       <div class="tabs" role="tablist">
-        <button class="btn tab active" data-tab="units" role="tab">Units <span class="re-dirty" id="dirty-units" hidden></span></button>
-        <button class="btn tab" data-tab="combat" role="tab">Combat <span class="re-dirty" id="dirty-combat" hidden></span></button>
-        <button class="btn tab" data-tab="config" role="tab">Config <span class="re-dirty" id="dirty-config" hidden></span></button>
-        <button class="btn tab" data-tab="map" role="tab">Map <span class="re-dirty" id="dirty-map" hidden></span></button>
+        <button class="btn re-tab active" data-tab="units" role="tab">Units <span class="re-dirty" id="dirty-units" hidden></span></button>
+        <button class="btn re-tab" data-tab="combat" role="tab">Combat <span class="re-dirty" id="dirty-combat" hidden></span></button>
+        <button class="btn re-tab" data-tab="config" role="tab">Config <span class="re-dirty" id="dirty-config" hidden></span></button>
+        <button class="btn re-tab" data-tab="map" role="tab">Map <span class="re-dirty" id="dirty-map" hidden></span></button>
       </div>
       <button class="btn" id="btn-reload" type="button">Reload</button>
       <button class="btn" id="btn-copy" type="button">Copy JSON</button>

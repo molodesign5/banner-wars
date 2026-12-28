@@ -15,9 +15,20 @@
       <div class="top-actions"><a class="btn" href="index.html">Back to the game</a></div>
     </header>
 
+    <div class="re-bar">
+      <label class="re-field-inline">Pack <select class="re-select" id="pack-select"></select></label>
+      <button class="btn" id="btn-load-pack" type="button">Load pack</button>
+      <button class="btn" id="btn-load" type="button" hidden>Load</button>
+      <button class="btn" id="load-pack" type="button" hidden>Load</button>
+      <label class="btn" for="pack-folder">Load folder…</label>
+      <input type="file" id="pack-folder" webkitdirectory directory multiple hidden>
+      <span class="re-status" id="status" role="status">Loading…</span>
+    </div>
+
     <div class="tabs" role="tablist">
       <button class="btn tab active" data-tab="battle" role="tab">Battle</button>
       <button class="btn tab" data-tab="mini" role="tab">Mini-games</button>
+      <button class="btn tab" data-tab="rules" role="tab">Rules</button>
     </div>
 
     <section id="tab-battle" class="sb-grid">
@@ -92,6 +103,32 @@
       </form>
       <div id="miniOut" class="sb-panel"><p class="muted">Play it yourself, or let the bot run it. Every run is replayed through the verifier, exactly as the host does in a real game.</p></div>
     </section>
+    <section id="tab-rules" class="sb-panel" hidden>
+      <div class="tabs" role="tablist" style="margin-bottom: 10px;">
+        <button class="btn re-tab active" data-tab="units" role="tab">Units <span class="re-dirty" id="dirty-units" hidden></span></button>
+        <button class="btn re-tab" data-tab="combat" role="tab">Combat <span class="re-dirty" id="dirty-combat" hidden></span></button>
+        <button class="btn re-tab" data-tab="config" role="tab">Config <span class="re-dirty" id="dirty-config" hidden></span></button>
+        <button class="btn re-tab" data-tab="map" role="tab">Map <span class="re-dirty" id="dirty-map" hidden></span></button>
+      </div>
+      <section id="tab-units" class="re-panel"></section>
+      <section id="tab-combat" class="re-panel" hidden></section>
+      <section id="tab-config" class="re-panel" hidden></section>
+      <section id="tab-map" class="re-panel" hidden></section>
+
+      <section class="re-panel">
+        <div class="re-subhead">
+          <h2 id="raw-title">Raw JSON — units.json</h2>
+          <button class="btn small" id="btn-reload" type="button">Reload</button>
+          <button class="btn small" id="btn-copy" type="button">Copy JSON</button>
+          <button class="btn small primary" id="btn-download" type="button">Download JSON</button>
+          <button class="btn small" id="btn-apply-raw" type="button">Apply JSON</button>
+        </div>
+        <p class="re-note" id="pack-info"></p>
+        <p class="re-note">Static hosting cannot write directly to disk. After editing, use <b>Copy JSON</b> or <b>Download JSON</b> to update the file in the pack's folder.</p>
+        <textarea id="raw-json" class="re-textarea" spellcheck="false"></textarea>
+      </section>
+    </section>
+
     <section id="sprite-preview" style="margin: 16px 0; padding: 12px; border: 1px solid #3a3f45; border-radius: 8px;">
       <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 10px;">
         <strong>Sprite Preview</strong>

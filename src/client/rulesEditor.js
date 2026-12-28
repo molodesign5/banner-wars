@@ -10,8 +10,13 @@ const TABS = ['units', 'combat', 'config', 'map'];
 const requested = new URLSearchParams(window.location.search).get('pack');
 let packId = listPacks().some(p => p.id === requested) ? requested : 'classic';
 const fileOf = (id, tab) => `src/shared/packs/${id}/${tab}.json`;
-const parentOf = id => getPack(id).raw.manifest.extends;
+const parentOf = id => packParent(id);
 const parentData = {};   // tab -> the parent's effective values, when the pack extends another
+const loadedPacks = new Map(); // id -> { files, raw }
+const isLoaded = id => loadedPacks.has(id);
+const packRaw = id => isLoaded(id) ? loadedPacks.get(id).raw : getPack(id).raw;
+const packName = id => isLoaded(id) ? loadedPacks.get(id).raw.manifest.name : getPack(id).name;
+const packParent = id => packRaw(id).manifest?.extends ?? null;
 
 const TERRAINS = ['plain', 'forest', 'hill', 'river'];
 
@@ -47,7 +52,7 @@ function syncRaw() {
 
 function switchTab(tab) {
   state.tab = tab;
-  document.querySelectorAll('.tab').forEach(btn => {
+  document.querySelectorAll('.re-tab').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.tab === tab);
   });
   for (const key of TABS) {
@@ -58,10 +63,17 @@ function switchTab(tab) {
 
 /** The values of one file for a pack, with everything it inherits. */
 async function effective(id, tab) {
-  const res = await fetch(fileOf(id, tab), { cache: 'no-store' });
-  if (!res.ok) throw new Error(`HTTP ${res.status} loading ${fileOf(id, tab)}`);
-  const own = await res.json();
-  return parentOf(id) ? merge(await effective(parentOf(id), tab), own) : own;
+  let own;
+  if (isLoaded(id)) {
+    own = loadedPacks.get(id).files[tab];
+    if (own === undefined) own = {};
+  } else {
+    const res = await fetch(fileOf(id, tab), { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status} loading ${fileOf(id, tab)}`);
+    own = await res.json();
+  }
+  const parent = parentOf(id);
+  return parent ? merge(await effective(parent, tab), own) : own;
 }
 
 async function loadFile(tab) {
@@ -83,7 +95,7 @@ async function loadAll() {
   try {
     await Promise.all(TABS.map(loadFile));
     syncRaw();
-    setStatus(`Loaded ${getPack(packId).name}.`, 'ok');
+    setStatus(`Loaded ${packName(packId)}.`, 'ok');
   } catch (err) {
     setStatus(err.message, 'err');
   }
@@ -93,7 +105,7 @@ async function loadAll() {
 function fileText() {
   const tab = state.tab;
   // the files being edited, on top of the parts of the pack this editor does not show
-  const problems = checkPack({ ...getPack(packId).raw, ...state.data });
+  const problems = checkPack({ ...packRaw(packId), ...state.data });
   let data = state.data[tab];
   if (parentData[tab]) {
     const { out, removed } = diffPack(parentData[tab], data);
@@ -589,7 +601,7 @@ function renderMap() {
 // ---------------------------------------------------------------------------------------------
 // Wiring
 // ---------------------------------------------------------------------------------------------
-document.querySelectorAll('.tab').forEach(btn => {
+document.querySelectorAll('.re-tab').forEach(btn => {
   btn.addEventListener('click', () => switchTab(btn.dataset.tab));
 });
 
@@ -640,16 +652,72 @@ $('#btn-apply-raw').addEventListener('click', () => {
   }
 });
 
-$('#pack-select').innerHTML = listPacks()
-  .map(p => `<option value="${esc(p.id)}" ${p.id === packId ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
-$('#pack-select').addEventListener('change', e => {
+function loadSelectedPack() {
+  const select = $('#pack-select');
   if (Object.values(state.dirty).some(Boolean) && !window.confirm('Discard your unsaved changes?')) {
-    e.target.value = packId;
+    select.value = packId;
     return;
   }
-  packId = e.target.value;
+  packId = select.value;
   window.history.replaceState(null, '', `?pack=${encodeURIComponent(packId)}`);
   loadAll();
+}
+
+$('#pack-select').innerHTML = listPacks()
+  .map(p => `<option value="${esc(p.id)}" ${p.id === packId ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+$('#pack-select').addEventListener('change', loadSelectedPack);
+for (const id of ['btn-load-pack', 'btn-load', 'load-pack']) {
+  const btn = document.getElementById(id);
+  if (btn) btn.addEventListener('click', loadSelectedPack);
+}
+
+const folderInput = document.getElementById('pack-folder');
+if (folderInput) folderInput.addEventListener('change', async (e) => {
+  console.log('HANDLER START', e.target.files && e.target.files.length);
+  const files = [...(e.target.files || [])];
+  if (!files.length) return;
+  const byBase = {};
+  let folderName = '';
+  console.log('starting loop');
+  for (const f of files) {
+    console.log('file', f.name, f.webkitRelativePath);
+    const rel = f.webkitRelativePath || f.name;
+    const parts = rel.split('/');
+    if (!folderName) folderName = parts[0] || '';
+    const base = parts[parts.length - 1];
+    if (base.endsWith('.json')) {
+      try {
+        const text = await new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = reject; r.readAsText(f); });
+        byBase[base.replace(/\.json$/, '')] = JSON.parse(text);
+      }
+      catch (err) { setStatus(`Invalid JSON in ${base}: ${err.message}`, 'err'); e.target.value = ''; return; }
+    }
+  }
+  const manifest = byBase.manifest || { id: folderName || 'loaded', version: 1, name: folderName || 'Loaded pack' };
+  console.log('byBase keys', Object.keys(byBase), 'folderName', folderName);
+  const id = manifest.id;
+  const rawFiles = {};
+  for (const k of ['manifest', 'units', 'combat', 'config', 'map', 'terrain', 'tiles']) {
+    if (byBase[k] !== undefined) rawFiles[k] = byBase[k];
+  }
+  rawFiles.manifest = manifest;
+  let parentRaw = null;
+  if (manifest.extends) {
+    try { parentRaw = packRaw(manifest.extends); } catch (err) { setStatus(err.message, 'err'); e.target.value = ''; return; }
+  }
+  const raw = parentRaw ? merge(structuredClone(parentRaw), rawFiles) : rawFiles;
+  const problems = checkPack(raw);
+  if (problems.length) { setStatus(`Invalid pack: ${problems.join(' ')}`, 'err'); e.target.value = ''; return; }
+  loadedPacks.set(id, { files: rawFiles, raw });
+  if (![...$('#pack-select').options].some(o => o.value === id)) {
+    const opt = document.createElement('option');
+    opt.value = id; opt.textContent = raw.manifest.name;
+    $('#pack-select').appendChild(opt);
+  }
+  $('#pack-select').value = id;
+  loadSelectedPack();
+  setStatus(`Loaded pack ${raw.manifest.name}.`, 'ok');
+  e.target.value = '';
 });
 
 loadAll();
