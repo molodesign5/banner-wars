@@ -15,7 +15,7 @@ import * as battle from './base/rules/battle.js';
 import { digest } from '../hash.js';
 import { checkPack } from './validate.js';
 
-export const DEFAULT_PACK = 'classic';
+export const DEFAULT_PACK = 'base';
 const packs = new Map();
 const rulesMap = new Map();
 
@@ -107,7 +107,7 @@ export function getPack(id = DEFAULT_PACK) {
   return p;
 }
 
-/** The pack used by a state, a battle or a config. Anything without one uses the classic rules. */
+/** The pack used by a state, a battle or a config. Anything without one uses the base rules. */
 export const rulesFor = x => getPack(x?.settings?.pack?.id ?? x?.pack?.id ?? x?.pack ?? DEFAULT_PACK);
 
 export function packRef(id) {

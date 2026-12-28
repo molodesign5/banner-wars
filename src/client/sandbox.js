@@ -55,7 +55,7 @@ for (const b of document.querySelectorAll('.tab')) {
 // Battle tab
 // ================================================================================================
 const COLORS = { A: '#d2473f', D: '#3d86d8' };
-let selectedPack = 'classic';
+let selectedPack = 'base';
 function refreshPackSelect() {
   const sel = document.getElementById('pack-select');
   if (!sel) return;

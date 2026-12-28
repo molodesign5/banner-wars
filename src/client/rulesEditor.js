@@ -9,7 +9,7 @@ import { DEFAULT_SPRITE_MANIFEST, buildSvgDataUrl } from './sprites.js';
 
 const TABS = ['units', 'combat', 'config', 'map', 'terrain', 'sprites', 'hexagones'];
 const requested = new URLSearchParams(window.location.search).get('pack');
-let packId = listPacks().some(p => p.id === requested) ? requested : 'classic';
+let packId = listPacks().some(p => p.id === requested) ? requested : 'base';
 const fileOf = (id, tab) => `src/shared/packs/${id}/${tab}.json`;
 const parentOf = id => packParent(id);
 const parentData = {};   // tab -> the parent's effective values, when the pack extends another

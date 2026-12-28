@@ -109,14 +109,8 @@ export function calcDamage(b, att, ax, ay, def, counter = false) {
   const MODS = R.combat.modifiers;
   const mult = R.combat.matchup[att.type]?.[def.type] ?? 1;
   let d = count(att) * R.units[att.type].atk * mult;
-  const modifiers = R.rules?.battle?.damageModifiers ?? [
-    { id: 'weakInMelee', apply: c => c.has(c.att, 'weakInMelee') && c.distance === 1 ? c.mods.artilleryMeleeMult : 1 },
-    { id: 'attackerTile', apply: c => c.tileMod(c.from, 'atkMod') },
-    { id: 'defenderTile', apply: c => c.tileMod(c.def, 'defMod') },
-    { id: 'fortress',     apply: c => c.def.side === 'D' && c.battle.fortress ? c.mods.fortressDefMult : 1 },
-    { id: 'charge',       apply: c => !c.counter && c.has(c.att, 'charge') && c.att.moveDist >= c.mods.cavalryChargeMinDist ? c.mods.cavalryChargeMult : 1 },
-    { id: 'counter',      apply: c => c.counter ? c.mods.counterMult : 1 },
-  ];
+  const modifiers = R.rules?.battle?.damageModifiers ?? [];
+
   const ctx = {
     att, def, distance: dist(def, ax, ay), from: { x: ax, y: ay }, counter,
     battle: b, mods: MODS,
