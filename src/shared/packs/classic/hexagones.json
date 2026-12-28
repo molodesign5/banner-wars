@@ -4,7 +4,7 @@
     "terrain": "plain",
     "fortress": false,
     "railway": false,
-    "sprite": "sprites/hexPlain.svg",
+    "sprite": "hexPlain",
     "income": 1
   },
   "forest": {
@@ -12,7 +12,7 @@
     "terrain": "forest",
     "fortress": false,
     "railway": false,
-    "sprite": "sprites/hexForest.svg",
+    "sprite": "hexForest",
     "income": 1
   },
   "hill": {
@@ -20,15 +20,15 @@
     "terrain": "hill",
     "fortress": false,
     "railway": false,
-    "sprite": "sprites/hexHill.svg",
-    "income": 1
+    "sprite": "hexHill",
+    "income": 2
   },
   "river": {
     "name": "River",
     "terrain": "river",
     "fortress": false,
     "railway": false,
-    "sprite": "sprites/hexRiver.svg",
+    "sprite": "hexRiver",
     "income": 1
   },
   "fortress": {
@@ -36,7 +36,7 @@
     "terrain": "plain",
     "fortress": true,
     "railway": false,
-    "sprite": "sprites/hexFortress.svg",
+    "sprite": "hexFortress",
     "income": 1
   },
   "railway": {
@@ -44,7 +44,7 @@
     "terrain": "plain",
     "fortress": false,
     "railway": true,
-    "sprite": "sprites/hexRailway.svg",
+    "sprite": "hexRailway",
     "income": 1
   },
   "hexTile": {
@@ -52,7 +52,7 @@
     "terrain": "plain",
     "fortress": false,
     "railway": false,
-    "sprite": "sprites/hexTile.svg",
+    "sprite": "hexTile",
     "income": 1
   },
   "hexRingSelect": {
@@ -60,7 +60,7 @@
     "terrain": "plain",
     "fortress": false,
     "railway": false,
-    "sprite": "sprites/hexRingSelect.svg",
+    "sprite": "hexRingSelect",
     "income": 1
   },
   "hexRingAttack": {
@@ -68,7 +68,7 @@
     "terrain": "plain",
     "fortress": false,
     "railway": false,
-    "sprite": "sprites/hexRingAttack.svg",
+    "sprite": "hexRingAttack",
     "income": 1
   },
   "hexRingMove": {
@@ -76,7 +76,7 @@
     "terrain": "plain",
     "fortress": false,
     "railway": false,
-    "sprite": "sprites/hexRingMove.svg",
+    "sprite": "hexRingMove",
     "income": 1
   },
   "compassRose": {
@@ -84,7 +84,7 @@
     "terrain": "plain",
     "fortress": false,
     "railway": false,
-    "sprite": "sprites/compassRose.svg",
+    "sprite": "compassRose",
     "income": 1
   }
 }

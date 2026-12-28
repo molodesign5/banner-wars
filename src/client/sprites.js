@@ -186,9 +186,8 @@ export const DEFAULT_SPRITE_MANIFEST = {
     </g>
     <text x="0" y="-56" text-anchor="middle" font-family="Georgia, serif" font-size="11" font-weight="bold" letter-spacing="1.5" fill="#e9f5e1">FOREST</text>
     <circle cx="0" cy="54" r="18" fill="{{COLOR}}" stroke="#3c4a2e" stroke-width="2.5"/>
-    <text x="0" y="60" text-anchor="middle" font-family="Georgia, serif" font-size="17" font-weight="bold" fill="#2f2618">{{INCOME}}</text>
   </g>
-  <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="none" stroke="#8c724c" stroke-width="2.5" stroke-linejoin="round"/>
+  <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="none" stroke="{{COLOR}}" stroke-width="2.5" stroke-linejoin="round"/>
 </svg>`,
   hexFortress: `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-105 -105 210 210" width="210" height="210">
@@ -209,9 +208,8 @@ export const DEFAULT_SPRITE_MANIFEST = {
     </g>
     <text x="0" y="-56" text-anchor="middle" font-family="Georgia, serif" font-size="11" font-weight="bold" letter-spacing="1.2" fill="#23262b">FORTRESS</text>
     <circle cx="0" cy="54" r="18" fill="{{COLOR}}" stroke="#45484f" stroke-width="2.5"/>
-    <text x="0" y="60" text-anchor="middle" font-family="Georgia, serif" font-size="17" font-weight="bold" fill="#2f2618">{{INCOME}}</text>
   </g>
-  <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="none" stroke="#8c724c" stroke-width="2.5" stroke-linejoin="round"/>
+  <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="none" stroke="{{COLOR}}" stroke-width="2.5" stroke-linejoin="round"/>
 </svg>`,
   hexHill: `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-105 -105 210 210" width="210" height="210">
@@ -230,9 +228,8 @@ export const DEFAULT_SPRITE_MANIFEST = {
     <path d="M-18,-2 Q0,-12 18,-2" fill="none" stroke="#e6b081" stroke-width="2" stroke-linecap="round"/>
     <text x="0" y="-56" text-anchor="middle" font-family="Georgia, serif" font-size="11" font-weight="bold" letter-spacing="1.5" fill="#4f2912">HILL</text>
     <circle cx="0" cy="54" r="18" fill="{{COLOR}}" stroke="#5e3a24" stroke-width="2.5"/>
-    <text x="0" y="60" text-anchor="middle" font-family="Georgia, serif" font-size="17" font-weight="bold" fill="#2f2618">{{INCOME}}</text>
   </g>
-  <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="none" stroke="#8c724c" stroke-width="2.5" stroke-linejoin="round"/>
+  <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="none" stroke="{{COLOR}}" stroke-width="2.5" stroke-linejoin="round"/>
 </svg>`,
   hexPlain: `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-105 -105 210 210" width="210" height="210">
@@ -253,10 +250,8 @@ export const DEFAULT_SPRITE_MANIFEST = {
       <path d="M44,18 q-3,-8 -7,-11 M44,18 q3,-9 6,-12"/>
     </g>
     <text x="0" y="-56" text-anchor="middle" font-family="Georgia, serif" font-size="11" font-weight="bold" letter-spacing="1.5" fill="#475417">PLAIN</text>
-    <circle cx="0" cy="54" r="18" fill="{{COLOR}}" stroke="#5c4a32" stroke-width="2.5"/>
-    <text x="0" y="60" text-anchor="middle" font-family="Georgia, serif" font-size="17" font-weight="bold" fill="#2f2618">{{INCOME}}</text>
   </g>
-  <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="none" stroke="#8c724c" stroke-width="2.5" stroke-linejoin="round"/>
+  <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="none" stroke="{{COLOR}}" stroke-width="2.5" stroke-linejoin="round"/>
 </svg>`,
   hexRailway: `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-105 -105 210 210" width="210" height="210">
@@ -274,9 +269,8 @@ export const DEFAULT_SPRITE_MANIFEST = {
     <line x1="-88" y1="29" x2="92" y2="-21" stroke="#3b4047" stroke-width="3.5"/>
     <text x="0" y="-56" text-anchor="middle" font-family="Georgia, serif" font-size="11" font-weight="bold" letter-spacing="1.2" fill="#3a3028">RAILWAY</text>
     <circle cx="0" cy="54" r="18" fill="{{COLOR}}" stroke="#4a4038" stroke-width="2.5"/>
-    <text x="0" y="60" text-anchor="middle" font-family="Georgia, serif" font-size="17" font-weight="bold" fill="#2f2618">{{INCOME}}</text>
   </g>
-  <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="none" stroke="#8c724c" stroke-width="2.5" stroke-linejoin="round"/>
+  <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="none" stroke="{{COLOR}}" stroke-width="2.5" stroke-linejoin="round"/>
 </svg>`,
   hexRiver: `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-105 -105 210 210" width="210" height="210">
@@ -293,9 +287,8 @@ export const DEFAULT_SPRITE_MANIFEST = {
     <path d="M-78,-38 C-34,-38 -36,12 18,16 M34,18 C52,18 68,18 82,16" fill="none" stroke="#a7dcf7" stroke-width="3" stroke-linecap="round"/>
     <text x="0" y="-56" text-anchor="middle" font-family="Georgia, serif" font-size="11" font-weight="bold" letter-spacing="1.5" fill="#1e4057">RIVER</text>
     <circle cx="0" cy="54" r="18" fill="{{COLOR}}" stroke="#2c536e" stroke-width="2.5"/>
-    <text x="0" y="60" text-anchor="middle" font-family="Georgia, serif" font-size="17" font-weight="bold" fill="#2f2618">{{INCOME}}</text>
   </g>
-  <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="none" stroke="#8c724c" stroke-width="2.5" stroke-linejoin="round"/>
+  <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="none" stroke="{{COLOR}}" stroke-width="2.5" stroke-linejoin="round"/>
 </svg>`,
   hexTile: `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 120 120">

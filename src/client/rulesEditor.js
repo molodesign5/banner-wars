@@ -679,9 +679,9 @@ function renderHexagones() {
     const spriteVal = hex.sprite || '';
     const div = document.createElement('div');
     div.style.textAlign = 'center';
-    if (spriteVal && spriteVal.trim().startsWith('sprites/')) {
+    if (spriteVal && !spriteVal.trim().startsWith('<')) {
       const img = document.createElement('img');
-      fetch(`src/shared/packs/${packId}/${spriteVal}`).then(r => r.text()).then(text => {
+      fetch(`src/shared/packs/${packId}/sprites/${spriteVal}.svg`).then(r => r.text()).then(text => {
         const svg = text.replace(/\{\{INCOME\}\}/g, hex.income ?? 1);
         img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
       }).catch(() => { img.alt = key; });
