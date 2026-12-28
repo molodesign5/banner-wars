@@ -60,6 +60,7 @@ export function nextAiAction(st) {
 
   // 2. Attack the weakest-looking neighbour.
   let best = null;
+  const fortressFactor = rulesFor(st)?.rules?.ai?.fortressFactor ?? 1.35;
   for (const id of owned) {
     const t = st.territories[id];
     const mv = movable(t);
@@ -72,7 +73,7 @@ export function nextAiAction(st) {
     for (const nb of neighborsOf(st, id)) {
       const d = st.territories[nb];
       if (d.owner === me) continue;
-      const defence = total(d.units) * ((d.fortress ?? R.tb[nb]?.fortress) ? 1.35 : 1);
+      const defence = total(d.units) * ((d.fortress ?? R.tb[nb]?.fortress) ? fortressFactor : 1);
       const ratio = sendTotal / Math.max(1, defence);
       if (ratio >= 1.5) {
         const score = ratio + (d.owner === -1 ? 0.3 : 0);

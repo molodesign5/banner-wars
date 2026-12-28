@@ -12,6 +12,10 @@ import tiles from './base/tiles.json' with { type: 'json' };
 import sprites from './base/sprites.json' with { type: 'json' };
 import hexagones from './base/hexagones.json' with { type: 'json' };
 import * as battle from './base/rules/battle.js';
+import * as turn from './base/rules/turn.js';
+import * as movement from './base/rules/movement.js';
+import * as events from './base/rules/events.js';
+import * as miniGames from './base/rules/minigames.js';
 import { digest } from '../hash.js';
 import { checkPack } from './validate.js';
 
@@ -97,7 +101,7 @@ export function registerPack(data, rules) {
   return pack;
 }
 
-registerPack({ manifest, units, combat, config, map, terrain, tiles, sprites, hexagones }, { battle });
+registerPack({ manifest, units, combat, config, map, terrain, tiles, sprites, hexagones }, { battle, turn, movement, events, miniGames, ai: turn.ai });
 
 export const listPacks = () => [...packs.values()].map(({ id, name }) => ({ id, name }));
 

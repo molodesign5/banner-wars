@@ -132,7 +132,9 @@ export function createCombatFlow({ log, checkWin, meta, formatUnits = fmtUnits }
       const inputs = cleanInputs(a.inputs);
       if (!inputs) return 'Invalid input log.';
       const res = simulate(mg.game, mg.seed, inputs);
-      const rw = rewardOf(mg.game, res);
+      const mgRules = rulesFor(st).rules?.miniGames;
+      const def = mgRules?.games?.[mg.game];
+      const rw = def ? def.apply({ result: res }) : rewardOf(mg.game, res);
       const tier = rw.tier;
       if (mg.game === 'rail') {
         const defOwner = st.territories[pd.to].owner;

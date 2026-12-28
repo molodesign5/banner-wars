@@ -9,9 +9,12 @@ import {
 import { getPack, rulesFor } from './packs/index.js';
 import { zero } from './rules/helpers.js';
 
-export const DRAW_POOL = getPack().tiles.pool;
+export function drawPool() {
+  return getPack().tiles.pool;
+}
 
-export function peekTileTemplate(territories, q, r, pool = DRAW_POOL) {
+export function peekTileTemplate(territories, q, r, pool) {
+  if (pool === undefined) pool = drawPool();
   const count = Object.keys(territories).length;
   const hash = Math.abs((count * 73856093) ^ (q * 19349663) ^ (r * 83492791));
   return pool[hash % pool.length];

@@ -1,7 +1,10 @@
 // Checks a raw pack before it is used. Returns a list of problems (empty = fine).
 
-export const TRAITS = ['charge', 'mounted', 'weakInMelee'];
-export const EVENT_OPS = ['raid', 'desertion', 'regionIncome', 'recruitDiscount', 'groundMounted', 'reinforce'];
+import { ops as baseEventOps } from './base/rules/events.js';
+import baseUnits from './base/units.json' with { type: 'json' };
+
+export const TRAITS = [...new Set(Object.values(baseUnits).flatMap(u => u.traits || []))];
+export const EVENT_OPS = Object.keys(baseEventOps);
 
 export function checkPack({ units = {}, config = {}, map = {}, terrain = {}, tiles = {} }) {
   const errors = [];

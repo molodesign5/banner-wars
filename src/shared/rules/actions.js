@@ -1,13 +1,13 @@
 // Action dispatch and handlers for recruiting, moving, attacking, combat, and tile placement.
 
 import { rulesFor, hasTrait } from '../packs/index.js';
+import * as movement from '../packs/base/rules/movement.js';
 import { applyPlaceTile } from '../tiles.js';
 import { createCombatFlow } from '../combatFlow.js';
 import {
   cleanUnits, fmtUnits, log, meta, movable, neighborsOf, pn, tn, total, unitCost,
 } from './helpers.js';
-import { controllerOf } from './setup.js';
-import { checkWin, nextTurn } from './turns.js';
+import { controllerOf, checkWin, nextTurn } from '../packs/base/rules/turn.js';
 
 const { advanceAttack, doMinigame, doBattle } = createCombatFlow({
   log,
@@ -81,7 +81,8 @@ function doMove(st, a, isAttack) {
   const T = st.territories[a.to];
   if (!F || !T) return 'Unknown territory.';
   if (F.owner !== me) return 'The source territory is not yours.';
-  if (!neighborsOf(st, a.from).includes(String(a.to))) return 'Those territories are not adjacent.';
+  const mErr = movement.checkMove({ st, adjacent: neighborsOf(st, a.from).includes(String(a.to)) });
+  if (mErr) return mErr;
   if (isAttack && T.owner === me) return 'You cannot attack your own territory.';
   if (!isAttack && T.owner !== me) return 'The destination is not yours.';
   const R = rulesFor(st);
@@ -95,7 +96,9 @@ function doMove(st, a, isAttack) {
   }
   if (sum < 1) return 'Select at least one unit.';
   if (sum >= total(F.units)) return 'Leave at least one unit behind.';
-  if (st.modifiers.storm && R.unitKeys.some(k => u[k] > 0 && hasTrait(R, k, 'mounted'))) return 'A storm grounds the cavalry this round.';
+  const sendsMounted = u => R.unitKeys.some(k => u[k] > 0 && hasTrait(R, k, 'mounted'));
+  const stormErr = movement.checkMove({ st, adjacent: true, sendsTrait: sendsMounted });
+  if (stormErr) return stormErr;
   if (!isAttack && total(T.units) + sum > R.maxGarrison) return `A territory can hold at most ${R.maxGarrison} units.`;
 
   for (const k of R.unitKeys) F.units[k] -= u[k];
@@ -111,8 +114,8 @@ function doMove(st, a, isAttack) {
 
   const queue = [];
   const targetMeta = meta(st, a.to);
-  if (targetMeta.railway) queue.push('rail');
-  if (targetMeta.fortress) queue.push('citadel');
+  const miniRules = rulesFor(st).rules?.miniGames;
+  for (const tr of miniRules?.triggers ?? []) if (tr.when(targetMeta)) queue.push(tr.game);
   st.pending = { from: a.from, to: a.to, attacker: me, units: u, queue, defHpMult: 1, attHpMult: 1, instant: false };
   log(st, `${p.name} attacks ${tn(st, a.to)} (${pn(st, T.owner)}) from ${tn(st, a.from)} with ${fmtUnits(u, R)}.`);
   advanceAttack(st);

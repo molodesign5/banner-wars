@@ -1,0 +1,228 @@
+// Turn rules for the base pack: starting armies, ownership, income, turn and
+// round progression, and the win/elimination checks.
+// (Former src/shared/rules/setup.js + src/shared/rules/turns.js.)
+
+// Turn progression, income calculation, round rollover, and win/elimination checks.
+
+import { rulesFor } from '../../index.js';
+import { rndInt, shuffle } from '../../../rng.js';
+import { rollEvent } from '../../../events.js';
+import { NEUTRAL, log, meta, zero } from '../../../rules/helpers.js';
+
+export function computeIncome(st, pid) {
+  const R = rulesFor(st);
+  const CAMPAIGN = R.campaign;
+  const entries = Object.entries(st.territories);
+  let base = CAMPAIGN.baseIncome;
+  let owned = 0;
+  let totalClaimed = 0;
+
+  for (const [id, s] of entries) {
+    if (s.owner >= 0) totalClaimed++;
+    if (s.owner !== pid) continue;
+    owned++;
+    const info = meta(st, id);
+    const delta = info?.region ? (st.modifiers.incomeDelta[info.region] || 0) : 0;
+    base += Math.max(0, (info?.income ?? 1) + delta);
+  }
+
+  let bonus = 0;
+  for (const r of R.regions) {
+    if (r.territories.every(id => st.territories[id]?.owner === pid)) {
+      bonus += r.bonus;
+    }
+  }
+
+  const alive = st.players.filter(p => p.alive);
+  const avg = totalClaimed / Math.max(1, alive.length);
+  const catchup = owned < avg * CAMPAIGN.catchupThreshold ? CAMPAIGN.catchupBonus : 0;
+  return { base, bonus, catchup, total: base + bonus + catchup };
+}
+
+export function beginTurn(st) {
+  const p = st.players[st.current];
+  const inc = computeIncome(st, p.id);
+  p.gold += inc.total;
+  for (const t of Object.values(st.territories)) {
+    if (t.owner === p.id) t.locked = zero(rulesFor(st));
+  }
+  const extra = [
+    inc.bonus ? `region bonus ${inc.bonus}` : '',
+    inc.catchup ? `catch-up +${inc.catchup}` : '',
+  ].filter(Boolean).join(', ');
+  log(st, `Round ${st.round}: ${p.name} collects ${inc.total} gold${extra ? ` (${extra})` : ''}.`);
+}
+
+export function nextTurn(st) {
+  for (let guard = 0; guard < 64; guard++) {
+    st.orderIdx++;
+    if (st.orderIdx >= st.order.length) {
+      if (!newRound(st)) return;
+    }
+    const pid = st.order[st.orderIdx];
+    if (!st.players[pid].alive) continue;
+    st.current = pid;
+    beginTurn(st);
+    return;
+  }
+}
+
+function newRound(st) {
+  st.round++;
+  if (st.round > st.settings.maxRounds) {
+    endByCap(st);
+    return false;
+  }
+  st.order = shuffle(st.rng, st.players.filter(p => p.alive).map(p => p.id));
+  st.orderIdx = 0;
+  st.modifiers = { storm: false, discount: 0, incomeDelta: {} };
+  rollEvent(st, log);
+  return true;
+}
+
+function endByCap(st) {
+  const counts = st.players.map(p =>
+    Object.values(st.territories).filter(t => t.owner === p.id).length);
+  let best = 0;
+  st.players.forEach((p, i) => {
+    if (counts[i] > counts[best]) best = i;
+  });
+  st.winner = best;
+  st.phase = 'gameover';
+  log(st, `The round limit is reached. ${st.players[best].name} holds the most land and wins.`);
+}
+
+export function checkWin(st) {
+  const entries = Object.values(st.territories);
+  const counts = new Array(st.players.length).fill(0);
+  for (const t of entries) {
+    if (t.owner >= 0) counts[t.owner]++;
+  }
+  st.players.forEach((p, i) => {
+    if (p.alive && counts[i] === 0) {
+      p.alive = false;
+      log(st, `${p.name} has been eliminated!`);
+    }
+  });
+  const alive = st.players.filter(p => p.alive);
+  const need = Math.ceil(entries.length * st.settings.winPct);
+  const top = alive.find(p => counts[p.id] >= need);
+  if (alive.length <= 1 || top) {
+    const w = top || alive[0];
+    st.winner = w.id;
+    st.phase = 'gameover';
+    log(st, `${w.name} wins the war!`);
+  }
+}
+
+// Initial game creation and active-controller lookup.
+
+import { getPack, packRef, DEFAULT_PACK } from '../../index.js';
+import { generateHexMap } from '../../../tiles.js';
+import { applyClassicHexLayout, deriveHexAdjacency } from '../../../hex.js';
+
+/**
+ * battleMode: 'manual' (tactical battles are played out) or 'auto' (every battle is auto-resolved
+ * by the engine, chosen when the game starts). Mini-games still apply in both modes.
+ */
+export function createGame({
+  players,
+  seed,
+  winPct,
+  maxRounds,
+  battleMode = 'manual',
+  mapMode = 'classic',
+  pack = DEFAULT_PACK,
+}) {
+  const R = getPack(pack?.id ?? pack);
+  if (pack?.hash && pack.hash !== R.hash) throw new Error(`This game uses a different version of the "${R.name}" rules.`);
+  const CAMPAIGN = R.campaign;
+  if (winPct === undefined) winPct = CAMPAIGN.defaultWinPct;
+  if (maxRounds === undefined) maxRounds = CAMPAIGN.defaultMaxRounds;
+  seed = (seed ?? Math.floor(Math.random() * 2 ** 31)) | 0;
+  const resolvedMapMode = mapMode === 'hex' ? 'hex' : 'classic';
+  const st = {
+    v: 1,
+    seed,
+    rng: { s: seed },
+    round: 1,
+    phase: 'main',
+    current: 0,
+    order: [],
+    orderIdx: 0,
+    players: players.map((p, i) => ({
+      id: i,
+      name: p.name || `Player ${i + 1}`,
+      color: R.colors[i].hex,
+      colorName: R.colors[i].name,
+      ai: !!p.ai,
+      gold: CAMPAIGN.startingGold,
+      alive: true,
+    })),
+    territories: {},
+    tilePlacedThisTurn: false,
+    modifiers: { storm: false, discount: 0, incomeDelta: {} },
+    event: null,
+    pending: null,
+    pendingMinigame: null,
+    battle: null,
+    log: [],
+    winner: null,
+    settings: {
+      winPct,
+      maxRounds,
+      battleMode: battleMode === 'auto' ? 'auto' : 'manual',
+      mapMode: resolvedMapMode,
+      pack: packRef(R.id),
+    },
+    actionCount: 0,
+  };
+
+  if (resolvedMapMode === 'hex') {
+    generateHexMap(st, CAMPAIGN.hexTiles, seed);
+  } else {
+    applyClassicHexLayout(R.territories).forEach((t) => {
+      st.territories[t.id] = { owner: NEUTRAL, units: zero(R), locked: zero(R), q: t.q, r: t.r };
+    });
+    st.adj = deriveHexAdjacency(st.territories);
+  }
+
+  const ids = shuffle(st.rng, Object.keys(st.territories));
+  const P = st.players.length;
+  const per = Math.floor(CAMPAIGN.startingTerritories / P);
+  ids.forEach((id, idx) => {
+    const owner = idx < per * P ? Math.floor(idx / per) : NEUTRAL;
+    const units = zero(R);
+    const { basic, ranged } = R.roles;
+    if (owner >= 0) {
+      units[basic] = CAMPAIGN.startingUnits;
+    } else {
+      units[basic] = CAMPAIGN.startingUnits + rndInt(st.rng, 3);
+      if (ranged && meta(st, id)?.fortress) units[ranged] = 1;
+    }
+    st.territories[id] = {
+      ...st.territories[id],
+      owner,
+      units,
+      locked: zero(R),
+    };
+  });
+
+  st.order = shuffle(st.rng, st.players.map(p => p.id));
+  st.orderIdx = 0;
+  st.current = st.order[0];
+  log(st, `A new war begins with ${P} banners. Control ${Math.ceil(ids.length * winPct)} territories to win.`);
+  beginTurn(st);
+  return st;
+}
+
+export function controllerOf(st) {
+  if (st.phase === 'main') return st.current;
+  if (st.phase === 'minigame') return st.pendingMinigame.player;
+  if (st.phase === 'battle') return st.battle.turn === 'A' ? st.battle.attackerId : st.battle.defenderId;
+  if (st.phase === 'battleResult') return st.battle.attackerId;
+  return null;
+}
+
+// Pack-supplied AI weights (the campaign AI reads these instead of hardcoding).
+export const ai = { fortressFactor: 1.35 };
