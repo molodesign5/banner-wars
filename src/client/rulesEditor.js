@@ -7,7 +7,7 @@ import { getPack, listPacks, merge, registerPack } from '../shared/packs/index.j
 import { diffPack } from '../shared/packs/diff.js';
 import { DEFAULT_SPRITE_MANIFEST, buildSvgDataUrl } from './sprites.js';
 
-const TABS = ['units', 'combat', 'config', 'map', 'terrain', 'sprites'];
+const TABS = ['units', 'combat', 'config', 'map', 'terrain', 'sprites', 'hexagones'];
 const requested = new URLSearchParams(window.location.search).get('pack');
 let packId = listPacks().some(p => p.id === requested) ? requested : 'classic';
 const fileOf = (id, tab) => `src/shared/packs/${id}/${tab}.json`;
@@ -35,8 +35,8 @@ const TERRAINS = ['plain', 'forest', 'hill', 'river'];
 
 const state = {
   tab: 'units',
-  data: { units: null, combat: null, config: null, map: null, terrain: null, sprites: null },
-  dirty: { units: false, combat: false, config: false, map: false, terrain: false, sprites: false },
+  data: { units: null, combat: null, config: null, map: null, terrain: null, sprites: null, hexagones: null },
+  dirty: { units: false, combat: false, config: false, map: false, terrain: false, sprites: false, hexagones: false },
 };
 
 const $ = sel => document.querySelector(sel);
@@ -164,6 +164,7 @@ function renderTab(tab) {
   else if (tab === 'map') renderMap();
   else if (tab === 'terrain') renderTerrain();
   else if (tab === 'sprites') renderSprites();
+  else if (tab === 'hexagones') renderHexagones();
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -639,6 +640,119 @@ function renderSprites() {
 }
 
 
+function renderHexagones() {
+  const container = $('#tab-hexagones');
+  const hexes = state.data.hexagones || {};
+  const rows = Object.entries(hexes).map(([key, hex]) => `
+    <tr data-hex-key="${esc(key)}">
+      <td><input class="re-input key" data-hex-field="key" value="${esc(key)}"></td>
+      <td><input class="re-input" data-hex-field="name" value="${esc(hex.name || key)}"></td>
+      <td><input class="re-input num" type="number" step="1" min="0" data-hex-field="income" value="${esc(hex.income ?? 1)}"></td>
+      <td><select class="re-select" data-hex-field="sprite">${spriteOpts(typeof hex.sprite === 'string' && hex.sprite.startsWith('sprites/') ? hex.sprite : (hex.sprite || ''))}</select></td>
+      <td><button class="btn small" type="button" data-remove-hex="${esc(key)}">Remove</button></td>
+    </tr>
+  `).join('');
+
+  container.innerHTML = `
+    <div class="re-subhead">
+      <h2>Hexagones</h2>
+      <button class="btn small" type="button" id="add-hex">+ Add hexagon</button>
+    </div>
+    <div class="re-table-wrap">
+      <table class="re-table">
+        <thead>
+          <tr><th>Key</th><th>Name</th><th>Income</th><th>Sprite</th><th></th></tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    <div style="margin-top:12px">
+      <h3 style="font-size:14px;margin:8px 0">Hexagon preview</h3>
+      <div style="display:flex;gap:12px;flex-wrap:wrap" id="sprite-preview-hexes"></div>
+    </div>
+  `;
+
+  const previewContainer = container.querySelector('#sprite-preview-hexes');
+  for (const [key, hex] of Object.entries(hexes)) {
+    const spriteVal = hex.sprite || '';
+    const div = document.createElement('div');
+    div.style.textAlign = 'center';
+    if (spriteVal && spriteVal.trim().startsWith('sprites/')) {
+      const img = document.createElement('img');
+      fetch(`src/shared/packs/${packId}/${spriteVal}`).then(r => r.text()).then(text => {
+        const svg = text.replace(/\{\{INCOME\}\}/g, hex.income ?? 1);
+        img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+      }).catch(() => { img.alt = key; });
+      img.width = 48; img.height = 48;
+      img.style.borderRadius = '4px';
+      div.appendChild(img);
+    } else if (spriteVal && spriteVal.trim().startsWith('<')) {
+      const img = document.createElement('img');
+      img.src = buildSvgDataUrl(spriteVal, '#8c7a5b');
+      img.width = 48; img.height = 48;
+      img.style.borderRadius = '4px';
+      div.appendChild(img);
+    } else {
+      div.textContent = 'No sprite';
+    }
+    const label = document.createElement('div');
+    label.style.fontSize = '11px';
+    label.style.color = 'var(--muted)';
+    label.textContent = (hex.name || key) + (hex.income ? ` [$${hex.income}]` : '');
+    div.appendChild(label);
+    previewContainer.appendChild(div);
+  }
+
+  container.querySelector('#add-hex').addEventListener('click', () => {
+    let key = 'new_hex';
+    let idx = 1;
+    while (hexes[key]) { key = 'new_hex' + idx++; }
+    hexes[key] = { name: 'New Hex', sprite: 'sprites/hexTile.svg', income: 1 };
+    markDirty('hexagones');
+    renderHexagones();
+  });
+
+  container.querySelectorAll('[data-remove-hex]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      delete hexes[btn.dataset.removeHex];
+      markDirty('hexagones');
+      renderHexagones();
+    });
+  });
+
+  container.querySelectorAll('tr[data-hex-key]').forEach(tr => {
+    const oldKey = tr.dataset.hexKey;
+    tr.querySelectorAll('input, select').forEach(inp => {
+      inp.addEventListener('change', () => {
+        const field = inp.dataset.hexField;
+        if (field === 'key') {
+          const newKey = inp.value.trim();
+          if (!newKey || newKey === oldKey) { inp.value = oldKey; return; }
+          if (hexes[newKey]) { setStatus(`Hex key "${newKey}" already exists.`, 'err'); inp.value = oldKey; return; }
+          const rebuilt = {};
+          for (const [k, v] of Object.entries(hexes)) {
+            rebuilt[k === oldKey ? newKey : k] = v;
+          }
+          state.data.hexagones = rebuilt;
+          markDirty('hexagones');
+          renderHexagones();
+          return;
+        }
+        if (field === 'sprite') {
+          if (!inp.value) delete hexes[oldKey].sprite;
+          else hexes[oldKey].sprite = inp.value;
+        } else if (field === 'income') {
+          hexes[oldKey][field] = Number(inp.value);
+        } else {
+          hexes[oldKey][field] = inp.value;
+        }
+        markDirty('hexagones');
+      });
+    });
+  });
+}
+
+
 function renderTerrain() {
   console.log('renderTerrain called, data:', state.data.terrain);
   const container = $('#tab-terrain');
@@ -773,17 +887,17 @@ function renderMap() {
     </tr>
   `).join('');
 
+  const hexOpts = selected => (Object.keys((packRaw(packId).hexagones) || {}))
+    .map(k => `<option value="${esc(k)}" ${k === selected ? 'selected' : ''}>${esc(k)}</option>`)
+    .join('');
   const territoryRows = (m.territories || []).map((t, i) => `
     <tr>
       <td><input class="re-input short" data-ter-field="id" data-ter-idx="${i}" value="${esc(t.id)}"></td>
       <td><input class="re-input" data-ter-field="name" data-ter-idx="${i}" value="${esc(t.name)}"></td>
       <td><input class="re-input num" type="number" step="1" data-ter-field="x" data-ter-idx="${i}" value="${esc(t.x)}"></td>
       <td><input class="re-input num" type="number" step="1" data-ter-field="y" data-ter-idx="${i}" value="${esc(t.y)}"></td>
-      <td><select class="re-select" data-ter-field="terrain" data-ter-idx="${i}">${terrainOpts(t.terrain)}</select></td>
-      <td><input class="re-input num" type="number" step="1" min="0" data-ter-field="income" data-ter-idx="${i}" value="${esc(t.income)}"></td>
+      <td><select class="re-select" data-ter-field="hex" data-ter-idx="${i}">${hexOpts(t.hex || t.terrain)}</select></td>
       <td><select class="re-select" data-ter-field="region" data-ter-idx="${i}">${regionOpts(t.region)}</select></td>
-      <td style="text-align:center"><input type="checkbox" data-ter-field="fortress" data-ter-idx="${i}" ${t.fortress ? 'checked' : ''}></td>
-      <td style="text-align:center"><input type="checkbox" data-ter-field="railway" data-ter-idx="${i}" ${t.railway ? 'checked' : ''}></td>
       <td><button class="btn small" type="button" data-remove-ter="${i}">Remove</button></td>
     </tr>
   `).join('');
@@ -810,7 +924,7 @@ function renderMap() {
         </div>
         <div class="re-table-wrap">
           <table class="re-table">
-            <thead><tr><th>ID</th><th>Name</th><th>X</th><th>Y</th><th>Terrain</th><th>Income</th><th>Region</th><th>Fort</th><th>Rail</th><th></th></tr></thead>
+            <thead><tr><th>ID</th><th>Name</th><th>X</th><th>Y</th><th>Hex</th><th>Region</th><th></th></tr></thead>
             <tbody>${territoryRows}</tbody>
           </table>
         </div>
@@ -872,6 +986,7 @@ function renderMap() {
       x: 480,
       y: 300,
       terrain: 'plain',
+      hex: 'plain',
       income: 1,
       region: m.regions[0]?.id ?? 'frost',
       fortress: false,
@@ -891,7 +1006,17 @@ function renderMap() {
     inp.addEventListener('change', () => {
       const t = m.territories[Number(inp.dataset.terIdx)];
       const f = inp.dataset.terField;
-      t[f] = inp.type === 'checkbox' ? inp.checked : inp.type === 'number' ? Number(inp.value) : inp.value;
+      if (f === 'hex') {
+        t.hex = inp.value;
+        const hex = (state.data.hexagones || {})[inp.value];
+        if (hex) {
+          t.terrain = hex.terrain;
+          t.fortress = hex.fortress;
+          t.railway = hex.railway;
+        }
+      } else {
+        t[f] = inp.type === 'checkbox' ? inp.checked : inp.type === 'number' ? Number(inp.value) : inp.value;
+      }
       markDirty('map');
     });
   });

@@ -10,6 +10,7 @@ import map from './classic/map.json' with { type: 'json' };
 import terrain from './classic/terrain.json' with { type: 'json' };
 import tiles from './classic/tiles.json' with { type: 'json' };
 import sprites from './classic/sprites.json' with { type: 'json' };
+import hexagones from './classic/hexagones.json' with { type: 'json' };
 import starfall from './starfall/manifest.json' with { type: 'json' };
 import starfallUnits from './starfall/units.json' with { type: 'json' };
 import starfallCombat from './starfall/combat.json' with { type: 'json' };
@@ -74,16 +75,24 @@ export function registerPack(input) {
     terrain: raw.terrain,
     tiles: raw.tiles,
     sprites: buildSprites(raw),
-    territories,
-    tb: Object.fromEntries(territories.map(t => [t.id, t])),
+    hexagones: raw.hexagones || {},
+    territories: territories.map(t => {
+      const hex = t.hex ? raw.hexagones?.[t.hex] : null;
+      return hex ? { ...t, terrain: hex.terrain ?? t.terrain, fortress: hex.fortress ?? t.fortress, railway: hex.railway ?? t.railway, income: hex.income ?? t.income, hexSprite: hex.sprite } : t;
+    }),
+    tb: Object.fromEntries(territories.map(t => {
+      const hex = t.hex ? raw.hexagones?.[t.hex] : null;
+      const resolved = hex ? { ...t, terrain: hex.terrain ?? t.terrain, fortress: hex.fortress ?? t.fortress, railway: hex.railway ?? t.railway, income: hex.income ?? t.income, hexSprite: hex.sprite } : t;
+      return [t.id, resolved];
+    })),
     regions: raw.map.regions.map(r => ({ ...r, territories: territories.filter(t => t.region === r.id).map(t => t.id) })),
   });
   packs.set(pack.id, pack);
   return pack;
 }
 
-registerPack({ manifest, units, combat, config, map, terrain, tiles, sprites });
-registerPack({ manifest: starfall, units: starfallUnits, combat: starfallCombat, config: starfallConfig, map: starfallMap, sprites: {} });
+registerPack({ manifest, units, combat, config, map, terrain, tiles, sprites, hexagones });
+registerPack({ manifest: starfall, units: starfallUnits, combat: starfallCombat, config: starfallConfig, map: starfallMap, sprites: {}, hexagones: {} });
 
 export const listPacks = () => [...packs.values()].map(({ id, name }) => ({ id, name }));
 

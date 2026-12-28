@@ -1,36 +1,300 @@
 {
   "regions": [
-    { "id": "frost", "name": "Frostmarch", "bonus": 2 },
-    { "id": "heart", "name": "Heartland",  "bonus": 2 },
-    { "id": "east",  "name": "Eastmarch",  "bonus": 2 },
-    { "id": "south", "name": "Southwatch", "bonus": 2 },
-    { "id": "river", "name": "Riverlands", "bonus": 2 },
-    { "id": "sun",   "name": "Sunreach",   "bonus": 2 }
+    {
+      "id": "frost",
+      "name": "Frostmarch",
+      "bonus": 2
+    },
+    {
+      "id": "heart",
+      "name": "Heartland",
+      "bonus": 2
+    },
+    {
+      "id": "east",
+      "name": "Eastmarch",
+      "bonus": 2
+    },
+    {
+      "id": "south",
+      "name": "Southwatch",
+      "bonus": 2
+    },
+    {
+      "id": "river",
+      "name": "Riverlands",
+      "bonus": 2
+    },
+    {
+      "id": "sun",
+      "name": "Sunreach",
+      "bonus": 2
+    }
   ],
   "territories": [
-    { "id": "T01", "name": "Hollowmere",  "x": 165, "y": 125, "terrain": "hill",   "income": 1, "region": "frost", "fortress": false, "railway": false },
-    { "id": "T02", "name": "Greywatch",   "x": 302, "y": 108, "terrain": "plain",  "income": 2, "region": "frost", "fortress": true,  "railway": false },
-    { "id": "T03", "name": "Pinereach",   "x": 428, "y": 132, "terrain": "forest", "income": 1, "region": "heart", "fortress": false, "railway": false },
-    { "id": "T04", "name": "Stonefall",   "x": 565, "y": 112, "terrain": "hill",   "income": 2, "region": "heart", "fortress": false, "railway": false },
-    { "id": "T05", "name": "Ironhelm",    "x": 695, "y": 128, "terrain": "hill",   "income": 2, "region": "east",  "fortress": true,  "railway": false },
-    { "id": "T06", "name": "Coldhaven",   "x": 825, "y": 115, "terrain": "plain",  "income": 1, "region": "east",  "fortress": false, "railway": false },
-    { "id": "T07", "name": "Amberfield",  "x": 155, "y": 240, "terrain": "plain",  "income": 2, "region": "frost", "fortress": false, "railway": false },
-    { "id": "T08", "name": "Goldmeadow",  "x": 292, "y": 228, "terrain": "plain",  "income": 3, "region": "frost", "fortress": false, "railway": true  },
-    { "id": "T09", "name": "Millbrook",   "x": 432, "y": 250, "terrain": "forest", "income": 1, "region": "heart", "fortress": false, "railway": false },
-    { "id": "T10", "name": "Crossroads",  "x": 558, "y": 232, "terrain": "plain",  "income": 3, "region": "heart", "fortress": false, "railway": true  },
-    { "id": "T11", "name": "Oakhurst",    "x": 698, "y": 245, "terrain": "forest", "income": 2, "region": "east",  "fortress": false, "railway": false },
-    { "id": "T12", "name": "Riverbend",   "x": 830, "y": 238, "terrain": "river",  "income": 2, "region": "east",  "fortress": false, "railway": false },
-    { "id": "T13", "name": "Saltmarsh",   "x": 170, "y": 355, "terrain": "river",  "income": 1, "region": "south", "fortress": false, "railway": false },
-    { "id": "T14", "name": "Redcliff",    "x": 298, "y": 342, "terrain": "hill",   "income": 2, "region": "south", "fortress": true,  "railway": false },
-    { "id": "T15", "name": "Thornwood",   "x": 425, "y": 365, "terrain": "forest", "income": 1, "region": "river", "fortress": false, "railway": false },
-    { "id": "T16", "name": "Highgate",    "x": 565, "y": 350, "terrain": "plain",  "income": 3, "region": "river", "fortress": false, "railway": true  },
-    { "id": "T17", "name": "Brightwater", "x": 692, "y": 362, "terrain": "river",  "income": 2, "region": "sun",   "fortress": false, "railway": false },
-    { "id": "T18", "name": "Dunemark",    "x": 822, "y": 350, "terrain": "plain",  "income": 2, "region": "sun",   "fortress": true,  "railway": false },
-    { "id": "T19", "name": "Emberfall",   "x": 160, "y": 470, "terrain": "hill",   "income": 1, "region": "south", "fortress": false, "railway": false },
-    { "id": "T20", "name": "Southkeep",   "x": 305, "y": 458, "terrain": "plain",  "income": 2, "region": "south", "fortress": true,  "railway": false },
-    { "id": "T21", "name": "Windmere",    "x": 435, "y": 480, "terrain": "plain",  "income": 3, "region": "river", "fortress": false, "railway": true  },
-    { "id": "T22", "name": "Sandreach",   "x": 560, "y": 462, "terrain": "plain",  "income": 2, "region": "river", "fortress": false, "railway": false },
-    { "id": "T23", "name": "Tidewatch",   "x": 702, "y": 476, "terrain": "river",  "income": 1, "region": "sun",   "fortress": false, "railway": false },
-    { "id": "T24", "name": "Farhold",     "x": 828, "y": 468, "terrain": "forest", "income": 1, "region": "sun",   "fortress": false, "railway": false }
+    {
+      "id": "T01",
+      "name": "Hollowmere",
+      "x": 165,
+      "y": 125,
+      "terrain": "hill",
+      "region": "frost",
+      "fortress": false,
+      "railway": false,
+      "hex": "hill"
+    },
+    {
+      "id": "T02",
+      "name": "Greywatch",
+      "x": 302,
+      "y": 108,
+      "terrain": "plain",
+      "region": "frost",
+      "fortress": true,
+      "railway": false,
+      "hex": "fortress"
+    },
+    {
+      "id": "T03",
+      "name": "Pinereach",
+      "x": 428,
+      "y": 132,
+      "terrain": "forest",
+      "region": "heart",
+      "fortress": false,
+      "railway": false,
+      "hex": "forest"
+    },
+    {
+      "id": "T04",
+      "name": "Stonefall",
+      "x": 565,
+      "y": 112,
+      "terrain": "hill",
+      "region": "heart",
+      "fortress": false,
+      "railway": false,
+      "hex": "hill"
+    },
+    {
+      "id": "T05",
+      "name": "Ironhelm",
+      "x": 695,
+      "y": 128,
+      "terrain": "hill",
+      "region": "east",
+      "fortress": true,
+      "railway": false,
+      "hex": "fortress"
+    },
+    {
+      "id": "T06",
+      "name": "Coldhaven",
+      "x": 825,
+      "y": 115,
+      "terrain": "plain",
+      "region": "east",
+      "fortress": false,
+      "railway": false,
+      "hex": "plain"
+    },
+    {
+      "id": "T07",
+      "name": "Amberfield",
+      "x": 155,
+      "y": 240,
+      "terrain": "plain",
+      "region": "frost",
+      "fortress": false,
+      "railway": false,
+      "hex": "plain"
+    },
+    {
+      "id": "T08",
+      "name": "Goldmeadow",
+      "x": 292,
+      "y": 228,
+      "terrain": "plain",
+      "region": "frost",
+      "fortress": false,
+      "railway": true,
+      "hex": "railway"
+    },
+    {
+      "id": "T09",
+      "name": "Millbrook",
+      "x": 432,
+      "y": 250,
+      "terrain": "forest",
+      "region": "heart",
+      "fortress": false,
+      "railway": false,
+      "hex": "forest"
+    },
+    {
+      "id": "T10",
+      "name": "Crossroads",
+      "x": 558,
+      "y": 232,
+      "terrain": "plain",
+      "region": "heart",
+      "fortress": false,
+      "railway": true,
+      "hex": "railway"
+    },
+    {
+      "id": "T11",
+      "name": "Oakhurst",
+      "x": 698,
+      "y": 245,
+      "terrain": "forest",
+      "region": "east",
+      "fortress": false,
+      "railway": false,
+      "hex": "forest"
+    },
+    {
+      "id": "T12",
+      "name": "Riverbend",
+      "x": 830,
+      "y": 238,
+      "terrain": "river",
+      "region": "east",
+      "fortress": false,
+      "railway": false,
+      "hex": "river"
+    },
+    {
+      "id": "T13",
+      "name": "Saltmarsh",
+      "x": 170,
+      "y": 355,
+      "terrain": "river",
+      "region": "south",
+      "fortress": false,
+      "railway": false,
+      "hex": "river"
+    },
+    {
+      "id": "T14",
+      "name": "Redcliff",
+      "x": 298,
+      "y": 342,
+      "terrain": "hill",
+      "region": "south",
+      "fortress": true,
+      "railway": false,
+      "hex": "fortress"
+    },
+    {
+      "id": "T15",
+      "name": "Thornwood",
+      "x": 425,
+      "y": 365,
+      "terrain": "forest",
+      "region": "river",
+      "fortress": false,
+      "railway": false,
+      "hex": "forest"
+    },
+    {
+      "id": "T16",
+      "name": "Highgate",
+      "x": 565,
+      "y": 350,
+      "terrain": "plain",
+      "region": "river",
+      "fortress": false,
+      "railway": true,
+      "hex": "railway"
+    },
+    {
+      "id": "T17",
+      "name": "Brightwater",
+      "x": 692,
+      "y": 362,
+      "terrain": "river",
+      "region": "sun",
+      "fortress": false,
+      "railway": false,
+      "hex": "river"
+    },
+    {
+      "id": "T18",
+      "name": "Dunemark",
+      "x": 822,
+      "y": 350,
+      "terrain": "plain",
+      "region": "sun",
+      "fortress": true,
+      "railway": false,
+      "hex": "fortress"
+    },
+    {
+      "id": "T19",
+      "name": "Emberfall",
+      "x": 160,
+      "y": 470,
+      "terrain": "hill",
+      "region": "south",
+      "fortress": false,
+      "railway": false,
+      "hex": "hill"
+    },
+    {
+      "id": "T20",
+      "name": "Southkeep",
+      "x": 305,
+      "y": 458,
+      "terrain": "plain",
+      "region": "south",
+      "fortress": true,
+      "railway": false,
+      "hex": "fortress"
+    },
+    {
+      "id": "T21",
+      "name": "Windmere",
+      "x": 435,
+      "y": 480,
+      "terrain": "plain",
+      "region": "river",
+      "fortress": false,
+      "railway": true,
+      "hex": "railway"
+    },
+    {
+      "id": "T22",
+      "name": "Sandreach",
+      "x": 560,
+      "y": 462,
+      "terrain": "plain",
+      "region": "river",
+      "fortress": false,
+      "railway": false,
+      "hex": "plain"
+    },
+    {
+      "id": "T23",
+      "name": "Tidewatch",
+      "x": 702,
+      "y": 476,
+      "terrain": "river",
+      "region": "sun",
+      "fortress": false,
+      "railway": false,
+      "hex": "river"
+    },
+    {
+      "id": "T24",
+      "name": "Farhold",
+      "x": 828,
+      "y": 468,
+      "terrain": "forest",
+      "region": "sun",
+      "fortress": false,
+      "railway": false,
+      "hex": "forest"
+    }
   ]
 }
