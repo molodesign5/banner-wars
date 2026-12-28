@@ -185,7 +185,6 @@ export const DEFAULT_SPRITE_MANIFEST = {
       <polygon points="0,-13 -25,18 25,18" fill="#2d5a27"/>
     </g>
     <text x="0" y="-56" text-anchor="middle" font-family="Georgia, serif" font-size="11" font-weight="bold" letter-spacing="1.5" fill="#e9f5e1">FOREST</text>
-    <circle cx="0" cy="54" r="18" fill="{{COLOR}}" stroke="#3c4a2e" stroke-width="2.5"/>
   </g>
   <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="none" stroke="{{COLOR}}" stroke-width="2.5" stroke-linejoin="round"/>
 </svg>`,
@@ -207,7 +206,6 @@ export const DEFAULT_SPRITE_MANIFEST = {
       <path d="M-11,28 V10 A11,11 0 0,1 11,10 V28 Z" fill="#3a291e"/>
     </g>
     <text x="0" y="-56" text-anchor="middle" font-family="Georgia, serif" font-size="11" font-weight="bold" letter-spacing="1.2" fill="#23262b">FORTRESS</text>
-    <circle cx="0" cy="54" r="18" fill="{{COLOR}}" stroke="#45484f" stroke-width="2.5"/>
   </g>
   <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="none" stroke="{{COLOR}}" stroke-width="2.5" stroke-linejoin="round"/>
 </svg>`,
@@ -227,7 +225,6 @@ export const DEFAULT_SPRITE_MANIFEST = {
     <path d="M-95,28 H95 V95 H-95 Z" fill="#8f4c27"/>
     <path d="M-18,-2 Q0,-12 18,-2" fill="none" stroke="#e6b081" stroke-width="2" stroke-linecap="round"/>
     <text x="0" y="-56" text-anchor="middle" font-family="Georgia, serif" font-size="11" font-weight="bold" letter-spacing="1.5" fill="#4f2912">HILL</text>
-    <circle cx="0" cy="54" r="18" fill="{{COLOR}}" stroke="#5e3a24" stroke-width="2.5"/>
   </g>
   <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="none" stroke="{{COLOR}}" stroke-width="2.5" stroke-linejoin="round"/>
 </svg>`,
@@ -268,7 +265,6 @@ export const DEFAULT_SPRITE_MANIFEST = {
     <line x1="-92" y1="15" x2="88" y2="-35" stroke="#3b4047" stroke-width="3.5"/>
     <line x1="-88" y1="29" x2="92" y2="-21" stroke="#3b4047" stroke-width="3.5"/>
     <text x="0" y="-56" text-anchor="middle" font-family="Georgia, serif" font-size="11" font-weight="bold" letter-spacing="1.2" fill="#3a3028">RAILWAY</text>
-    <circle cx="0" cy="54" r="18" fill="{{COLOR}}" stroke="#4a4038" stroke-width="2.5"/>
   </g>
   <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="none" stroke="{{COLOR}}" stroke-width="2.5" stroke-linejoin="round"/>
 </svg>`,
@@ -286,7 +282,6 @@ export const DEFAULT_SPRITE_MANIFEST = {
     <path d="M-92,-38 C-28,-38 -42,26 92,16" fill="none" stroke="#3b8ec2" stroke-width="32" stroke-linecap="round"/>
     <path d="M-78,-38 C-34,-38 -36,12 18,16 M34,18 C52,18 68,18 82,16" fill="none" stroke="#a7dcf7" stroke-width="3" stroke-linecap="round"/>
     <text x="0" y="-56" text-anchor="middle" font-family="Georgia, serif" font-size="11" font-weight="bold" letter-spacing="1.5" fill="#1e4057">RIVER</text>
-    <circle cx="0" cy="54" r="18" fill="{{COLOR}}" stroke="#2c536e" stroke-width="2.5"/>
   </g>
   <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="none" stroke="{{COLOR}}" stroke-width="2.5" stroke-linejoin="round"/>
 </svg>`,
