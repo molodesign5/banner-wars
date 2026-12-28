@@ -3,7 +3,7 @@
 // in, but Copy and Download give only what differs from the parent.
 
 import { checkPack } from '../shared/packs/validate.js';
-import { getPack, listPacks, merge } from '../shared/packs/index.js';
+import { getPack, listPacks, merge, registerPack } from '../shared/packs/index.js';
 import { diffPack } from '../shared/packs/diff.js';
 
 const TABS = ['units', 'combat', 'config', 'map'];
@@ -709,6 +709,8 @@ if (folderInput) folderInput.addEventListener('change', async (e) => {
   const problems = checkPack(raw);
   if (problems.length) { setStatus(`Invalid pack: ${problems.join(' ')}`, 'err'); e.target.value = ''; return; }
   loadedPacks.set(id, { files: rawFiles, raw });
+  try { registerPack(raw); } catch (e) { /* already registered */ }
+  window.dispatchEvent(new CustomEvent('pack-loaded', { detail: { id } }));
   if (![...$('#pack-select').options].some(o => o.value === id)) {
     const opt = document.createElement('option');
     opt.value = id; opt.textContent = raw.manifest.name;

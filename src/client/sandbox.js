@@ -14,6 +14,7 @@ import { mountOverlays } from './overlays.js';
 import { createSpriteStore, DEFAULT_SPRITE_MANIFEST  } from './sprites.js';
 import { createAudio } from './audio.js';
 import { PLAYER_COLORS } from '../shared/data.js';
+import { listPacks, getPack } from '../shared/packs/index.js';
 import './rulesEditor.js';
 import { applyAction, generateHexMap } from '../shared/rules.js';
 import { MapView } from './mapView.js';
@@ -53,6 +54,14 @@ for (const b of document.querySelectorAll('.tab')) {
 // Battle tab
 // ================================================================================================
 const COLORS = { A: '#d2473f', D: '#3d86d8' };
+let selectedPack = 'classic';
+function refreshPackSelect() {
+  const sel = document.getElementById('pack-select');
+  if (!sel) return;
+  sel.innerHTML = listPacks().map(p => `<option value="${p.id}" ${p.id === selectedPack ? 'selected' : ''}>${p.name}</option>`).join('');
+}
+refreshPackSelect();
+window.addEventListener('pack-loaded', refreshPackSelect);
 
 function readCfg() {
   const num = id => Math.max(0, Math.min(40, Number($(id).value) || 0));
@@ -60,6 +69,7 @@ function readCfg() {
     attacker: { i: num('#a-i'), c: num('#a-c'), a: num('#a-a') },
     defender: { i: num('#d-i'), c: num('#d-c'), a: num('#d-a') },
     terrain: $('#b-terrain').value, fortress: $('#b-fortress').checked,
+    pack: selectedPack,
     seed: Math.floor(Number($('#b-seed').value)) || 1,
     attHpMult: Number($('#b-atthp').value), defHpMult: Number($('#b-defhp').value),
   });
@@ -72,6 +82,7 @@ function writeCfg(c) {
   $('#b-terrain').value = c.terrain; $('#b-fortress').checked = c.fortress;
   $('#b-seed').value = c.seed;
   $('#b-atthp').value = String(c.attHpMult); $('#b-defhp').value = String(c.defHpMult);
+  if (c.pack) { selectedPack = c.pack; refreshPackSelect(); }
   syncJson();
 }
 
@@ -80,6 +91,8 @@ const syncJson = () => { $('#b-json').value = JSON.stringify(readCfg(), null, 2)
 const presetSel = $('#b-preset');
 presetSel.innerHTML = '<option value="">Custom</option>' + Object.keys(SCENARIOS).map(n => `<option>${esc(n)}</option>`).join('');
 presetSel.addEventListener('change', () => { if (presetSel.value) writeCfg(SCENARIOS[presetSel.value]); });
+const packSel = document.getElementById('pack-select');
+if (packSel) packSel.addEventListener('change', () => { selectedPack = packSel.value; });
 for (const el of document.querySelectorAll('#battleForm input, #battleForm select')) {
   if (el !== presetSel) el.addEventListener('change', () => { presetSel.value = ''; syncJson(); });
 }
