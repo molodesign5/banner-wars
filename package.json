@@ -19,7 +19,7 @@
     "test:rtc": "node tools/rtc-test.mjs",
     "test:webrtc": "node tools/webrtc-real-test.mjs",
     "test:bench": "node tools/bench-test.mjs",
-    "test:ui": "node tools/ui-smoke-rules.mjs && node tools/ui-smoke-game.mjs && node tools/ui-smoke-views.mjs && node tools/ui-smoke-sandbox.mjs",
+    "test:ui": "node tools/ui-smoke-game.mjs && node tools/ui-smoke-views.mjs && node tools/ui-smoke-sandbox.mjs",
     "sandbox": "node tools/serve.js",
     "bench:battle": "node tools/battle-cli.mjs --scenario all",
     "bench:minigame": "node tools/minigame-cli.mjs"

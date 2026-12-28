@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-105 -105 210 210" width="210" height="210">
+  <defs>
+    <clipPath id="hex-river">
+      <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46"/>
+    </clipPath>
+  </defs>
+  <polygon points="0,-100 86.6,-50 86.6,50 0,100 -86.6,50 -86.6,-50" fill="#d9c69e" stroke="#2c536e" stroke-width="4" stroke-linejoin="round"/>
+  <g clip-path="url(#hex-river)">
+    <rect x="-95" y="-95" width="190" height="190" fill="#8fc272"/>
+    <path d="M-92,-38 C-28,-38 -42,26 92,16" fill="none" stroke="#e6d2a2" stroke-width="42" stroke-linecap="round"/>
+    <path d="M-92,-38 C-28,-38 -42,26 92,16" fill="none" stroke="#3b8ec2" stroke-width="32" stroke-linecap="round"/>
+    <path d="M-78,-38 C-34,-38 -36,12 18,16 M34,18 C52,18 68,18 82,16" fill="none" stroke="#a7dcf7" stroke-width="3" stroke-linecap="round"/>
+    <text x="0" y="-56" text-anchor="middle" font-family="Georgia, serif" font-size="11" font-weight="bold" letter-spacing="1.5" fill="#1e4057">RIVER</text>
+  </g>
+  <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="none" stroke="{{COLOR}}" stroke-width="2.5" stroke-linejoin="round"/>
+</svg>

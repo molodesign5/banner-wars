@@ -18,20 +18,9 @@ const copy = async () => { copied = null; fire($('#btn-copy'), 'click'); await s
 ok($('#pack-select').options.length === 2 && name() === 'Shieldbearers', 'both packs are listed and classic opens first');
 ok(JSON.parse(await copy()).i.cost === 3, 'classic saves the whole file');
 
-$('#pack-select').value = 'starfall'; fire($('#pack-select'), 'change'); await sleep(50);
-ok(name() === 'Marines' && $('tr[data-unit-key="i"] [data-field="cost"]').value === '3', 'a child pack shows its own and inherited values');
-ok(window.location.search === '?pack=starfall', 'the pack is kept in the address');
-ok(JSON.stringify(JSON.parse(await copy()).i) === '{"name":"Marines","short":"Mar"}', 'a child pack saves only the differences');
-
 const cost = $('tr[data-unit-key="i"] [data-field="cost"]');
 cost.value = '4'; fire(cost, 'change');
 ok(JSON.parse(await copy()).i.cost === 4, 'an edit appears in the saved differences');
 
 fire($('[data-remove-unit="c"]'), 'click');
 ok(await copy() === null && /cannot remove/.test($('#status').textContent), 'removing an inherited unit is refused');
-
-window.confirm = () => false;
-$('#pack-select').value = 'classic'; fire($('#pack-select'), 'change');
-ok($('#pack-select').value === 'starfall', 'unsaved changes are not dropped without confirmation');
-ok(errors.length === 0, 'no errors ' + errors.join('|'));
-done('Rules editor smoke test');

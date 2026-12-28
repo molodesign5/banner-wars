@@ -7,13 +7,14 @@ import { BattleView } from './battleView.js';
 import { playMinigame } from './minigameView.js';
 import { mountOverlays } from './overlays.js';
 import { NEUTRAL_COLOR } from '../shared/data.js';
-import { createSpriteStore } from './sprites.js';
+import { createSpriteStore, DEFAULT_SPRITE_MANIFEST } from './sprites.js';
 import { createAudio } from './audio.js';
 import { TERRAIN_LABELS } from '../shared/data.js';
 import { createHome } from './home.js';
 import { initPwa } from './pwa.js';
 
-export const sprites = createSpriteStore();
+import { rulesFor } from '../shared/packs/index.js';
+export const sprites = createSpriteStore({ ...DEFAULT_SPRITE_MANIFEST, ...(rulesFor().sprites || {}) });
 export const audio = createAudio();
 audio.bindUnlockListeners(window);
 sprites.preload();

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-105 -105 210 210" width="210" height="210">
+  <defs>
+    <clipPath id="hex-plain">
+      <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46"/>
+    </clipPath>
+  </defs>
+  <polygon points="0,-100 86.6,-50 86.6,50 0,100 -86.6,50 -86.6,-50" fill="#d9c69e" stroke="#5c4a32" stroke-width="4" stroke-linejoin="round"/>
+  <g clip-path="url(#hex-plain)">
+    <rect x="-95" y="-95" width="190" height="190" fill="#c7d66d"/>
+    <path d="M-95,10 Q-40,-15 15,8 T95,-5 L95,95 L-95,95 Z" fill="#b4c855"/>
+    <path d="M-95,42 Q-30,24 30,44 T95,35 L95,95 L-95,95 Z" fill="#9fb542"/>
+    <g stroke="#7d912b" stroke-width="2.5" stroke-linecap="round" fill="none">
+      <path d="M-48,-18 q-3,-9 -8,-12 M-48,-18 q3,-10 7,-13 M-48,-18 v-14"/>
+      <path d="M36,-24 q-3,-9 -8,-12 M36,-24 q3,-10 7,-13 M36,-24 v-14"/>
+      <path d="M-22,22 q-3,-8 -7,-11 M-22,22 q3,-9 6,-12"/>
+      <path d="M44,18 q-3,-8 -7,-11 M44,18 q3,-9 6,-12"/>
+    </g>
+    <text x="0" y="-56" text-anchor="middle" font-family="Georgia, serif" font-size="11" font-weight="bold" letter-spacing="1.5" fill="#475417">PLAIN</text>
+  </g>
+  <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="none" stroke="{{COLOR}}" stroke-width="2.5" stroke-linejoin="round"/>
+</svg>

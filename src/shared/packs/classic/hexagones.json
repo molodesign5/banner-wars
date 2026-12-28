@@ -1,0 +1,90 @@
+{
+  "plain": {
+    "name": "Plain",
+    "terrain": "plain",
+    "fortress": false,
+    "railway": false,
+    "sprite": "hexPlain",
+    "income": 1
+  },
+  "forest": {
+    "name": "Forest",
+    "terrain": "forest",
+    "fortress": false,
+    "railway": false,
+    "sprite": "hexForest",
+    "income": 1
+  },
+  "hill": {
+    "name": "Hill",
+    "terrain": "hill",
+    "fortress": false,
+    "railway": false,
+    "sprite": "hexHill",
+    "income": 2
+  },
+  "river": {
+    "name": "River",
+    "terrain": "river",
+    "fortress": false,
+    "railway": false,
+    "sprite": "hexRiver",
+    "income": 1
+  },
+  "fortress": {
+    "name": "Fortress",
+    "terrain": "plain",
+    "fortress": true,
+    "railway": false,
+    "sprite": "hexFortress",
+    "income": 1
+  },
+  "railway": {
+    "name": "Railway",
+    "terrain": "plain",
+    "fortress": false,
+    "railway": true,
+    "sprite": "hexRailway",
+    "income": 1
+  },
+  "hexTile": {
+    "name": "Hex Tile",
+    "terrain": "plain",
+    "fortress": false,
+    "railway": false,
+    "sprite": "hexTile",
+    "income": 1
+  },
+  "hexRingSelect": {
+    "name": "Hex Ring Select",
+    "terrain": "plain",
+    "fortress": false,
+    "railway": false,
+    "sprite": "hexRingSelect",
+    "income": 1
+  },
+  "hexRingAttack": {
+    "name": "Hex Ring Attack",
+    "terrain": "plain",
+    "fortress": false,
+    "railway": false,
+    "sprite": "hexRingAttack",
+    "income": 1
+  },
+  "hexRingMove": {
+    "name": "Hex Ring Move",
+    "terrain": "plain",
+    "fortress": false,
+    "railway": false,
+    "sprite": "hexRingMove",
+    "income": 1
+  },
+  "compassRose": {
+    "name": "Compass Rose",
+    "terrain": "plain",
+    "fortress": false,
+    "railway": false,
+    "sprite": "compassRose",
+    "income": 1
+  }
+}

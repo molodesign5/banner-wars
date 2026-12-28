@@ -272,7 +272,8 @@ export class MapView {
     };
 
     // 1. Upright edge-to-edge hex plate
-    drawBox(ctx, 'hexTile', x - HEX_BOX / 2, y - HEX_BOX / 2, HEX_BOX, HEX_BOX, this.sprites, fallbackHex, hexTint);
+    const hexSpriteKey = t.hexSprite || 'hexTile';
+    drawBox(ctx, hexSpriteKey, x - HEX_BOX / 2, y - HEX_BOX / 2, HEX_BOX, HEX_BOX, this.sprites, fallbackHex, hexTint);
 
     if (t.id === ui.selected) {
       drawBox(ctx, 'hexRingSelect', x - HEX_BOX / 2, y - HEX_BOX / 2, HEX_BOX, HEX_BOX, this.sprites, () => {});
@@ -289,60 +290,7 @@ export class MapView {
     ctx.translate(-x, -y);
     ctx.lineJoin = 'round';
 
-    const terrainKey = MAP_TERRAIN_SPRITE[t.terrain];
-    if (terrainKey) {
-      drawTile(ctx, terrainKey, x - 44, y + 10, 22, this.sprites, (c) => {
-        c.fillStyle = 'rgba(20,30,20,0.35)';
-        c.strokeStyle = 'rgba(20,30,20,0.35)';
-        c.lineWidth = 2;
-        if (t.terrain === 'forest') {
-          for (const dx of [-40, -32, -24]) {
-            c.beginPath();
-            c.moveTo(x + dx, y + 26);
-            c.lineTo(x + dx + 5, y + 14);
-            c.lineTo(x + dx + 10, y + 26);
-            c.closePath();
-            c.fill();
-          }
-        } else if (t.terrain === 'hill') {
-          c.beginPath(); c.arc(x - 36, y + 26, 9, Math.PI, 0); c.stroke();
-          c.beginPath(); c.arc(x - 24, y + 26, 7, Math.PI, 0); c.stroke();
-        } else if (t.terrain === 'river') {
-          for (const dy of [16, 23]) {
-            c.beginPath();
-            c.moveTo(x - 44, y + dy);
-            c.quadraticCurveTo(x - 38, y + dy - 5, x - 32, y + dy);
-            c.quadraticCurveTo(x - 26, y + dy + 5, x - 20, y + dy);
-            c.stroke();
-          }
-        }
-      });
-    }
-
-    if (t.fortress) {
-      drawTile(ctx, 'fortress', x + 23, y + 9, 18, this.sprites, (c) => {
-        c.fillStyle = 'rgba(25,25,35,0.6)';
-        c.fillRect(x + 24, y + 14, 16, 12);
-        for (const dx of [24, 30, 36]) c.fillRect(x + dx, y + 10, 4, 5);
-      });
-    }
-
-    if (t.railway) {
-      drawBox(ctx, 'caravan', x - 14, y + 23, 28, 28, this.sprites, (c) => {
-        c.strokeStyle = 'rgba(25,25,35,0.55)';
-        c.lineWidth = 1.5;
-        c.beginPath();
-        c.moveTo(x - 20, y + 33); c.lineTo(x + 20, y + 33);
-        c.moveTo(x - 20, y + 37); c.lineTo(x + 20, y + 37);
-        c.stroke();
-        c.setLineDash([2, 5]);
-        c.lineWidth = 5;
-        c.beginPath();
-        c.moveTo(x - 20, y + 35); c.lineTo(x + 20, y + 35);
-        c.stroke();
-        c.setLineDash([]);
-      });
-    }
+    // Terrain/fortress/railway are now rendered by the hexagon sprite itself.
     ctx.restore();
 
     // 3. Upright name label, unit count badge, and movable dot

@@ -9,11 +9,8 @@ import config from './classic/config.json' with { type: 'json' };
 import map from './classic/map.json' with { type: 'json' };
 import terrain from './classic/terrain.json' with { type: 'json' };
 import tiles from './classic/tiles.json' with { type: 'json' };
-import starfall from './starfall/manifest.json' with { type: 'json' };
-import starfallUnits from './starfall/units.json' with { type: 'json' };
-import starfallCombat from './starfall/combat.json' with { type: 'json' };
-import starfallConfig from './starfall/config.json' with { type: 'json' };
-import starfallMap from './starfall/map.json' with { type: 'json' };
+import sprites from './classic/sprites.json' with { type: 'json' };
+import hexagones from './classic/hexagones.json' with { type: 'json' };
 import { digest } from '../hash.js';
 import { checkPack } from './validate.js';
 
@@ -27,6 +24,21 @@ export const merge = (base, over) => {
   for (const [k, v] of Object.entries(over)) out[k] = merge(base[k], v);
   return out;
 };
+
+function buildSprites(raw) {
+  const out = {};
+  // Unit sprites: linked to unit keys
+  for (const [key, u] of Object.entries(raw.units || {})) {
+    if (u.sprite) out[key] = u.sprite;
+    if (u.spriteAtk) out[key + '_atk'] = u.spriteAtk;
+    if (u.spriteDef) out[key + '_def'] = u.spriteDef;
+  }
+  // Terrain tile sprites
+  for (const [key, t] of Object.entries(raw.terrain?.tiles || {})) {
+    if (t.sprite) out[key] = t.sprite;
+  }
+  return out;
+}
 
 /** raw = { manifest, units, combat, config, map, terrain, tiles } */
 export function registerPack(input) {
@@ -57,16 +69,24 @@ export function registerPack(input) {
     colors: raw.config.playerColors,
     terrain: raw.terrain,
     tiles: raw.tiles,
-    territories,
-    tb: Object.fromEntries(territories.map(t => [t.id, t])),
+    sprites: buildSprites(raw),
+    hexagones: raw.hexagones || {},
+    territories: territories.map(t => {
+      const hex = t.hex ? raw.hexagones?.[t.hex] : null;
+      return hex ? { ...t, terrain: hex.terrain ?? t.terrain, fortress: hex.fortress ?? t.fortress, railway: hex.railway ?? t.railway, income: hex.income ?? t.income, hexSprite: hex.sprite } : t;
+    }),
+    tb: Object.fromEntries(territories.map(t => {
+      const hex = t.hex ? raw.hexagones?.[t.hex] : null;
+      const resolved = hex ? { ...t, terrain: hex.terrain ?? t.terrain, fortress: hex.fortress ?? t.fortress, railway: hex.railway ?? t.railway, income: hex.income ?? t.income, hexSprite: hex.sprite } : t;
+      return [t.id, resolved];
+    })),
     regions: raw.map.regions.map(r => ({ ...r, territories: territories.filter(t => t.region === r.id).map(t => t.id) })),
   });
   packs.set(pack.id, pack);
   return pack;
 }
 
-registerPack({ manifest, units, combat, config, map, terrain, tiles });
-registerPack({ manifest: starfall, units: starfallUnits, combat: starfallCombat, config: starfallConfig, map: starfallMap });
+registerPack({ manifest, units, combat, config, map, terrain, tiles, sprites, hexagones });
 
 export const listPacks = () => [...packs.values()].map(({ id, name }) => ({ id, name }));
 
