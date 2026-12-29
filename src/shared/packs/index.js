@@ -66,6 +66,7 @@ export function registerPack(data, rules) {
   const order = (raw.config.casualtyOrder || []).filter(k => unitKeys.includes(k));
   const pack = Object.freeze({
     raw,
+    data: raw,
     id: raw.manifest.id,
     version: raw.manifest.version,
     name: raw.manifest.name,
@@ -113,6 +114,7 @@ export function getPack(id = DEFAULT_PACK) {
 
 /** The pack used by a state, a battle or a config. Anything without one uses the base rules. */
 export const rulesFor = x => getPack(x?.settings?.pack?.id ?? x?.pack?.id ?? x?.pack ?? DEFAULT_PACK);
+export const packFor = rulesFor;
 
 export function packRef(id) {
   const { hash, version, id: packId } = getPack(id?.id ?? id ?? DEFAULT_PACK);

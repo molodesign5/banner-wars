@@ -4,6 +4,7 @@
 import { createIdentity } from '../shared/crypto.js';
 import { cleanName } from '../shared/protocol.js';
 import { createApi } from './net/api.js';
+import { listPacks } from '../shared/packs/index.js';
 import { joinRoom, RelayClientTransport, RelayHostHub } from './net/relay.js';
 import { FallbackClientTransport } from './net/fallback.js';
 import { HostSession } from './net/host-session.js';
@@ -135,13 +136,14 @@ export function createHome({ onLocal, onOnlineGame, onRules, toast }) {
   async function host() {
     const players = Number($('#netPlayers').value), ai = Number($('#netAi').value);
     const humans = players - ai, isPublic = $('#netPublic').checked;
-    const battleMode = $('#netBattle').value, mapMode = $('#netMap').value;
+    const battleMode = $('#netBattle').value, mapMode = $('#netMap').value, pack = $('#netPack').value;
     const code = await api.createRoom(humans);
     const session = new HostSession({
       identity, name: myName(),
       config: {
         battleMode, mapMode,
         players: Array.from({ length: players }, (_, i) => ({ name: i < humans ? `Player ${i + 1}` : `Computer ${i - humans + 1}`, ai: i >= humans })),
+        pack,
       },
     });
     const opts = await rtcOptions();
@@ -215,6 +217,14 @@ export function createHome({ onLocal, onOnlineGame, onRules, toast }) {
   }
 
   // ---- wiring -----------------------------------------------------------------------------
+  const fillPack = () => {
+    const sel = $('#netPack');
+    if (!sel) return;
+    const prev = sel.value;
+    sel.innerHTML = listPacks().map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+    if (prev && [...sel.options].some(o => o.value === prev)) sel.value = prev;
+  };
+  fillPack();
   const fillAi = () => {
     const max = Number($('#netPlayers').value) - 2, was = Number($('#netAi').value) || 0;
     $('#netAi').innerHTML = Array.from({ length: max + 1 }, (_, i) => `<option ${i === Math.min(was, max) ? 'selected' : ''}>${i}</option>`).join('');
