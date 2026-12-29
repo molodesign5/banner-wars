@@ -2,6 +2,7 @@
 
 import { ops as baseEventOps } from './base/rules/events.js';
 import baseUnits from './base/units.json' with { type: 'json' };
+import { checkBonuses } from '../bonuses.js';
 
 export const TRAITS = [...new Set(Object.values(baseUnits).flatMap(u => u.traits || []))];
 export const EVENT_OPS = Object.keys(baseEventOps);
@@ -11,7 +12,7 @@ export const EVENT_OPS = Object.keys(baseEventOps);
  * @param {any} [rules]
  * @returns {string[]}
  */
-export function checkPack({ units = {}, config = {}, map = {}, terrain = {}, tiles = {} }, rules = null) {
+export function checkPack({ units = {}, combat = {}, config = {}, map = {}, terrain = {}, tiles = {} }, rules = null) {
   const errors = [];
   const allowedTraits = new Set([...TRAITS, ...(config.traits || [])]);
   const eventOps = Object.keys(rules?.events?.ops || baseEventOps);
@@ -59,5 +60,6 @@ export function checkPack({ units = {}, config = {}, map = {}, terrain = {}, til
   for (const t of map.territories || []) if (!regions.has(t.region)) errors.push(`Territory ${t.id}: unknown region.`);
   if (!terrain.tiles?.p || !terrain.mix?.plain) errors.push('Terrain needs a "p" tile and a "plain" mix.');
   if (!tiles.pool?.length || !tiles.capital) errors.push('Tiles need a capital and a pool.');
+  errors.push(...checkBonuses(units, combat, allowedTraits));
   return errors;
 }

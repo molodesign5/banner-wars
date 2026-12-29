@@ -1,0 +1,4 @@
+{
+  "damageTypes": { "arcane": { "ignores": ["fortress", "defenderTile"] } },
+  "bonuses": { "wildMagic": { "label": "Wild magic", "when": { "attackerTrait": "caster", "attackerTile": "f" }, "mult": 1.2 } }
+}

@@ -1,0 +1,6 @@
+{
+  "m": { "name": "Magi", "short": "Mag", "cost": 7, "atk": 5, "hp": 7, "move": 2, "range": 2,
+         "traits": ["caster"], "damage": { "arcane": 0.8, "physical": 0.2 } },
+  "k": { "name": "Ironclads", "short": "Irn", "cost": 8, "atk": 4, "hp": 14, "move": 1, "range": 1,
+         "traits": ["armored"], "resist": { "physical": 0.5, "arcane": 1.5 } }
+}
