@@ -1,17 +1,14 @@
 // Action dispatch and handlers for recruiting, moving, attacking, combat, and tile placement.
 
 import { rulesFor, hasTrait } from '../packs/index.js';
-import * as movement from '../packs/base/rules/movement.js';
 import { applyPlaceTile } from '../tiles.js';
 import { createCombatFlow } from '../combatFlow.js';
 import {
   cleanUnits, fmtUnits, log, meta, movable, neighborsOf, pn, tn, total, unitCost, territoryTraits,
 } from './helpers.js';
-import { controllerOf, checkWin, nextTurn } from '../packs/base/rules/turn.js';
 
 const { advanceAttack, doMinigame, doBattle } = createCombatFlow({
   log,
-  checkWin,
   meta,
   formatUnits: fmtUnits,
 });
@@ -31,7 +28,7 @@ function handle(st, a) {
     if (a.type !== 'BATTLE_RESULT_CLOSE' || ![st.battle.attackerId, st.battle.defenderId].includes(a.by)) {
       return 'It is not your turn.';
     }
-  } else if (a.by !== controllerOf(st)) {
+  } else if (a.by !== rulesFor(st).rules.turn.controllerOf(st)) {
     return 'It is not your turn.';
   }
 
@@ -42,7 +39,7 @@ function handle(st, a) {
     case 'END_TURN':
       if (st.phase !== 'main') return 'Finish the current action first.';
       log(st, `${st.players[st.current].name} ends their turn.`);
-      nextTurn(st);
+      rulesFor(st).rules.turn.nextTurn(st, rulesFor(st));
       st.tilePlacedThisTurn = false;
       return null;
     case 'MINIGAME_RESULT': return doMinigame(st, a, false);
@@ -111,6 +108,7 @@ function doMove(st, a, isAttack) {
   const T = st.territories[a.to];
   if (!F || !T) return 'Unknown territory.';
   if (F.owner !== me) return 'The source territory is not yours.';
+  const movement = rulesFor(st).rules.movement;
   const mErr = movement.checkMove({ st, adjacent: neighborsOf(st, a.from).includes(String(a.to)) });
   if (mErr) return mErr;
   if (isAttack && T.owner === me) return 'You cannot attack your own territory.';

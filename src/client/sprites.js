@@ -430,6 +430,13 @@ export function createSpriteStore(manifest = DEFAULT_SPRITE_MANIFEST) {
     }
   }
 
+  function setManifest(next = DEFAULT_SPRITE_MANIFEST) {
+    templates.clear();
+    for (const [key, value] of Object.entries(next)) templates.set(key, value);
+    clearTintCache();
+    notify('*', null);
+  }
+
   function clearTintCache() {
     rasterCache.clear();
     pending.clear();
@@ -451,5 +458,5 @@ export function createSpriteStore(manifest = DEFAULT_SPRITE_MANIFEST) {
     }
   }
 
-  return { preload, getTinted, drawOrFallback, register, loadOverrides, subscribe, clearTintCache };
+  return { preload, getTinted, drawOrFallback, register, setManifest, loadOverrides, subscribe, clearTintCache };
 }

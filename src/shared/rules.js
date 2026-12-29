@@ -8,5 +8,12 @@ export { peekTileTemplate, generateHexMap } from './tiles.js';
 export { drawPool } from './tiles.js';
 export { rollEvent } from './events.js';
 export { NEUTRAL, total, movable, fmtUnits, unitCost, neighborsOf, territoryTraits } from './rules/helpers.js';
-export { createGame, controllerOf, computeIncome } from './packs/base/rules/turn.js';
+import { rulesFor } from './packs/index.js';
+
+export const createGame = config => {
+  const R = rulesFor(config?.pack);
+  return R.rules.turn.createGame(config, R);
+};
+export const controllerOf = st => rulesFor(st).rules.turn.controllerOf(st);
+export const computeIncome = (st, pid) => rulesFor(st).rules.turn.computeIncome(st, pid, rulesFor(st));
 export { applyAction } from './rules/actions.js';

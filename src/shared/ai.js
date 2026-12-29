@@ -41,6 +41,26 @@ export function nextAiAction(st) {
   const owned = territoryIds(st).filter(id => st.territories[id].owner === me);
   if (!owned.length) return { type: 'END_TURN', by };
 
+  // Build the highest-priority affordable structure on a threatened territory.
+  const buildingRules = R.rules?.buildings;
+  const buildingDefs = R.buildings || {};
+  if (buildingRules?.canBuild && Object.keys(buildingDefs).length) {
+    let choice = null;
+    for (const id of owned) {
+      const territory = { ...st.territories[id], ...R.tb[id] };
+      const threat = enemyAdj(st, id, me);
+      for (const [building, def] of Object.entries(buildingDefs)) {
+        if (!(def.aiPriority > 0) || buildingRules.canBuild({
+          st, player: p, territory, buildingId: building, defs: buildingDefs,
+          slotLimit: buildingRules.slotLimit,
+        })) continue;
+        const score = def.aiPriority + Math.min(3, threat / 4);
+        if (!choice || score > choice.score) choice = { id, building, score };
+      }
+    }
+    if (choice) return { type: 'BUILD', by, territory: choice.id, building: choice.building };
+  }
+
   // 1. Recruit on the most threatened border territory.
   if (p.gold >= unitCost(st, basic)) {
     let target = owned[0], bestThreat = -Infinity;

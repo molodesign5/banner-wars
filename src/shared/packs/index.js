@@ -66,12 +66,17 @@ export function registerPack(data, rules) {
   }
   const parent = data?.manifest?.extends;
   if (parent && !packs.has(parent)) throw new Error(`Unknown parent pack "${parent}".`);
-  const parentRaw = parent ? packs.get(parent).raw : null;
+  const parentPack = parent ? packs.get(parent) : null;
+  const parentRaw = parentPack?.raw ?? null;
   const parentRules = parent ? (rulesMap.get(parent) ?? {}) : {};
   const mergedRules = rules ? { ...parentRules, ...rules } : parentRules;
   const raw = structuredClone(parent ? merge(parentRaw, data) : data);
-  const errors = checkPack(raw);
+  const errors = checkPack(raw, mergedRules);
   if (errors.length) throw new Error(`Pack "${raw.manifest.id}": ${errors.join(' ')}`);
+  const rulesVersionChain = [
+    ...(parentPack?.rulesVersionChain ?? []),
+    { id: raw.manifest.id, rulesVersion: raw.manifest.rulesVersion ?? 1 },
+  ];
 
   const unitKeys = Object.keys(raw.units);
   const territories = raw.map.territories;
@@ -82,7 +87,8 @@ export function registerPack(data, rules) {
     id: raw.manifest.id,
     version: raw.manifest.version,
     name: raw.manifest.name,
-    hash: digest({ data: raw, rulesVersion: raw.manifest?.rulesVersion }),
+    rulesVersionChain,
+    hash: digest({ data: raw, rulesVersionChain }),
     units: raw.units,
     unitKeys,
     roles: Object.fromEntries(unitKeys.filter(k => raw.units[k].role).map(k => [raw.units[k].role, k])),
@@ -137,7 +143,7 @@ export function getPack(id = DEFAULT_PACK) {
  * @param {any} [x]
  * @returns {any}
  */
-export const rulesFor = x => getPack(x?.settings?.pack?.id ?? x?.pack?.id ?? x?.pack ?? DEFAULT_PACK);
+export const rulesFor = x => getPack(typeof x === 'string' ? x : (x?.settings?.pack?.id ?? x?.pack?.id ?? x?.pack ?? DEFAULT_PACK));
 /** @type {typeof rulesFor} */
 export const packFor = rulesFor;
 

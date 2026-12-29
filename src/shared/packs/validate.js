@@ -8,10 +8,30 @@ export const EVENT_OPS = Object.keys(baseEventOps);
 
 /**
  * @param {{ units?: any, config?: any, map?: any, terrain?: any, tiles?: any }} raw
+ * @param {any} [rules]
  * @returns {string[]}
  */
-export function checkPack({ units = {}, config = {}, map = {}, terrain = {}, tiles = {} }) {
+export function checkPack({ units = {}, config = {}, map = {}, terrain = {}, tiles = {} }, rules = null) {
   const errors = [];
+  const allowedTraits = new Set([...TRAITS, ...(config.traits || [])]);
+  const eventOps = Object.keys(rules?.events?.ops || baseEventOps);
+  if (rules) {
+    const requiredFns = [
+      ['turn.createGame', rules.turn?.createGame],
+      ['turn.controllerOf', rules.turn?.controllerOf],
+      ['turn.checkWin', rules.turn?.checkWin],
+      ['turn.nextTurn', rules.turn?.nextTurn],
+      ['movement.checkMove', rules.movement?.checkMove],
+      ['buildings.canBuild', rules.buildings?.canBuild],
+      ['buildings.onCapture', rules.buildings?.onCapture],
+    ];
+    for (const [name, fn] of requiredFns) if (typeof fn !== 'function') errors.push(`Rules need function "${name}".`);
+    if (!Array.isArray(rules.battle?.damageModifiers)) errors.push('Rules need a battle.damageModifiers array.');
+    else for (const modifier of rules.battle.damageModifiers) {
+      if (!modifier?.id || typeof modifier.apply !== 'function') errors.push('Every battle damage modifier needs an id and apply function.');
+    }
+    if (!rules.battle?.abilities || typeof rules.battle.abilities !== 'object') errors.push('Rules need a battle.abilities object.');
+  }
   const keys = Object.keys(units);
   if (!keys.length || keys.length > 12) errors.push('A pack needs 1 to 12 units.');
   const roles = new Set(), starts = new Set();
@@ -20,7 +40,7 @@ export function checkPack({ units = {}, config = {}, map = {}, terrain = {}, til
     if (!/^[a-z][a-z0-9_]*$/i.test(k) || k in {}) errors.push(`Bad unit key "${k}".`);
     if (!u.name || !u.short) errors.push(`Unit ${k} needs a name and a short name.`);
     for (const f of ['cost', 'atk', 'hp', 'move', 'range']) if (!(u[f] > 0)) errors.push(`Unit ${k}: ${f} must be above 0.`);
-    for (const t of u.traits || []) if (!TRAITS.includes(t)) errors.push(`Unit ${k}: unknown trait "${t}".`);
+    for (const t of u.traits || []) if (!allowedTraits.has(t)) errors.push(`Unit ${k}: unknown trait "${t}".`);
     if (u.role) { if (roles.has(u.role)) errors.push(`Two units have the role "${u.role}".`); roles.add(u.role); }
     for (const [side, [x, y]] of Object.entries(u.start || {})) {
       const inColumns = side === 'A' ? x === 0 || x === 1 : x === 6 || x === 7;
@@ -30,7 +50,7 @@ export function checkPack({ units = {}, config = {}, map = {}, terrain = {}, til
   }
   if (!roles.has('basic')) errors.push('One unit needs the role "basic".');
   for (const e of config.events || []) {
-    if (!EVENT_OPS.includes(e.effect?.op)) errors.push(`Event ${e.id}: unknown effect.`);
+    if (!eventOps.includes(e.effect?.op)) errors.push(`Event ${e.id}: unknown effect.`);
     if (!e.text) errors.push(`Event ${e.id} has no text.`);
     if (!(e.weight >= 0)) errors.push(`Event ${e.id}: bad weight.`);
   }

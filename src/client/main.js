@@ -1,25 +1,31 @@
 import { createGame, controllerOf, total, movable, fmtUnits, unitCost, computeIncome, neighborsOf as sharedNeighbors } from '../shared/rules.js';
 import { nextAiAction } from '../shared/ai.js';
-import { TB, REGION_BY_ID, UNITS, UNIT_KEYS, PLAYER_COLORS, TERRITORIES } from '../shared/data.js';
 import { LocalSession } from './session.js';
 import { MapView } from './mapView.js';
 import { BattleView } from './battleView.js';
 import { playMinigame } from './minigameView.js';
 import { mountOverlays } from './overlays.js';
-import { NEUTRAL_COLOR } from '../shared/data.js';
 import { createSpriteStore, DEFAULT_SPRITE_MANIFEST } from './sprites.js';
 import { createAudio } from './audio.js';
-import { TERRAIN_LABELS } from '../shared/data.js';
 import { createHome } from './home.js';
 import { initPwa } from './pwa.js';
 
-import { rulesFor, listPacks, packFor } from '../shared/packs/index.js';
+import { rulesFor, listPacks } from '../shared/packs/index.js';
+let activePack = rulesFor();
+let UNITS = activePack.units;
+let UNIT_KEYS = activePack.unitKeys;
+let PLAYER_COLORS = activePack.colors;
+let TERRITORIES = activePack.territories;
+let REGION_BY_ID = Object.fromEntries(activePack.regions.map(r => [r.id, r]));
+let TERRAIN_LABELS = activePack.config.terrainLabels || {};
+let NEUTRAL_COLOR = activePack.config.neutralColor;
 export const sprites = createSpriteStore({ ...DEFAULT_SPRITE_MANIFEST, ...(rulesFor().sprites || {}) });
+let spritePackId = null;
 export const audio = createAudio();
 audio.bindUnlockListeners(window);
 sprites.preload();
 
-const tileMeta = (st, id) => (st?.territories?.[id]?.name ? st.territories[id] : TB[id]);
+const tileMeta = (st, id) => (st?.territories?.[id]?.name ? st.territories[id] : rulesFor(st).tb[id]);
 const neighborsOf = (st, id) => sharedNeighbors(st, id);
 let pendingRot = 0;
 
@@ -296,11 +302,12 @@ function onMapHover(id, ev, slot = null, action = null) {
   const t = tileMeta(st, id);
   const s = st.territories[id];
   const owner = s.owner >= 0 ? st.players[s.owner].name : 'Neutral';
-  const terrainName = TERRAIN_LABELS[t.terrain] ?? t.terrain;
-  const fortLabel = t.fortress ? `, ${TERRAIN_LABELS.fortress}` : '';
-  const roadLabel = t.railway ? `, ${TERRAIN_LABELS.railway}` : '';
+  const labels = rulesFor(st).config.terrainLabels || {};
+  const terrainName = labels[t.terrain] ?? t.terrain;
+  const fortLabel = t.fortress ? `, ${labels.fortress || 'fortress'}` : '';
+  const roadLabel = t.railway ? `, ${labels.railway || 'railway'}` : '';
 
-  tip.innerHTML = `<b>${esc(t.name)}</b><br>${esc(owner)} \u2022 ${esc(fmtUnits(s.units))}<br><span class="muted">${esc(terrainName)}, income ${t.income}${fortLabel}${roadLabel}</span>`;
+  tip.innerHTML = `<b>${esc(t.name)}</b><br>${esc(owner)} \u2022 ${esc(fmtUnits(s.units, rulesFor(st)))}<br><span class="muted">${esc(terrainName)}, income ${t.income}${fortLabel}${roadLabel}</span>`;
   tip.hidden = false;
   tip.style.left = Math.min(window.innerWidth - 250, ev.clientX + 16) + 'px';
   tip.style.top = (ev.clientY + 16) + 'px';
@@ -369,17 +376,17 @@ function renderTurn(st) {
   if (st.modifiers.storm) chips.push('<span class="chip warn">Storm: no cavalry</span>');
   if (st.modifiers.discount) chips.push(`<span class="chip warn">Merchant: recruits \u2212${st.modifiers.discount}</span>`);
   for (const [rid, d] of Object.entries(st.modifiers.incomeDelta)) {
-    if (d) chips.push(`<span class="chip warn">${esc(REGION_BY_ID[rid].name)} income ${d > 0 ? '+' : '\u2212'}${Math.abs(d)}</span>`);
+    if (d) chips.push(`<span class="chip warn">${esc(rulesFor(st).regions.find(r => r.id === rid)?.name ?? rid)} income ${d > 0 ? '+' : '\u2212'}${Math.abs(d)}</span>`);
   }
   const mine = humanMain(st);
   const inc = computeIncome(st, p.id).total;
   const selected = ui.selected && st.territories[ui.selected] ? st.territories[ui.selected] : null;
   const selectedName = selected
-    ? `${tileMeta(st, ui.selected).name} \u2022 ${selected.owner >= 0 ? st.players[selected.owner].name : 'Neutral'} \u2022 ${fmtUnits(selected.units)}`
+    ? `${tileMeta(st, ui.selected).name} \u2022 ${selected.owner >= 0 ? st.players[selected.owner].name : 'Neutral'} \u2022 ${fmtUnits(selected.units, rulesFor(st))}`
     : 'No tile selected';
   $('#turnBox').innerHTML = `
     <div class="turn-title"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}\u2019s turn</div>
-    <div class="sub">Round ${st.round} of ${st.settings.maxRounds} \u2022 ${p.gold} gold \u2022 income ${inc}/turn \u2022 win at ${Math.ceil(TERRITORIES.length * st.settings.winPct)} territories</div>
+    <div class="sub">Round ${st.round} of ${st.settings.maxRounds} \u2022 ${p.gold} gold \u2022 income ${inc}/turn \u2022 win at ${Math.ceil(rulesFor(st).territories.length * st.settings.winPct)} territories</div>
     <div class="selected-summary">${esc(selectedName)}</div>
     <div class="chips">${chips.join('')}</div>
     <button class="btn primary" data-act="end" ${mine ? '' : 'disabled'}>End turn</button>`;
@@ -394,15 +401,18 @@ function renderSel(st) {
   const t = tileMeta(st, ui.selected);
   const s = st.territories[ui.selected];
   const owner = s.owner >= 0 ? st.players[s.owner].name : 'Neutral garrison';
-  const regionLabel = t.region && REGION_BY_ID[t.region] ? REGION_BY_ID[t.region].name : 'Frontier';
+  const R = rulesFor(st);
+  const regionById = Object.fromEntries(R.regions.map(r => [r.id, r]));
+  const labels = R.config.terrainLabels || {};
+  const regionLabel = t.region && regionById[t.region] ? regionById[t.region].name : 'Frontier';
   const rows = UNIT_KEYS.map(k =>
     `<div class="urow"><span>${UNITS[k].name}</span><span>${s.units[k]}${s.locked[k] ? ` <span class="muted">(${s.locked[k]} locked)</span>` : ''}</span></div>`
   ).join('');
-  const terrainLabel = TERRAIN_LABELS[t.terrain] ?? t.terrain;
+  const terrainLabel = labels[t.terrain] ?? t.terrain;
   const tags = [
     terrainLabel,
-    t.fortress ? `${TERRAIN_LABELS.fortress} (Citadel Raid)` : '',
-    t.railway ? `${TERRAIN_LABELS.railway} (Caravan Raid)` : '',
+    t.fortress ? `${labels.fortress || 'fortress'} (Citadel Raid)` : '',
+    t.railway ? `${labels.railway || 'railway'} (Caravan Raid)` : '',
   ].filter(Boolean).join(', ');
   let recruit = '';
   if (humanMain(st) && s.owner === st.current) {
@@ -421,12 +431,11 @@ function renderSel(st) {
     const p = st.players[st.current];
     build = '<div class="muted" style="margin-top:8px">Build here</div>' + Object.keys(bdefs).map(bid => {
       const def = bdefs[bid];
-      const built = Array.isArray(s.buildings) && s.buildings.includes(bid);
-      let disabled = built;
-      for (const [res, amt] of Object.entries(def.cost || {})) {
-        const have = res === 'gold' ? p.gold : (p.resources?.[res] ?? 0);
-        if (have < amt) disabled = true;
-      }
+      const buildRules = Rb.rules?.buildings;
+      const disabled = !!buildRules?.canBuild && !!buildRules.canBuild({
+        st, player: p, territory: { ...s, terrain: t.terrain }, buildingId: bid,
+        defs: bdefs, slotLimit: buildRules.slotLimit,
+      });
       return `<div class="recruit"><span>${def.name} <span class="muted">${Object.entries(def.cost||{}).map(([r,a])=>a+' '+r).join(', ')}</span></span>
         <button class="btn small" data-act="build" data-building="${bid}" ${disabled ? 'disabled' : ''}>Build</button></div>`;
     }).join('');
@@ -478,6 +487,25 @@ function renderOverlays(st) {
 
 function renderAll() {
   const st = session.state;
+  activePack = rulesFor(st);
+  UNITS = activePack.units;
+  UNIT_KEYS = activePack.unitKeys;
+  PLAYER_COLORS = activePack.colors;
+  TERRITORIES = activePack.territories;
+  REGION_BY_ID = Object.fromEntries(activePack.regions.map(r => [r.id, r]));
+  TERRAIN_LABELS = activePack.config.terrainLabels || {};
+  NEUTRAL_COLOR = activePack.config.neutralColor;
+  if (spritePackId !== activePack.id) {
+    spritePackId = activePack.id;
+    sprites.setManifest({ ...DEFAULT_SPRITE_MANIFEST, ...activePack.sprites });
+    const overrides = Object.fromEntries(Object.entries(activePack.data.visuals?.svgs || {}).map(([key, path]) => [
+      key,
+      /^(?:data:|https?:|\/)/.test(path) || String(path).trim().startsWith('<')
+        ? path
+        : `src/shared/packs/${activePack.id}/${path}`,
+    ]));
+    sprites.loadOverrides(overrides);
+  }
   renderTop(st); renderPlayers(st); renderTurn(st); renderSel(st); renderLog(st); renderHint(st);
   renderMap(); renderOverlays(st);
 }
@@ -579,7 +607,7 @@ function openMoveDialog(from, to, action = null) {
     </div>`).join('');
   const notes = [];
   if (attack) {
-    notes.push(`Defenders: <b>${esc(fmtUnits(T.units))}</b> (${esc(toMeta.terrain)})`);
+    notes.push(`Defenders: <b>${esc(fmtUnits(T.units, rulesFor(st)))}</b> (${esc(toMeta.terrain)})`);
     if (toMeta.railway) notes.push('Railway: optional Rail Dash first.');
     if (toMeta.fortress) notes.push('Fortress: optional Citadel Raid first.');
   }
@@ -765,7 +793,7 @@ function showSetup() {
      </div>
       ${Array.from({ length: count }, (_, i) => `
         <div class="setup-row">
-          <span class="swatch" style="background:${PLAYER_COLORS[i].hex}"></span>
+          <span class="swatch" style="background:${rulesFor(packId).colors[i].hex}"></span>
           <input data-name="${i}" value="${esc(names[i])}" maxlength="16" aria-label="Name of player ${i + 1}">
           <select data-ai="${i}" aria-label="Type of player ${i + 1}"><option value="0" ${ai[i] ? '' : 'selected'}>Human</option><option value="1" ${ai[i] ? 'selected' : ''}>Computer</option></select>
         </div>`).join('')}

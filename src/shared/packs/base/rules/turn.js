@@ -4,7 +4,6 @@
 
 // Turn progression, income calculation, round rollover, and win/elimination checks.
 
-import { rulesFor } from '../../index.js';
 import { rndInt, shuffle } from '../../../rng.js';
 import { rollEvent } from '../../../events.js';
 import { NEUTRAL, log, meta, zero } from '../../../rules/helpers.js';
@@ -14,8 +13,7 @@ import { NEUTRAL, log, meta, zero } from '../../../rules/helpers.js';
  * @param {number} pid
  * @returns {{ base: number, bonus: number, catchup: number, total: number }}
  */
-export function computeIncome(st, pid) {
-  const R = rulesFor(st);
+export function computeIncome(st, pid, R) {
   const CAMPAIGN = R.campaign;
   const entries = Object.entries(st.territories);
   let base = CAMPAIGN.baseIncome;
@@ -48,12 +46,12 @@ export function computeIncome(st, pid) {
  * @param {any} st
  * @returns {void}
  */
-export function beginTurn(st) {
+export function beginTurn(st, R) {
   const p = st.players[st.current];
-  const inc = computeIncome(st, p.id);
+  const inc = computeIncome(st, p.id, R);
   p.gold += inc.total;
   for (const t of Object.values(st.territories)) {
-    if (t.owner === p.id) t.locked = zero(rulesFor(st));
+    if (t.owner === p.id) t.locked = zero(R);
   }
   const extra = [
     inc.bonus ? `region bonus ${inc.bonus}` : '',
@@ -66,7 +64,7 @@ export function beginTurn(st) {
  * @param {any} st
  * @returns {void}
  */
-export function nextTurn(st) {
+export function nextTurn(st, R) {
   for (let guard = 0; guard < 64; guard++) {
     st.orderIdx++;
     if (st.orderIdx >= st.order.length) {
@@ -75,7 +73,7 @@ export function nextTurn(st) {
     const pid = st.order[st.orderIdx];
     if (!st.players[pid].alive) continue;
     st.current = pid;
-    beginTurn(st);
+    beginTurn(st, R);
     return;
   }
 }
@@ -134,7 +132,6 @@ export function checkWin(st) {
 
 // Initial game creation and active-controller lookup.
 
-import { getPack, packRef, DEFAULT_PACK } from '../../index.js';
 import { generateHexMap } from '../../../tiles.js';
 import { applyClassicHexLayout, deriveHexAdjacency } from '../../../hex.js';
 
@@ -153,9 +150,9 @@ export function createGame({
   maxRounds,
   battleMode = 'manual',
   mapMode = 'classic',
-  pack = DEFAULT_PACK,
-}) {
-  const R = getPack(pack?.id ?? pack);
+  pack = 'base',
+}, R) {
+  if (!R) throw new Error('createGame needs the active pack data.');
   if (pack?.hash && pack.hash !== R.hash) throw new Error(`This game uses a different version of the "${R.name}" rules.`);
   const CAMPAIGN = R.campaign;
   if (winPct === undefined) winPct = CAMPAIGN.defaultWinPct;
@@ -195,7 +192,7 @@ export function createGame({
       maxRounds,
       battleMode: battleMode === 'auto' ? 'auto' : 'manual',
       mapMode: resolvedMapMode,
-      pack: packRef(R.id),
+      pack: { id: R.id, version: R.version, hash: R.hash },
     },
     actionCount: 0,
   };
@@ -235,7 +232,7 @@ export function createGame({
   st.orderIdx = 0;
   st.current = st.order[0];
   log(st, `A new war begins with ${P} banners. Control ${Math.ceil(ids.length * winPct)} territories to win.`);
-  beginTurn(st);
+  beginTurn(st, R);
   return st;
 }
 

@@ -8,6 +8,7 @@ import { total, fmtUnits, territoryTraits } from './rules/helpers.js';
 const pn = (st, id) => (id < 0 ? 'Neutral forces' : st.players[id].name);
 
 export function createCombatFlow({ log, checkWin, meta, formatUnits = fmtUnits }) {
+  const checkGameWin = checkWin || (st => rulesFor(st).rules.turn.checkWin(st));
   const nameOf = (st, id) => meta(st, id)?.name ?? id;
 
   function capture(st, units) {
@@ -26,19 +27,22 @@ export function createCombatFlow({ log, checkWin, meta, formatUnits = fmtUnits }
     st.battle = null;
     st.pendingMinigame = null;
     st.phase = 'main';
-    checkWin(st);
+    checkGameWin(st);
   }
 
   function startBattle(st) {
     const pd = st.pending;
     const T = st.territories[pd.to];
     const targetMeta = territoryTraits(st, pd.to);
+    const attackerMeta = territoryTraits(st, pd.from);
     const b = B.createBattle({
       pack: rulesFor(st).id,
       attacker: pd.units,
       defender: T.units,
       terrain: targetMeta.terrain,
       fortress: targetMeta.fortress,
+      attackerEffects: attackerMeta.effects,
+      defenderEffects: targetMeta.effects,
       seed: rndInt(st.rng, 2 ** 31),
       attHpMult: pd.attHpMult,
       defHpMult: pd.defHpMult,
@@ -90,7 +94,7 @@ export function createCombatFlow({ log, checkWin, meta, formatUnits = fmtUnits }
       }
       st.pending = null;
       st.phase = 'main';
-      checkWin(st);
+      checkGameWin(st);
     }
     // In auto mode no battle is played on screen, so skip the result screen and
     // leave the phase reached by normal combat resolution (main/gameover/minigame).
