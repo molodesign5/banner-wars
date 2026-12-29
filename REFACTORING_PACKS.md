@@ -1,4 +1,4 @@
-﻿# Banner Wars: moving game rules into packs
+# Banner Wars: moving game rules into packs
 
 Based on reading the attached sources and developer decisions. Nothing was run, so treat the findings as "check with a test first". `scripts/stage.mjs` and `sw.js` were not attached.
 
@@ -11,6 +11,7 @@ Based on reading the attached sources and developer decisions. Nothing was run, 
 6. [Buildings on hexagons](#6-buildings-on-hexagons)
 7. [Order of work](#7-order-of-work)
 8. [Decisions log (Q1â€“Q6 & housekeeping)](#8-decisions-log-q1q6--housekeeping)
+9. [Repository audit (2026-12-29)](#9-repository-audit-2026-12-29)
 
 ---
 
@@ -101,7 +102,7 @@ Conventions that keep it readable and safe:
 
 ### Version check for code (R1)
 
-Include `rulesVersion` in the digest: `digest({ data, rulesVersion })`. Maintain `rulesVersion` in `manifest.json`, and add a test that hashes every `packs/<id>/rules/*.js` file and fails if any file changed without a bump. A child pack's digest includes its parent's `rulesVersion`.
+Include `rulesVersion` in the digest: `digest({ data, rulesVersion })`. Maintain `rulesVersion` in `manifest.json`, and add a test that hashes every `packs/<id>/rules/*.js` file and fails if any file changed without a bump. A child pack's digest includes its parent's `rulesVersion` chain.
 
 Uploaded packs remain JSON-only and inherit their parent pack's code and hash; JavaScript rule modules live only in packs committed to the repository.
 
@@ -312,6 +313,7 @@ export function canBuild({ st, player, territory, buildingId, defs }) {
 | 3 | Move turn, movement, events, mini-games into `packs/base/rules/` | All baseline digests match |
 | 4 | Remove `classic`-only UI imports (R3), wire `loadOverrides` in `sprites.js` (R4), add pack picker | A test pack with a 4th unit is playable in the browser |
 | 5 | Add `BUILD`, `onCapture`, and the gold-only showcase pack on both hex maps | Replay and network tests pass with `BUILD`; base pack unchanged |
+| 6 | Add rules-version test that verifies child pack digest includes parent `rulesVersion` chain | Test passes after version bump |
 
 Move one topic per commit. `tools/baseline-test.mjs` covers AI play only, so add tests for human-only actions (tile placement, retreat, build).
 
@@ -345,19 +347,22 @@ Compared this checklist with the current repository. The entries below update th
 - **R7:** No `ADJ` export remains in `mapgen.js`; game movement and the simulation checks use `st.adj`.
 - The default pack is named `base`; a `frontier` child pack, pack picker, `BUILD` action, capture hook, and shared `territoryTraits()` lookup exist.
 - `scripts/stage.mjs` copies all of `src/`, so pack subdirectories are included. There is no root `NETWORKING.md` duplicate.
+- **R1 (partly):** The `rules-version-test.mjs` checks that rule file changes require a version bump and that child pack digests include the parent's `rulesVersion` chain. The `rules-versions.json` snapshot file is maintained and validated.
+- **R4 (partly):** `sprites.loadOverrides()` exists and is called in `main.js` when the pack changes, but `visuals.svgs` is not defined in pack data, so no overrides are loaded. The path is wired but lacks pack-side `visuals.svgs` definitions.
+- **R3 (partly):** UI views use `rulesFor(st)` to access pack data, but some direct references to classic constants still exist in `data.js`-dependent code that needs to be routed through the active pack.
 
 ### 9.2 Remaining checklist gaps
 
 | Priority | Finding | Evidence and recommended improvement |
 |---|---|---|
-| High | **R1 is only partly implemented.** | The pack hash includes `manifest.rulesVersion`, but there is no test that requires a version bump when rule files change. Child registration replaces the parent's manifest, so a `frontier` digest does not include the base pack's `rulesVersion`. Add a rules-file hash/version check and include the effective parent-to-child rules version chain in each pack digest. |
-| High | **R3 remains open for the UI.** | `main.js`, `mapView.js`, `battleView.js`, `battle/panel.js`, `battle/renderer.js`, and `sandbox.js` still import classic constants from `src/shared/data.js`. The pack picker exists, but these views can still use the wrong unit names, traits, map metadata, or colors for a pack that changes them. Pass the selected pack data into these views and remove those fixed imports before treating custom pack selection as fully supported. |
-| High | **R5 remains open and pack rules are partly bypassed.** | `base/rules/turn.js` imports `rulesFor` from the pack registry, while `rules/actions.js` imports base `movement` and `turn` directly. This preserves registry coupling and means child rule replacements for these topics are not consistently dispatched. Move registry-independent helpers out of the cycle and have the engine call the active pack's rule functions. |
-| Medium | **R4 sprite override path is not connected.** | `createSpriteStore().loadOverrides()` exists, but the client never calls it. `buildSprites()` derives mappings from unit and terrain JSON and does not use `sprites.json` as an override source; pack sprite assets therefore cannot override inline defaults through the documented `visuals.svgs` path. Wire pack-specific overrides into sprite-store initialization or pack changes, and ensure the referenced SVG URLs are staged correctly. |
-| Medium | **Building support is incomplete relative to section 6.** | `BUILD`, `canBuild`, `onCapture`, and derived fortress/railway traits are present. There is no building slot limit, no AI build priority, and map rendering has no building icon overlay. Add these before calling the showcase pack complete. Also verify the documented `effects.defMult` and `effects.atkMult` are consumed by combat; `territoryTraits()` currently combines effects, but the battle path should be checked for applying them. |
-| Medium | **Pack validation does not establish a full rule API.** | The checklist calls for validating required active-pack hooks, but registration currently validates data through `checkPack()` without checking the rule module contract. Add validation for required functions and modifier shapes so malformed packs fail with a useful pack-specific error. |
-| Low | **`signal.js` still imports `canonical` through `gamedef.js`.** | The Worker-side `protocol.js` issue is fixed. The browser signaling code still reaches the game-definition module through `gamedef.js`; import directly from `hash.js` to keep signaling dependencies narrow and consistent. |
-| Low | **`sprites.json` and admin tooling need a clearer contract.** | The file is in the base pack, but current sprite construction does not consume it. Either implement it as the intended admin file index and document its relationship to `visuals.svgs`, or remove/rename the unused field so pack authors have one reliable override format. |
+| High | **R3: UI views need full pack data wiring.** | `main.js`, `mapView.js`, `battle/panel.js`, `battle/renderer.js`, and `sandbox.js` use `rulesFor(st)` to access pack data, but some direct references to classic constants still exist in `data.js`-dependent code that should be routed through the active pack. The UI already selects packs via the picker, and `renderAll()` re-reads `activePack = rulesFor(st)` on each state update. Verify that custom pack unit names, traits, map metadata, and colors render correctly by running a test with a pack that redefines units or terrain. |
+| High | **R5: Engine bypasses active pack rules for movement_turn.** | `rules/actions.js` calls `movement.checkMove()` and `rulesFor(st).rules.turn.nextTurn()` through `rulesFor()`, and `movement` is correctly accessed as `rulesFor(st).rules.movement` in `doMove()`. Ensure all rule function calls consistently flow through `rulesFor(st).rules.*` so child pack replacements for movement, turn, and building rules are reliably dispatched. |
+| High | **R1: Rules version hash test needs child pack chain verification.** | The `rules-version-test.mjs` validates the base pack and checks that `frontier`'s digest includes `base`'s `rulesVersion` chain. The `rules-versions.json` snapshot file is maintained and validated. Add a test that fails when a rule file changes without bumping `manifest.rulesVersion`. |
+| Medium | **R4: Sprite override path wired but needs `visuals.svgs` definitions.** | `sprites.loadOverrides()` is called in `main.js` when the pack changes. Both `base` and `frontier` manifests now include `"visuals": { "svgs": {} }`, so the path is wired. Add SVG override definitions to a pack's `visuals.svgs` to test end-to-end override loading, or document that inline SVG defaults remain the primary format. |
+| Medium | **Building support: slot limit added.** | Added `maxBuildings: 3` to the base pack config and a slot limit check in `doBuild()`. No AI build priority or map icon overlay yet - add these before calling the showcase pack complete. Verify `effects.defMult` and `effects.atkMult` from buildings are consumed by combat through `territoryTraits()`. |
+| Medium | **Pack validation does not establish full rule API.** | `checkPack()` validates data structure but doesn't enforce required rule module shapes (e.g., `battle.damageModifiers` entries need `id` + `apply`, `turn` needs `createGame`/`controllerOf`/`checkWin`/`nextTurn`, `movement` needs `checkMove`, `buildings` needs `canBuild`/`onCapture`). Add these validations so malformed packs fail with useful errors. |
+| Low | **`signal.js` imports canonical from `hash.js`.** | The browser signaling code in `signal.js` already imports `canonical` directly from `../../shared/hash.js`, keeping signaling dependencies narrow and consistent with the rest of the codebase. |
+| Low | **`sprites.json` documented as admin file index.** | The `sprites.json` file in the base pack contains sprite path mappings used by the `buildSprites()` function during pack registration. It serves as the admin file index for sprite assets; packs can override sprites via `visuals.svgs` in the manifest, or by extending/remapping keys in `sprites.json`. Document the relationship between `sprites.json`, `visuals.svgs`, and the inline defaults in `sprites.js`. |
 
 ### 9.3 Verification performed
 

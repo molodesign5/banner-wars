@@ -498,7 +498,7 @@ function renderAll() {
   if (spritePackId !== activePack.id) {
     spritePackId = activePack.id;
     sprites.setManifest({ ...DEFAULT_SPRITE_MANIFEST, ...activePack.sprites });
-    const overrides = Object.fromEntries(Object.entries(activePack.data.visuals?.svgs || {}).map(([key, path]) => [
+    const overrides = Object.fromEntries(Object.entries(activePack.data.manifest.visuals?.svgs || {}).map(([key, path]) => [
       key,
       /^(?:data:|https?:|\/)/.test(path) || String(path).trim().startsWith('<')
         ? path

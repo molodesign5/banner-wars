@@ -88,6 +88,10 @@ function doBuild(st, a) {
   const err = canBuild({ st, player, territory, buildingId: a.building, defs });
   if (err) return err;
   const def = defs[a.building];
+  // Slot limit: each territory can hold at most maxBuildings buildings.
+  if (R.config.maxBuildings !== undefined && (t.buildings ?? []).length >= R.config.maxBuildings) {
+    return `A territory can hold at most ${R.config.maxBuildings} building(s).`;
+  }
   for (const [res, amount] of Object.entries(def.cost ?? {})) {
     if (res === 'gold') player.gold -= amount;
     else {
