@@ -1,4 +1,4 @@
-# Banner Wars: moving game rules into packs
+﻿# Banner Wars: moving game rules into packs
 
 Based on reading the attached sources and developer decisions. Nothing was run, so treat the findings as "check with a test first". `scripts/stage.mjs` and `sw.js` were not attached.
 
@@ -10,7 +10,7 @@ Based on reading the attached sources and developer decisions. Nothing was run, 
 5. [Adding a new pack](#5-adding-a-new-pack)
 6. [Buildings on hexagons](#6-buildings-on-hexagons)
 7. [Order of work](#7-order-of-work)
-8. [Decisions log (Q1–Q6 & housekeeping)](#8-decisions-log-q1q6--housekeeping)
+8. [Decisions log (Q1â€“Q6 & housekeeping)](#8-decisions-log-q1q6--housekeeping)
 
 ---
 
@@ -133,7 +133,7 @@ Design guardrails (magic and unit abilities stay self-contained per pack and are
 - **Keep the multiplication order.** Reordering can alter rounding and break baseline digests.
 - **Reserve one generic action shape,** `BATTLE_ABILITY { stack, ability, target }`, rather than one per ability. No-op when `pack.rules.battle.abilities[ability]` is absent.
 - **Keep `aiAction` in the pack** so packs that add abilities can teach the battle AI how to use them.
-- Consider a total cap on stacked bonuses (for example ±30%) when designing custom packs.
+- Consider a total cap on stacked bonuses (for example Â±30%) when designing custom packs.
 
 ---
 
@@ -319,7 +319,7 @@ Balance note: `TESTING.md` reports attackers winning an even 8 v 8 about 85% of 
 
 ---
 
-## 8. Decisions log (Q1–Q6 & housekeeping)
+## 8. Decisions log (Q1â€“Q6 & housekeeping)
 
 | # | Question | Decision |
 |---|---|---|
@@ -327,6 +327,38 @@ Balance note: `TESTING.md` reports attackers winning an even 8 v 8 about 85% of 
 | Q2 | What should magic look like? | **B (unit abilities with mana)**, kept self-contained inside packs that use it; no implementation in this refactor. |
 | Q3 | Which resources pay for buildings? | Pack-dependent, starting with **A (gold only)** as the first showcase pack while keeping a generic `cost` map for multi-resource packs later. |
 | Q4 | What happens to buildings on capture? | **A (stay with the hexagon)** by default, routed through `buildings.onCapture(...)` so each pack decides its own capture rule. |
-| Q5 | Mini-games solvable from shared seed | **A** — accept shared seeds for games among friends. |
-| Q6 | Should buildings work on both maps? | **Yes** — both maps use hexagon coordinates. |
+| Q5 | Mini-games solvable from shared seed | **A** â€” accept shared seeds for games among friends. |
+| Q6 | Should buildings work on both maps? | **Yes** â€” both maps use hexagon coordinates. |
 | Docs | Duplicate `NETWORKING.md` | Keep `docs/NETWORKING.md` and remove root `NETWORKING.md`. |
+
+---
+
+## 9. Repository audit (2026-12-29)
+
+Compared this checklist with the current repository. The entries below update the status of the original findings and record the remaining concrete work.
+
+### 9.1 Checklist items already addressed
+
+- **B1:** `BattleView.showResult()` now unhides the battle overlay.
+- **R2:** `registerPack(data, rules)` clones pack data and keeps rule modules separate. The legacy one-argument form remains supported for the rules editor.
+- **R6:** `src/shared/protocol.js` imports `canonical` from `hash.js`.
+- **R7:** No `ADJ` export remains in `mapgen.js`; game movement and the simulation checks use `st.adj`.
+- The default pack is named `base`; a `frontier` child pack, pack picker, `BUILD` action, capture hook, and shared `territoryTraits()` lookup exist.
+- `scripts/stage.mjs` copies all of `src/`, so pack subdirectories are included. There is no root `NETWORKING.md` duplicate.
+
+### 9.2 Remaining checklist gaps
+
+| Priority | Finding | Evidence and recommended improvement |
+|---|---|---|
+| High | **R1 is only partly implemented.** | The pack hash includes `manifest.rulesVersion`, but there is no test that requires a version bump when rule files change. Child registration replaces the parent's manifest, so a `frontier` digest does not include the base pack's `rulesVersion`. Add a rules-file hash/version check and include the effective parent-to-child rules version chain in each pack digest. |
+| High | **R3 remains open for the UI.** | `main.js`, `mapView.js`, `battleView.js`, `battle/panel.js`, `battle/renderer.js`, and `sandbox.js` still import classic constants from `src/shared/data.js`. The pack picker exists, but these views can still use the wrong unit names, traits, map metadata, or colors for a pack that changes them. Pass the selected pack data into these views and remove those fixed imports before treating custom pack selection as fully supported. |
+| High | **R5 remains open and pack rules are partly bypassed.** | `base/rules/turn.js` imports `rulesFor` from the pack registry, while `rules/actions.js` imports base `movement` and `turn` directly. This preserves registry coupling and means child rule replacements for these topics are not consistently dispatched. Move registry-independent helpers out of the cycle and have the engine call the active pack's rule functions. |
+| Medium | **R4 sprite override path is not connected.** | `createSpriteStore().loadOverrides()` exists, but the client never calls it. `buildSprites()` derives mappings from unit and terrain JSON and does not use `sprites.json` as an override source; pack sprite assets therefore cannot override inline defaults through the documented `visuals.svgs` path. Wire pack-specific overrides into sprite-store initialization or pack changes, and ensure the referenced SVG URLs are staged correctly. |
+| Medium | **Building support is incomplete relative to section 6.** | `BUILD`, `canBuild`, `onCapture`, and derived fortress/railway traits are present. There is no building slot limit, no AI build priority, and map rendering has no building icon overlay. Add these before calling the showcase pack complete. Also verify the documented `effects.defMult` and `effects.atkMult` are consumed by combat; `territoryTraits()` currently combines effects, but the battle path should be checked for applying them. |
+| Medium | **Pack validation does not establish a full rule API.** | The checklist calls for validating required active-pack hooks, but registration currently validates data through `checkPack()` without checking the rule module contract. Add validation for required functions and modifier shapes so malformed packs fail with a useful pack-specific error. |
+| Low | **`signal.js` still imports `canonical` through `gamedef.js`.** | The Worker-side `protocol.js` issue is fixed. The browser signaling code still reaches the game-definition module through `gamedef.js`; import directly from `hash.js` to keep signaling dependencies narrow and consistent. |
+| Low | **`sprites.json` and admin tooling need a clearer contract.** | The file is in the base pack, but current sprite construction does not consume it. Either implement it as the intended admin file index and document its relationship to `visuals.svgs`, or remove/rename the unused field so pack authors have one reliable override format. |
+
+### 9.3 Verification performed
+
+Ran `npm test` on this repository. Baseline (all 167 digests), pack, simulation, networking, and relay checks passed. The RTC test then failed waiting for "upgraded again after recovery" in `tools/rtc-test.mjs:170`; because the command stopped there, the battle benchmark did not run. The default npm test command does not run the UI smoke scripts, and the existing pack checks do not exercise a `BUILD` action or a custom pack that changes unit definitions in the browser. Add those cases to the appropriate test scripts as the gaps above are addressed.
