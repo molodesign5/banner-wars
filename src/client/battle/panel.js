@@ -54,7 +54,13 @@ function previewSummaryHtml(preview) {
     const back = preview.counter
       ? ` · Counter ~${Math.round(preview.counter.total * 10) / 10}`
       : '';
-    return `<div class="b-preview"><b>Preview: ~${dmg} dmg</b>${back}${pills ? `<div>${pills}</div>` : ''}</div>`;
+    return `<div class="b-preview"><b>Preview: ~${dmg} dmg ±${preview.spread}%</b>${back}${pills ? `<div>${pills}</div>` : ''}</div>`;
+  }
+  if (preview.moveCost !== undefined) {
+    const pills = (preview.tileBadges ?? [])
+      .map(t => renderChip(`${t.label} (${t.short})`, t.kind))
+      .join('');
+    return `<div class="b-preview"><b>Move: ${preview.moveCost} MP</b><div>${pills}</div></div>`;
   }
   if (preview.tileBadges?.length) {
     const pills = preview.tileBadges

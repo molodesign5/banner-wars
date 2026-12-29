@@ -117,7 +117,8 @@ export class BattleView {
     const target = B.stackAt(b, x, y);
 
     if (!sel || !target || target.side === sel.side || sel.attacked) {
-      return { x, y, tileBadges, attack: null, counter: null, from: null };
+      const moveCost = sel && !target && this.vm.human ? B.reachable(b, sel).get(`${x},${y}`) : undefined;
+      return { x, y, tileBadges, attack: null, counter: null, from: null, moveCost };
     }
 
     const R = rulesFor(b);
@@ -132,10 +133,14 @@ export class BattleView {
       return { x, y, tileBadges, attack: null, counter: null, from: null };
     }
 
-    const attack = B.explainDamage(b, sel, from[0], from[1], target, false);
+    // Preview the attacker as it will be after moving: tile and charge distance.
+    const steps = B.hexDist(sel.x, sel.y, from[0], from[1]);
+    const attacker = steps ? { ...sel, x: from[0], y: from[1], moveDist: steps } : sel;
+    const attack = B.explainDamage(b, attacker, from[0], from[1], target, false);
+    const spread = Math.round(R.combat.modifiers.damageVariance * 50);
     const canCounter = B.hexDist(target.x, target.y, from[0], from[1]) <= R.units[target.type].range;
-    const counter = canCounter ? B.explainDamage(b, target, target.x, target.y, sel, true) : null;
-    return { x, y, tileBadges, from, targetId: target.id, attack, counter };
+    const counter = canCounter ? B.explainDamage(b, target, target.x, target.y, attacker, true) : null;
+    return { x, y, tileBadges, from, targetId: target.id, attack, counter, spread };
   }
 
   draw(now = performance.now()) {
