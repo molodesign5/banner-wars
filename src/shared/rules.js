@@ -7,6 +7,6 @@
 export { peekTileTemplate, generateHexMap } from './tiles.js';
 export { drawPool } from './tiles.js';
 export { rollEvent } from './events.js';
-export { NEUTRAL, total, movable, fmtUnits, unitCost, neighborsOf } from './rules/helpers.js';
+export { NEUTRAL, total, movable, fmtUnits, unitCost, neighborsOf, territoryTraits } from './rules/helpers.js';
 export { createGame, controllerOf, computeIncome } from './packs/base/rules/turn.js';
 export { applyAction } from './rules/actions.js';

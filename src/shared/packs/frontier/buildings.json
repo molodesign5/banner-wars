@@ -1,0 +1,20 @@
+{
+  "palisade": {
+    "name": "Palisade",
+    "cost": { "gold": 4 },
+    "terrain": ["plain", "forest", "hill"],
+    "effects": { "defMult": 0.9 }
+  },
+  "watchtower": {
+    "name": "Watchtower",
+    "cost": { "gold": 6 },
+    "terrain": ["hill", "forest"],
+    "effects": { "atkMult": 1.08 }
+  },
+  "keep": {
+    "name": "Keep",
+    "cost": { "gold": 10 },
+    "requires": ["palisade"],
+    "effects": { "grants": "fortress" }
+  }
+}

@@ -141,6 +141,7 @@ export function createGame({
   if (maxRounds === undefined) maxRounds = CAMPAIGN.defaultMaxRounds;
   seed = (seed ?? Math.floor(Math.random() * 2 ** 31)) | 0;
   const resolvedMapMode = mapMode === 'hex' ? 'hex' : 'classic';
+  const hasBuildings = !!(R.buildings && Object.keys(R.buildings).length);
   const st = {
     v: 1,
     seed,
@@ -182,7 +183,7 @@ export function createGame({
     generateHexMap(st, CAMPAIGN.hexTiles, seed);
   } else {
     applyClassicHexLayout(R.territories).forEach((t) => {
-      st.territories[t.id] = { owner: NEUTRAL, units: zero(R), locked: zero(R), q: t.q, r: t.r };
+      st.territories[t.id] = { owner: NEUTRAL, units: zero(R), locked: zero(R), q: t.q, r: t.r, ...(hasBuildings ? { buildings: [] } : {}) };
     });
     st.adj = deriveHexAdjacency(st.territories);
   }
@@ -205,6 +206,7 @@ export function createGame({
       owner,
       units,
       locked: zero(R),
+      ...(hasBuildings && st.territories[id]?.buildings === undefined ? { buildings: [] } : {}),
     };
   });
 

@@ -5,7 +5,7 @@ import * as movement from '../packs/base/rules/movement.js';
 import { applyPlaceTile } from '../tiles.js';
 import { createCombatFlow } from '../combatFlow.js';
 import {
-  cleanUnits, fmtUnits, log, meta, movable, neighborsOf, pn, tn, total, unitCost,
+  cleanUnits, fmtUnits, log, meta, movable, neighborsOf, pn, tn, total, unitCost, territoryTraits,
 } from './helpers.js';
 import { controllerOf, checkWin, nextTurn } from '../packs/base/rules/turn.js';
 
@@ -52,6 +52,8 @@ function handle(st, a) {
       return doBattle(st, a);
     case 'PLACE_TILE':
       return applyPlaceTile(st, a);
+    case 'BUILD':
+      return doBuild(st, a);
     default: return 'Unknown action.';
   }
 }
@@ -71,6 +73,34 @@ function doRecruit(st, a) {
   p.gold -= cost;
   t.units[a.unit] += n;
   log(st, `${p.name} recruits ${n} ${R.units[a.unit].short} in ${tn(st, a.territory)}.`);
+  return null;
+}
+
+function doBuild(st, a) {
+  if (st.phase !== 'main') return 'Not available right now.';
+  const t = st.territories[a.territory];
+  if (!t || t.owner !== st.current) return 'You can only build in your own territories.';
+  const R = rulesFor(st);
+  const defs = R.buildings || R.data?.buildings || {};
+  if (!defs || !Object.keys(defs).length) return 'Buildings are not available in this pack.';
+  if (!Object.prototype.hasOwnProperty.call(defs, a.building)) return 'Unknown building.';
+  const player = st.players[st.current];
+  const territory = { ...t, terrain: meta(st, a.territory)?.terrain ?? t.terrain };
+  const buildRules = R.rules?.buildings;
+  const canBuild = buildRules?.canBuild || (() => null);
+  const err = canBuild({ st, player, territory, buildingId: a.building, defs });
+  if (err) return err;
+  const def = defs[a.building];
+  for (const [res, amount] of Object.entries(def.cost ?? {})) {
+    if (res === 'gold') player.gold -= amount;
+    else {
+      player.resources = player.resources || {};
+      player.resources[res] = (player.resources[res] || 0) - amount;
+    }
+  }
+  if (!Array.isArray(t.buildings)) t.buildings = [];
+  t.buildings.push(a.building);
+  log(st, `${player.name} builds ${def.name} in ${tn(st, a.territory)}.`);
   return null;
 }
 
@@ -113,7 +143,7 @@ function doMove(st, a, isAttack) {
   }
 
   const queue = [];
-  const targetMeta = meta(st, a.to);
+  const targetMeta = territoryTraits(st, a.to);
   const miniRules = rulesFor(st).rules?.miniGames;
   for (const tr of miniRules?.triggers ?? []) if (tr.when(targetMeta)) queue.push(tr.game);
   st.pending = { from: a.from, to: a.to, attacker: me, units: u, queue, defHpMult: 1, attHpMult: 1, instant: false };

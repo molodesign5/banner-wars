@@ -13,6 +13,25 @@ export const unitCost = (st, k) => Math.max(1, rulesFor(st).units[k].cost - st.m
 export const zero = (R = getPack()) => Object.fromEntries(R.unitKeys.map(k => [k, 0]));
 export const pn = (st, id) => (id < 0 ? 'Neutral forces' : st.players[id].name);
 export const meta = (st, id) => (st?.territories?.[id]?.name ? st.territories[id] : rulesFor(st).tb[id]);
+
+export function territoryTraits(st, id) {
+  const base = meta(st, id) || {};
+  const t = st?.territories?.[id] || {};
+  const R = rulesFor(st);
+  const defs = R.buildings || R.data?.buildings || {};
+  const built = t.buildings || [];
+  let fortress = base.fortress;
+  let railway = base.railway;
+  const effects = {};
+  for (const b of built) {
+    const def = defs[b];
+    if (!def) continue;
+    if (def.effects?.grants === 'fortress') fortress = true;
+    if (def.effects?.grants === 'railway') railway = true;
+    Object.assign(effects, def.effects || {});
+  }
+  return { ...base, ...t, fortress, railway, buildings: built, effects };
+}
 export const neighborsOf = (st, id) => {
   const adj = st?.adj ?? (st?.territories ? deriveHexAdjacency(st.territories) : {});
   return (adj?.[id] ?? []).map(String);

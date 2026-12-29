@@ -3,7 +3,7 @@ import { rndInt } from './rng.js';
 import * as B from './battle.js';
 import { simulate, rewardOf, cleanInputs } from './minigames.js';
 
-import { total, fmtUnits } from './rules/helpers.js';
+import { total, fmtUnits, territoryTraits } from './rules/helpers.js';
 
 const pn = (st, id) => (id < 0 ? 'Neutral forces' : st.players[id].name);
 
@@ -17,6 +17,10 @@ export function createCombatFlow({ log, checkWin, meta, formatUnits = fmtUnits }
     T.owner = pd.attacker;
     T.units = { ...units };
     T.locked = { ...units };
+    const buildRules = rulesFor(st).rules?.buildings;
+    if (buildRules?.onCapture && Object.prototype.hasOwnProperty.call(T, 'buildings')) {
+      T.buildings = buildRules.onCapture({ territory: T, rng: st.rng, defs: rulesFor(st).buildings || rulesFor(st).data?.buildings || {} });
+    }
     log(st, `${st.players[pd.attacker].name} captures ${nameOf(st, pd.to)}${prev >= 0 ? ` from ${pn(st, prev)}` : ''}.`);
     st.pending = null;
     st.battle = null;
@@ -28,7 +32,7 @@ export function createCombatFlow({ log, checkWin, meta, formatUnits = fmtUnits }
   function startBattle(st) {
     const pd = st.pending;
     const T = st.territories[pd.to];
-    const targetMeta = meta(st, pd.to);
+    const targetMeta = territoryTraits(st, pd.to);
     const b = B.createBattle({
       pack: rulesFor(st).id,
       attacker: pd.units,

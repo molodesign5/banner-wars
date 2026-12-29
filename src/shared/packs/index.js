@@ -16,8 +16,10 @@ import * as turn from './base/rules/turn.js';
 import * as movement from './base/rules/movement.js';
 import * as events from './base/rules/events.js';
 import * as miniGames from './base/rules/minigames.js';
+import * as buildings from './base/rules/buildings.js';
 import { digest } from '../hash.js';
 import { checkPack } from './validate.js';
+import frontier from './frontier/index.js';
 
 export const DEFAULT_PACK = 'base';
 const packs = new Map();
@@ -83,6 +85,7 @@ export function registerPack(data, rules) {
     colors: raw.config.playerColors,
     terrain: raw.terrain,
     tiles: raw.tiles,
+    buildings: raw.buildings,
     sprites: buildSprites(raw),
     hexagones: raw.hexagones || {},
     rules: mergedRules,
@@ -102,7 +105,9 @@ export function registerPack(data, rules) {
   return pack;
 }
 
-registerPack({ manifest, units, combat, config, map, terrain, tiles, sprites, hexagones }, { battle, turn, movement, events, miniGames, ai: { fortressFactor: 1.35 } });
+registerPack({ manifest, units, combat, config, map, terrain, tiles, sprites, hexagones }, { battle, turn, movement, events, miniGames, buildings, ai: { fortressFactor: 1.35 } });
+
+registerPack(frontier.data, frontier.rules);
 
 export const listPacks = () => [...packs.values()].map(({ id, name }) => ({ id, name }));
 
