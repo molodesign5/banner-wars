@@ -3,11 +3,12 @@ import { rndInt } from './rng.js';
 import * as B from './battle.js';
 import { simulate, rewardOf, cleanInputs } from './minigames.js';
 
-import { total, fmtUnits } from './rules/helpers.js';
+import { total, fmtUnits, territoryTraits } from './rules/helpers.js';
 
 const pn = (st, id) => (id < 0 ? 'Neutral forces' : st.players[id].name);
 
 export function createCombatFlow({ log, checkWin, meta, formatUnits = fmtUnits }) {
+  const checkGameWin = checkWin || (st => rulesFor(st).rules.turn.checkWin(st));
   const nameOf = (st, id) => meta(st, id)?.name ?? id;
 
   function capture(st, units) {
@@ -17,24 +18,31 @@ export function createCombatFlow({ log, checkWin, meta, formatUnits = fmtUnits }
     T.owner = pd.attacker;
     T.units = { ...units };
     T.locked = { ...units };
+    const buildRules = rulesFor(st).rules?.buildings;
+    if (buildRules?.onCapture && Object.prototype.hasOwnProperty.call(T, 'buildings')) {
+      T.buildings = buildRules.onCapture({ territory: T, rng: st.rng, defs: rulesFor(st).buildings || rulesFor(st).data?.buildings || {} });
+    }
     log(st, `${st.players[pd.attacker].name} captures ${nameOf(st, pd.to)}${prev >= 0 ? ` from ${pn(st, prev)}` : ''}.`);
     st.pending = null;
     st.battle = null;
     st.pendingMinigame = null;
     st.phase = 'main';
-    checkWin(st);
+    checkGameWin(st);
   }
 
   function startBattle(st) {
     const pd = st.pending;
     const T = st.territories[pd.to];
-    const targetMeta = meta(st, pd.to);
+    const targetMeta = territoryTraits(st, pd.to);
+    const attackerMeta = territoryTraits(st, pd.from);
     const b = B.createBattle({
       pack: rulesFor(st).id,
       attacker: pd.units,
       defender: T.units,
       terrain: targetMeta.terrain,
       fortress: targetMeta.fortress,
+      attackerEffects: attackerMeta.effects,
+      defenderEffects: targetMeta.effects,
       seed: rndInt(st.rng, 2 ** 31),
       attHpMult: pd.attHpMult,
       defHpMult: pd.defHpMult,
@@ -86,7 +94,14 @@ export function createCombatFlow({ log, checkWin, meta, formatUnits = fmtUnits }
       }
       st.pending = null;
       st.phase = 'main';
-      checkWin(st);
+      checkGameWin(st);
+    }
+    // In auto mode no battle is played on screen, so skip the result screen and
+    // leave the phase reached by normal combat resolution (main/gameover/minigame).
+    if (st.settings?.battleMode === 'auto') {
+      st.battle = null;
+      st.battleResultReturn = null;
+      return;
     }
     // Keep the completed battle available to the result screen. Closing it restores
     // the phase reached by normal combat resolution, including game over.
@@ -125,7 +140,9 @@ export function createCombatFlow({ log, checkWin, meta, formatUnits = fmtUnits }
       const inputs = cleanInputs(a.inputs);
       if (!inputs) return 'Invalid input log.';
       const res = simulate(mg.game, mg.seed, inputs);
-      const rw = rewardOf(mg.game, res);
+      const mgRules = rulesFor(st).rules?.miniGames;
+      const def = mgRules?.games?.[mg.game];
+      const rw = def ? def.apply({ result: res }) : rewardOf(mg.game, res);
       const tier = rw.tier;
       if (mg.game === 'rail') {
         const defOwner = st.territories[pd.to].owner;

@@ -1,11 +1,10 @@
-// Pure canvas rendering routines for the tactical battle grid and unit stacks.
+﻿// Pure canvas rendering routines for the tactical battle grid and unit stacks.
 
-import { UNITS } from '../../shared/data.js';
 import * as B from '../../shared/battle.js';
 import { drawTile, drawUnitStack } from '../drawHelpers.js';
 import { GLYPH, TILE, TILE_COL, TILE_SPRITE, UNIT_SPRITE } from './constants.js';
 
-export function drawBattleBoard(ctx, b, { selId, vm, sprites }) {
+export function drawBattleBoard(ctx, b, { selId, vm, sprites, units }) {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
 
   drawTiles(ctx, b, sprites);
@@ -14,7 +13,7 @@ export function drawBattleBoard(ctx, b, { selId, vm, sprites }) {
 
   const sel = selId ? B.getStack(b, selId) : null;
   const { canNow, canMove } = sel && vm.human
-    ? drawSelectionOverlays(ctx, b, sel)
+    ? drawSelectionOverlays(ctx, b, sel, units)
     : { canNow: new Set(), canMove: new Set() };
 
   for (const s of b.stacks) {
@@ -26,6 +25,7 @@ export function drawBattleBoard(ctx, b, { selId, vm, sprites }) {
       active: s.side === b.turn,
       colour: vm.colors[s.side],
       sprites,
+      units,
     });
   }
 }
@@ -112,7 +112,7 @@ function drawReadyHighlights(ctx, b) {
   }
 }
 
-function drawSelectionOverlays(ctx, b, sel) {
+function drawSelectionOverlays(ctx, b, sel, units) {
   const canNow = new Set();
   const canMove = new Set();
 
@@ -125,7 +125,7 @@ function drawSelectionOverlays(ctx, b, sel) {
     }
   }
 
-  const range = UNITS[sel.type].range;
+  const range = units[sel.type].range;
   if (!sel.attacked && range > 1) {
     ctx.fillStyle = 'rgba(242, 145, 55, 0.3)';
     for (let y = 0; y < b.h; y++) {
@@ -144,7 +144,7 @@ function drawSelectionOverlays(ctx, b, sel) {
   return { canNow, canMove };
 }
 
-function drawStack(ctx, s, { selected, hitNow, hitMove, active, colour, sprites }) {
+function drawStack(ctx, s, { selected, hitNow, hitMove, active, colour, sprites, units }) {
   const cx = s.x * TILE + TILE / 2;
   const cy = s.y * TILE + TILE / 2 - 4;
   const radius = 29;
@@ -187,7 +187,7 @@ function drawStack(ctx, s, { selected, hitNow, hitMove, active, colour, sprites 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = '700 12px system-ui, sans-serif';
-  ctx.fillText(GLYPH[s.type] ?? UNITS[s.type]?.short?.[0] ?? '?', cx - 20, cy - 20);
+  ctx.fillText(GLYPH[s.type] ?? units[s.type]?.short?.[0] ?? '?', cx - 20, cy - 20);
 
   // Stack count
   ctx.font = '800 24px system-ui, sans-serif';

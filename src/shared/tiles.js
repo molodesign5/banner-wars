@@ -9,14 +9,32 @@ import {
 import { getPack, rulesFor } from './packs/index.js';
 import { zero } from './rules/helpers.js';
 
-export const DRAW_POOL = getPack().tiles.pool;
+/**
+ * @returns {any[]}
+ */
+export function drawPool() {
+  return getPack().tiles.pool;
+}
 
-export function peekTileTemplate(territories, q, r, pool = DRAW_POOL) {
+/**
+ * @param {Record<string, any>} territories
+ * @param {number} q
+ * @param {number} r
+ * @param {any[]} [pool]
+ * @returns {any}
+ */
+export function peekTileTemplate(territories, q, r, pool) {
+  if (pool === undefined) pool = drawPool();
   const count = Object.keys(territories).length;
   const hash = Math.abs((count * 73856093) ^ (q * 19349663) ^ (r * 83492791));
   return pool[hash % pool.length];
 }
 
+/**
+ * @param {any} st
+ * @param {any} action
+ * @returns {string | null}
+ */
 export function applyPlaceTile(st, action) {
   const { q, r, rot = 0 } = action;
   if (!isValidPlacement(st.territories, q, r)) {
@@ -61,6 +79,12 @@ export function applyPlaceTile(st, action) {
   return null;
 }
 
+/**
+ * @param {any} state
+ * @param {number} [targetCount]
+ * @param {number} [seed]
+ * @returns {any}
+ */
 export function generateHexMap(state, targetCount = 24, seed = 1) {
   const R = rulesFor(state);
   state.territories = {

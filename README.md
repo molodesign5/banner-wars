@@ -16,6 +16,10 @@ npm run test:ui      # optional: game page, views and sandbox page in jsdom (nee
 
 Needs Node 18+ only for the dev server and tests. The game itself is static files, so any static host works (`python -m http.server`, Cloudflare Pages with no build command and output directory `/`, ...). ES modules do not load from `file://`, so open it through a server.
 
+## Type checking
+
+`jsconfig.json` enables `checkJs`/`allowJs` for `src/`. Editors (and `npx tsc --noEmit -p jsconfig.json`) use the JSDoc on packs and their direct dependencies for type feedback. See `agent.md` for the repository guide.
+
 ## Deploy
     npx wrangler secret put SESSION_SECRET
     npx wrangler secret put METERED_API_KEY

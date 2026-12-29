@@ -430,10 +430,33 @@ export function createSpriteStore(manifest = DEFAULT_SPRITE_MANIFEST) {
     }
   }
 
+  function setManifest(next = DEFAULT_SPRITE_MANIFEST) {
+    templates.clear();
+    for (const [key, value] of Object.entries(next)) templates.set(key, value);
+    clearTintCache();
+    notify('*', null);
+  }
+
   function clearTintCache() {
     rasterCache.clear();
     pending.clear();
   }
 
-  return { preload, getTinted, drawOrFallback, register, subscribe, clearTintCache };
+  async function loadOverrides(svgs) {
+    if (!svgs || typeof svgs !== 'object') return;
+    for (const [key, src] of Object.entries(svgs)) {
+      try {
+        let svgText = src;
+        if (typeof src === 'string' && !src.trim().startsWith('<')) {
+          const res = await fetch(src);
+          svgText = await res.text();
+        }
+        register(key, svgText);
+      } catch (err) {
+        console.warn(`Sprite override failed to load: ${key}`, err);
+      }
+    }
+  }
+
+  return { preload, getTinted, drawOrFallback, register, setManifest, loadOverrides, subscribe, clearTintCache };
 }

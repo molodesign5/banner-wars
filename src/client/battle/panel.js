@@ -1,10 +1,9 @@
-// DOM rendering helpers for the battle sidebar panel and post-battle result overlay.
+﻿// DOM rendering helpers for the battle sidebar panel and post-battle result overlay.
 
-import { UNITS } from '../../shared/data.js';
 import * as B from '../../shared/battle.js';
 import { esc } from './constants.js';
 
-export function renderBattlePanel(root, b, vm, selId) {
+export function renderBattlePanel(root, b, vm, selId, units) {
   const color = side => vm.colors[side];
   const tname = vm.territoryName || b.territory;
   const nameA = esc(b.names.A);
@@ -22,8 +21,8 @@ export function renderBattlePanel(root, b, vm, selId) {
 
   const row = s => {
     const canAct = s.side === b.turn && !s.attacked;
-    const mark = canAct ? (s.moved ? 'moved · action left' : 'action left') : s.side === b.turn ? 'spent' : '';
-    return `<div class="srow ${s.id === selId ? 'sel' : ''} ${canAct ? 'can-act' : ''}"><span class="dot" style="background:${color(s.side)}"></span>${UNITS[s.type].name} \u00d7${B.count(s)} <small>${Math.ceil(s.hp)}/${s.n0 * B.unitHp(s.type)} hp ${mark}</small></div>`;
+    const mark = canAct ? (s.moved ? 'moved Â· action left' : 'action left') : s.side === b.turn ? 'spent' : '';
+    return `<div class="srow ${s.id === selId ? 'sel' : ''} ${canAct ? 'can-act' : ''}"><span class="dot" style="background:${color(s.side)}"></span>${units[s.type].name} \u00d7${B.count(s)} <small>${Math.ceil(s.hp)}/${s.n0 * B.unitHp(s.type)} hp ${mark}</small></div>`;
   };
   root.querySelector('#bStacks').innerHTML = b.stacks.filter(s => s.hp > 0).map(row).join('');
   root.querySelector('#bLog').innerHTML = b.log.slice(-7).map(l => `<div>${esc(l)}</div>`).join('');
@@ -34,7 +33,7 @@ export function renderBattlePanel(root, b, vm, selId) {
   root.querySelector('#bRetreat').disabled = !(human && b.turn === 'A');
 
   const selStack = selId ? B.getStack(b, selId) : null;
-  const rangedHint = UNITS[selStack?.type]?.range > 1 ? ' Orange tiles: attack range.' : '';
+  const rangedHint = units[selStack?.type]?.range > 1 ? ' Orange tiles: attack range.' : '';
   root.querySelector('#bHint').textContent = human
     ? (selId
         ? `Blue tiles: move. Click a ringed enemy to attack (dashed ring: move, then attack).${rangedHint}`
@@ -42,7 +41,7 @@ export function renderBattlePanel(root, b, vm, selId) {
     : vm.waiting || 'The computer is playing\u2026';
 }
 
-export function renderBattleResult(root, b, vm) {
+export function renderBattleResult(root, b, vm, units) {
   root.querySelector('.battle-wrap').hidden = true;
   root.querySelector('#bResult').hidden = false;
 
@@ -58,13 +57,13 @@ export function renderBattleResult(root, b, vm) {
   root.querySelector('#bResultTitle').textContent = title;
   root.querySelector('#bResultSummary').textContent = `Battle for ${vm.territoryName}.`;
   root.querySelector('#bResultDefender').textContent = `Defender: ${b.names.D}.`;
-  root.querySelector('#bResultLand').textContent = `Land lost: ${outcome === 'A' ? 'Yes — captured by the attackers.' : 'No — held by the defender.'}`;
+  root.querySelector('#bResultLand').textContent = `Land lost: ${outcome === 'A' ? 'Yes â€” captured by the attackers.' : 'No â€” held by the defender.'}`;
 
   const army = side => {
     const survivors = B.survivors(b, side);
     const label = Object.entries(survivors)
       .filter(([, n]) => n > 0)
-      .map(([k, n]) => `${n} ${UNITS[k].name.toLowerCase()}`)
+      .map(([k, n]) => `${n} ${units[k].name.toLowerCase()}`)
       .join(', ') || 'none';
     return `<p><strong>${esc(b.names[side])}:</strong> ${esc(label)} remaining</p>`;
   };

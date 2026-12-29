@@ -2,11 +2,11 @@
 // (an AI player or the neutral garrison). Used for AI slots, neutral defenders and tests.
 
 import { rulesFor, hasTrait } from './packs/index.js';
-import { ADJ, controllerOf, total, movable, unitCost } from './rules.js';
+import { controllerOf, total, movable, unitCost, neighborsOf as sharedNeighbors } from './rules.js';
 import * as B from './battle.js';
 
 const territoryIds = st => Object.keys(st.territories);
-const neighborsOf = (st, id) => (st.adj?.[id] ?? ADJ[id] ?? []).filter(nid => st.territories[nid]);
+const neighborsOf = (st, id) => sharedNeighbors(st, id).filter(nid => st.territories[nid]);
 const BATTLE_MAP = {
   move: a => ({ type: 'BATTLE_MOVE', stack: a.stack, x: a.x, y: a.y }),
   attack: a => ({ type: 'BATTLE_ATTACK', stack: a.stack, target: a.target }),
@@ -41,6 +41,26 @@ export function nextAiAction(st) {
   const owned = territoryIds(st).filter(id => st.territories[id].owner === me);
   if (!owned.length) return { type: 'END_TURN', by };
 
+  // Build the highest-priority affordable structure on a threatened territory.
+  const buildingRules = R.rules?.buildings;
+  const buildingDefs = R.buildings || {};
+  if (buildingRules?.canBuild && Object.keys(buildingDefs).length) {
+    let choice = null;
+    for (const id of owned) {
+      const territory = { ...st.territories[id], ...R.tb[id] };
+      const threat = enemyAdj(st, id, me);
+      for (const [building, def] of Object.entries(buildingDefs)) {
+        if (!(def.aiPriority > 0) || buildingRules.canBuild({
+          st, player: p, territory, buildingId: building, defs: buildingDefs,
+          slotLimit: buildingRules.slotLimit,
+        })) continue;
+        const score = def.aiPriority + Math.min(3, threat / 4);
+        if (!choice || score > choice.score) choice = { id, building, score };
+      }
+    }
+    if (choice) return { type: 'BUILD', by, territory: choice.id, building: choice.building };
+  }
+
   // 1. Recruit on the most threatened border territory.
   if (p.gold >= unitCost(st, basic)) {
     let target = owned[0], bestThreat = -Infinity;
@@ -60,6 +80,7 @@ export function nextAiAction(st) {
 
   // 2. Attack the weakest-looking neighbour.
   let best = null;
+  const fortressFactor = rulesFor(st)?.rules?.ai?.fortressFactor ?? 1.35;
   for (const id of owned) {
     const t = st.territories[id];
     const mv = movable(t);
@@ -72,7 +93,7 @@ export function nextAiAction(st) {
     for (const nb of neighborsOf(st, id)) {
       const d = st.territories[nb];
       if (d.owner === me) continue;
-      const defence = total(d.units) * ((d.fortress ?? R.tb[nb]?.fortress) ? 1.35 : 1);
+      const defence = total(d.units) * ((d.fortress ?? R.tb[nb]?.fortress) ? fortressFactor : 1);
       const ratio = sendTotal / Math.max(1, defence);
       if (ratio >= 1.5) {
         const score = ratio + (d.owner === -1 ? 0.3 : 0);

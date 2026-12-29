@@ -64,6 +64,7 @@ export function createBattle(o) {
   return {
     pack: R.id, w: W, h: H, tiles, stacks, turn: 'A', round: 1, maxRounds: MAX_ROUNDS, rng,
     fortress: !!o.fortress, terrain: o.terrain, territory: o.territory, from: o.from,
+    attackerEffects: o.attackerEffects || {}, defenderEffects: o.defenderEffects || {},
     attackerId: o.attackerId, defenderId: o.defenderId,
     names: o.names || { A: 'Attackers', D: 'Defenders' },
     result: null, log: ['The armies take the field.'],
@@ -109,14 +110,18 @@ export function calcDamage(b, att, ax, ay, def, counter = false) {
   const MODS = R.combat.modifiers;
   const mult = R.combat.matchup[att.type]?.[def.type] ?? 1;
   let d = count(att) * R.units[att.type].atk * mult;
-  if (hasTrait(R, att.type, 'weakInMelee') && dist(def, ax, ay) === 1) d *= MODS.artilleryMeleeMult;
-  const atkMod = R.terrain.tiles[b.tiles[ay][ax]].atkMod;
-  if (atkMod) d *= MODS[atkMod];
-  const defMod = R.terrain.tiles[b.tiles[def.y][def.x]].defMod;
-  if (defMod) d *= MODS[defMod];
-  if (def.side === 'D' && b.fortress) d *= MODS.fortressDefMult;
-  if (!counter && hasTrait(R, att.type, 'charge') && att.moveDist >= MODS.cavalryChargeMinDist) d *= MODS.cavalryChargeMult;
-  if (counter) d *= MODS.counterMult;
+  const modifiers = R.rules?.battle?.damageModifiers ?? [];
+
+  const ctx = {
+    att, def, distance: dist(def, ax, ay), from: { x: ax, y: ay }, counter,
+    battle: b, mods: MODS,
+    has: (u, trait) => hasTrait(R, u.type, trait),
+    tileMod: (pos, kind) => {
+      const code = R.terrain.tiles[b.tiles[pos.y][pos.x]]?.[kind];
+      return code ? MODS[code] : 1;
+    },
+  };
+  for (const m of modifiers) d *= (m.apply(ctx) ?? 1);
   return d;
 }
 

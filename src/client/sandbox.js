@@ -12,14 +12,14 @@ import { BattleView } from './battleView.js';
 import { playMinigame } from './minigameView.js';
 import { mountOverlays } from './overlays.js';
 import { createSpriteStore, DEFAULT_SPRITE_MANIFEST } from './sprites.js';
-import { rulesFor } from '../shared/packs/index.js';
+import { rulesFor, getPack } from '../shared/packs/index.js';
 import { createAudio } from './audio.js';
-import { PLAYER_COLORS } from '../shared/data.js';
-import { listPacks, getPack } from '../shared/packs/index.js';
+import { listPacks } from '../shared/packs/index.js';
 import './rulesEditor.js';
 import { applyAction, generateHexMap } from '../shared/rules.js';
 import { MapView } from './mapView.js';
 export const sprites = createSpriteStore({ ...DEFAULT_SPRITE_MANIFEST, ...(rulesFor().sprites || {}) });
+let activePack = rulesFor();
 sprites.preload();
 
 export const audio = createAudio();
@@ -55,14 +55,22 @@ for (const b of document.querySelectorAll('.tab')) {
 // Battle tab
 // ================================================================================================
 const COLORS = { A: '#d2473f', D: '#3d86d8' };
-let selectedPack = 'classic';
+let selectedPack = 'base';
 function refreshPackSelect() {
   const sel = document.getElementById('pack-select');
   if (!sel) return;
   sel.innerHTML = listPacks().map(p => `<option value="${p.id}" ${p.id === selectedPack ? 'selected' : ''}>${p.name}</option>`).join('');
 }
 refreshPackSelect();
-window.addEventListener('pack-loaded', refreshPackSelect);
+window.addEventListener('pack-loaded', event => {
+  refreshPackSelect();
+  try {
+    selectedPack = event.detail?.id || selectedPack;
+    activePack = getPack(selectedPack);
+    sprites.setManifest({ ...DEFAULT_SPRITE_MANIFEST, ...activePack.sprites });
+    sprites.loadOverrides(activePack.data.visuals?.svgs || {});
+  } catch (err) { toast(err.message); }
+});
 
 function readCfg() {
   const num = id => Math.max(0, Math.min(40, Number($(id).value) || 0));
@@ -476,7 +484,8 @@ function mountMapSandbox(sprites) {
       current: 0,
       actionCount: 0,
       tilePlacedThisTurn: false,
-      players: PLAYER_COLORS.map((c) => ({ name: c.name, color: c.hex })),
+      pack: selectedPack,
+      players: activePack.colors.map((c) => ({ name: c.name, color: c.hex })),
       territories: {},
       adj: {},
     };

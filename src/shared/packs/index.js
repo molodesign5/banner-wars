@@ -2,22 +2,35 @@
 // or map data directly; it asks for the pack named by the state: rulesFor(st).
 // A pack may `extends` another one: objects merge key by key, arrays are replaced whole.
 
-import manifest from './classic/manifest.json' with { type: 'json' };
-import units from './classic/units.json' with { type: 'json' };
-import combat from './classic/combat.json' with { type: 'json' };
-import config from './classic/config.json' with { type: 'json' };
-import map from './classic/map.json' with { type: 'json' };
-import terrain from './classic/terrain.json' with { type: 'json' };
-import tiles from './classic/tiles.json' with { type: 'json' };
-import sprites from './classic/sprites.json' with { type: 'json' };
-import hexagones from './classic/hexagones.json' with { type: 'json' };
+import manifest from './base/manifest.json' with { type: 'json' };
+import units from './base/units.json' with { type: 'json' };
+import combat from './base/combat.json' with { type: 'json' };
+import config from './base/config.json' with { type: 'json' };
+import map from './base/map.json' with { type: 'json' };
+import terrain from './base/terrain.json' with { type: 'json' };
+import tiles from './base/tiles.json' with { type: 'json' };
+import sprites from './base/sprites.json' with { type: 'json' };
+import hexagones from './base/hexagones.json' with { type: 'json' };
+import * as battle from './base/rules/battle.js';
+import * as turn from './base/rules/turn.js';
+import * as movement from './base/rules/movement.js';
+import * as events from './base/rules/events.js';
+import * as miniGames from './base/rules/minigames.js';
+import * as buildings from './base/rules/buildings.js';
 import { digest } from '../hash.js';
 import { checkPack } from './validate.js';
+import frontier from './frontier/index.js';
 
-export const DEFAULT_PACK = 'classic';
+export const DEFAULT_PACK = 'base';
 const packs = new Map();
+const rulesMap = new Map();
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+/**
+ * @param {any} base
+ * @param {any} over
+ * @returns {any}
+ */
 export const merge = (base, over) => {
   if (!isObj(base) || !isObj(over)) return over === undefined ? base : over;
   const out = { ...base };
@@ -40,23 +53,42 @@ function buildSprites(raw) {
   return out;
 }
 
-/** raw = { manifest, units, combat, config, map, terrain, tiles } */
-export function registerPack(input) {
-  const parent = input.manifest.extends;
+/**
+ * Register a rules pack. `data` is the pack's raw data object; `rules` is the pack's rules module namespace.
+ * @param {any} data
+ * @param {any} [rules]
+ * @returns {any}
+ */
+export function registerPack(data, rules) {
+  if (rules === undefined && data && typeof data === 'object' && ('rules' in data) && ('data' in data)) {
+    rules = data.rules;
+    data = data.data;
+  }
+  const parent = data?.manifest?.extends;
   if (parent && !packs.has(parent)) throw new Error(`Unknown parent pack "${parent}".`);
-  const raw = structuredClone(parent ? merge(packs.get(parent).raw, input) : input);
-  const errors = checkPack(raw);
+  const parentPack = parent ? packs.get(parent) : null;
+  const parentRaw = parentPack?.raw ?? null;
+  const parentRules = parent ? (rulesMap.get(parent) ?? {}) : {};
+  const mergedRules = rules ? { ...parentRules, ...rules } : parentRules;
+  const raw = structuredClone(parent ? merge(parentRaw, data) : data);
+  const errors = checkPack(raw, mergedRules);
   if (errors.length) throw new Error(`Pack "${raw.manifest.id}": ${errors.join(' ')}`);
+  const rulesVersionChain = [
+    ...(parentPack?.rulesVersionChain ?? []),
+    { id: raw.manifest.id, rulesVersion: raw.manifest.rulesVersion ?? 1 },
+  ];
 
   const unitKeys = Object.keys(raw.units);
   const territories = raw.map.territories;
   const order = (raw.config.casualtyOrder || []).filter(k => unitKeys.includes(k));
   const pack = Object.freeze({
     raw,
+    data: raw,
     id: raw.manifest.id,
     version: raw.manifest.version,
     name: raw.manifest.name,
-    hash: digest(raw),
+    rulesVersionChain,
+    hash: digest({ data: raw, rulesVersionChain }),
     units: raw.units,
     unitKeys,
     roles: Object.fromEntries(unitKeys.filter(k => raw.units[k].role).map(k => [raw.units[k].role, k])),
@@ -69,8 +101,10 @@ export function registerPack(input) {
     colors: raw.config.playerColors,
     terrain: raw.terrain,
     tiles: raw.tiles,
+    buildings: raw.buildings,
     sprites: buildSprites(raw),
     hexagones: raw.hexagones || {},
+    rules: mergedRules,
     territories: territories.map(t => {
       const hex = t.hex ? raw.hexagones?.[t.hex] : null;
       return hex ? { ...t, terrain: hex.terrain ?? t.terrain, fortress: hex.fortress ?? t.fortress, railway: hex.railway ?? t.railway, income: hex.income ?? t.income, hexSprite: hex.sprite } : t;
@@ -83,25 +117,49 @@ export function registerPack(input) {
     regions: raw.map.regions.map(r => ({ ...r, territories: territories.filter(t => t.region === r.id).map(t => t.id) })),
   });
   packs.set(pack.id, pack);
+  rulesMap.set(pack.id, mergedRules);
   return pack;
 }
 
-registerPack({ manifest, units, combat, config, map, terrain, tiles, sprites, hexagones });
+registerPack({ manifest, units, combat, config, map, terrain, tiles, sprites, hexagones }, { battle, turn, movement, events, miniGames, buildings, ai: { fortressFactor: 1.35 } });
 
+registerPack(frontier.data, frontier.rules);
+
+/** @returns {{ id: string, name: string }[]} */
 export const listPacks = () => [...packs.values()].map(({ id, name }) => ({ id, name }));
 
+/**
+ * @param {any} [id]
+ * @returns {any}
+ */
 export function getPack(id = DEFAULT_PACK) {
   const p = packs.get(id);
   if (!p) throw new Error(`Unknown rules pack "${id}".`);
   return p;
 }
 
-/** The pack used by a state, a battle or a config. Anything without one uses the classic rules. */
-export const rulesFor = x => getPack(x?.settings?.pack?.id ?? x?.pack?.id ?? x?.pack ?? DEFAULT_PACK);
+/** The pack used by a state, a battle or a config. Anything without one uses the base rules. */
+/**
+ * @param {any} [x]
+ * @returns {any}
+ */
+export const rulesFor = x => getPack(typeof x === 'string' ? x : (x?.settings?.pack?.id ?? x?.pack?.id ?? x?.pack ?? DEFAULT_PACK));
+/** @type {typeof rulesFor} */
+export const packFor = rulesFor;
 
+/**
+ * @param {any} [id]
+ * @returns {{ id: string, version: any, hash: string }}
+ */
 export function packRef(id) {
   const { hash, version, id: packId } = getPack(id?.id ?? id ?? DEFAULT_PACK);
   return { id: packId, version, hash };
 }
 
+/**
+ * @param {any} rules
+ * @param {string} key
+ * @param {string} trait
+ * @returns {boolean}
+ */
 export const hasTrait = (rules, key, trait) => !!rules.units[key]?.traits?.includes(trait);

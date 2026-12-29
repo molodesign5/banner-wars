@@ -1,12 +1,14 @@
 // Draws the strategic hex map on a canvas and turns pointer positions into territory ids / open slots.
 
-import { TERRITORIES, MAP_W, MAP_H, NEUTRAL_COLOR } from '../shared/data.js';
 import { total, movable, peekTileTemplate } from '../shared/rules.js';
 import { drawBox, drawTile } from './drawHelpers.js';
-import { axialToPixel, hexKey, openPlacementSlots, pixelToAxial } from '../shared/hex.js';
+import { axialToPixel, hexKey, openPlacementSlots, pixelToAxial, applyClassicHexLayout } from '../shared/hex.js';
 import { createCamera } from './camera.js';
+import { rulesFor } from '../shared/packs/index.js';
 
 const BADGE_R = 13;
+const MAP_W = 960;
+const MAP_H = 600;
 
 const MAP_TERRAIN_SPRITE = {
   plain: 'meadow',
@@ -21,18 +23,13 @@ const PARCHMENT = [214, 205, 176];
 
 export const HEX_R = 64;
 const HEX_BOX = HEX_R * (120 / 56);
-const ORIGIN_X = MAP_W / 2;
-const ORIGIN_Y = MAP_H / 2;
 
 // Convert territory list into axial coords (preserves explicit q/r; centers legacy 5x5 layout around 0,0)
-export function layoutTerritoryHexes(territories) {
-  return territories.map((t, idx) => {
-    const col = (idx % 5) - 2;
-    const row = Math.floor(idx / 5) - 2;
-    const q = t.q !== undefined ? t.q : col - Math.floor(row / 2);
-    const r = t.r !== undefined ? t.r : row;
-    const { x, y } = axialToPixel(q, r, HEX_R, ORIGIN_X, ORIGIN_Y);
-    return { ...t, q, r, x, y };
+export function layoutTerritoryHexes(territories, mapWidth = MAP_W, mapHeight = MAP_H) {
+  const originX = mapWidth / 2, originY = mapHeight / 2;
+  return applyClassicHexLayout(territories).map((t) => {
+    const { x, y } = axialToPixel(t.q, t.r, HEX_R, originX, originY);
+    return { ...t, q: t.q, r: t.r, x, y };
   });
 }
 
@@ -47,10 +44,10 @@ function traceHexPath(ctx, cx, cy, radius) {
   ctx.closePath();
 }
 
-export function drawPlacementSlots(ctx, territories, hoverSlot) {
+export function drawPlacementSlots(ctx, territories, hoverSlot, mapWidth = MAP_W, mapHeight = MAP_H) {
   const placed = new Set(territories.map((t) => hexKey(t.q, t.r)));
   for (const slot of openPlacementSlots(placed)) {
-    const { x, y } = axialToPixel(slot.q, slot.r, HEX_R, ORIGIN_X, ORIGIN_Y);
+    const { x, y } = axialToPixel(slot.q, slot.r, HEX_R, mapWidth / 2, mapHeight / 2);
     const active = hoverSlot && hoverSlot.q === slot.q && hoverSlot.r === slot.r;
     ctx.save();
     traceHexPath(ctx, x, y, HEX_R);
@@ -69,7 +66,9 @@ export class MapView {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.sprites = sprites;
-    this.hexes = layoutTerritoryHexes(TERRITORIES);
+    this.hexes = layoutTerritoryHexes(rulesFor().territories);
+    this.mapWidth = MAP_W;
+    this.mapHeight = MAP_H;
     this.hexById = Object.fromEntries(this.hexes.map((h) => [h.id, h]));
     this.hoverSlot = null;
     this.placingTile = false;
@@ -128,12 +127,12 @@ export class MapView {
   }
 
   syncHexes(st) {
-    const merged = Object.entries(st.territories).map(([id, s]) => ({
-      ...(this.hexById[id] ?? {}),
-      ...s,
-      id,
-    }));
-    this.hexes = layoutTerritoryHexes(merged);
+    const R = rulesFor(st);
+    this.mapWidth = R.config.mapWidth ?? MAP_W;
+    this.mapHeight = R.config.mapHeight ?? MAP_H;
+    const base = new Map(R.territories.map(t => [String(t.id), t]));
+    const merged = Object.entries(st.territories).map(([id, s]) => ({ ...(base.get(id) ?? {}), ...s, id }));
+    this.hexes = layoutTerritoryHexes(merged, this.mapWidth, this.mapHeight);
     this.hexById = Object.fromEntries(this.hexes.map((h) => [h.id, h]));
   }
 
@@ -164,7 +163,7 @@ export class MapView {
 
   hexAtEvent(ev) {
     const { x, y } = this.camera.screenToWorld(ev);
-    return pixelToAxial(x, y, HEX_R, ORIGIN_X, ORIGIN_Y);
+    return pixelToAxial(x, y, HEX_R, this.mapWidth / 2, this.mapHeight / 2);
   }
 
   actionAtEvent(ev) {
@@ -201,7 +200,7 @@ export class MapView {
     this.camera.apply(ctx);
 
     if (this.placingTile) {
-      drawPlacementSlots(ctx, this.hexes, this.hoverSlot);
+      drawPlacementSlots(ctx, this.hexes, this.hoverSlot, this.mapWidth, this.mapHeight);
     }
     if (this.placingTile && this.hoverSlot) {
       this.drawGhostTile(ctx, st, this.hoverSlot, this.pendingRot);
@@ -236,13 +235,13 @@ export class MapView {
   }
 
   drawSea(ctx) {
-    const g = ctx.createLinearGradient(0, 0, 0, MAP_H);
+    const g = ctx.createLinearGradient(0, 0, 0, this.mapHeight);
     g.addColorStop(0, '#173b4b'); g.addColorStop(1, '#0f2a37');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, MAP_W, MAP_H);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, this.mapWidth, this.mapHeight);
     ctx.strokeStyle = 'rgba(160,210,225,0.07)'; ctx.lineWidth = 1.5;
     for (let y = 18; y < MAP_H; y += 34) {
       ctx.beginPath();
-      for (let x = 0; x <= MAP_W; x += 16) {
+    for (let x = 0; x <= this.mapWidth; x += 16) {
         const yy = y + Math.sin(x * 0.045 + y) * 3;
         if (x === 0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
       }
@@ -257,10 +256,11 @@ export class MapView {
     const rotStep = s.rot > 5 ? Math.round(s.rot / 60) : (s.rot || 0);
     const rotRad = (((rotStep % 6) + 6) % 6) * (Math.PI / 3);
 
-    const color = s.owner >= 0 ? st.players[s.owner].color : NEUTRAL_COLOR;
+    const neutralColor = rulesFor(st).config.neutralColor;
+    const color = s.owner >= 0 ? st.players[s.owner].color : neutralColor;
     const hexTint = s.owner >= 0
       ? `rgb(${mix(hexRgb(color), PARCHMENT, 0.24).map(Math.round).join(',')})`
-      : NEUTRAL_COLOR;
+      : neutralColor;
 
     const fallbackHex = (c) => {
       traceHexPath(c, x, y, HEX_R);
@@ -292,6 +292,23 @@ export class MapView {
 
     // Terrain/fortress/railway are now rendered by the hexagon sprite itself.
     ctx.restore();
+
+    if (s.buildings?.length) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x + 38, y + 34, 11, 0, Math.PI * 2);
+      ctx.fillStyle = '#5a3b22';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#f2d18a';
+      ctx.stroke();
+      ctx.fillStyle = '#fff4d6';
+      ctx.font = '700 11px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(s.buildings.length), x + 38, y + 34);
+      ctx.restore();
+    }
 
     // 3. Upright name label, unit count badge, and movable dot
     ctx.save();
@@ -331,10 +348,10 @@ export class MapView {
 
   drawGhostTile(ctx, st, slot, rot = 0) {
     const { q, r } = slot;
-    const { x, y } = axialToPixel(q, r, HEX_R, ORIGIN_X, ORIGIN_Y);
+    const { x, y } = axialToPixel(q, r, HEX_R, this.mapWidth / 2, this.mapHeight / 2);
     const template = peekTileTemplate(st.territories, q, r);
     const rotRad = (((rot % 6) + 6) % 6) * (Math.PI / 3);
-    const tint = st.players[st.current]?.color ?? NEUTRAL_COLOR;
+    const tint = st.players[st.current]?.color ?? rulesFor(st).config.neutralColor;
 
     ctx.save();
     ctx.globalAlpha = 0.58;

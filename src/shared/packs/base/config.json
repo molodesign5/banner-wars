@@ -1,7 +1,7 @@
 {
   "mapWidth": 960,
   "mapHeight": 600,
-  "maxGarrison": 40,
+  "maxGarrison": 40,"maxBuildings": 3,
   "casualtyOrder": ["i", "a", "c"],
   "neutralColor": "#9a9378",
   "eventChance": 0.6,

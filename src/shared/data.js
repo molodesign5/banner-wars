@@ -3,7 +3,7 @@
 
 import { getPack } from './packs/index.js';
 
-const R = getPack('classic');
+const R = getPack('base');
 const config = R.config;
 
 export const MAP_W = config.mapWidth;

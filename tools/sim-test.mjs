@@ -1,5 +1,5 @@
 // Run with: npm test
-import { createGame, applyAction, controllerOf, total, ADJ } from '../src/shared/rules.js';
+import { createGame, applyAction, controllerOf, total } from '../src/shared/rules.js';
 import { nextAiAction } from '../src/shared/ai.js';
 import { TERRITORIES, UNIT_KEYS } from '../src/shared/data.js';
 import { Runner, simulate, tierOf, cleanInputs } from '../src/shared/minigames.js';
@@ -10,6 +10,8 @@ const ok = (cond, msg) => { if (!cond) { failed++; console.error('FAIL:', msg); 
 
 // ---- 1. Map graph ---------------------------------------------------------------------------
 {
+  const __adjState = createGame({ players: [{}, {}], seed: 1 });
+  const ADJ = __adjState.adj;
   const ids = TERRITORIES.map(t => t.id);
   for (const id of ids) {
     ok(ADJ[id].length >= 2, `${id} has at least 2 neighbours (${ADJ[id].length})`);
@@ -67,7 +69,7 @@ function botRun(game, seed) {
   ok(!applyAction(st, { type: 'RECRUIT', by: me, territory: mine, unit: 'a', count: 99 }).ok, 'oversized recruit rejected');
   const other = Object.keys(st.territories).find(id => st.territories[id].owner !== me);
   ok(!applyAction(st, { type: 'RECRUIT', by: me, territory: other, unit: 'i', count: 1 }).ok, 'recruit in foreign territory rejected');
-  ok(!applyAction(st, { type: 'MOVE', by: me, from: mine, to: ADJ[mine][0], units: { i: 99, c: 0, a: 0 } }).ok, 'moving too many units rejected');
+  ok(!applyAction(st, { type: 'MOVE', by: me, from: mine, to: st.adj[mine][0], units: { i: 99, c: 0, a: 0 } }).ok, 'moving too many units rejected');
   const r = applyAction(st, { type: 'RECRUIT', by: me, territory: mine, unit: 'i', count: 1 });
   ok(r.ok && r.state.territories[mine].units.i === st.territories[mine].units.i + 1, 'recruit works');
   ok(st.territories[mine].units.i === 2, 'applyAction does not mutate its input');

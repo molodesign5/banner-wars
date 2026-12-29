@@ -28,6 +28,11 @@ export const PHYS = {
   attackFrames: 10, attackCooldown: 26, reach: 56, maxFrames: 3000,
 };
 
+/**
+ * @param {string} game
+ * @param {number} seed
+ * @returns {any[]}
+ */
 export function generateCourse(game, seed) {
   const g = GAMES[game];
   const h = { s: seed | 0 };
@@ -44,6 +49,7 @@ export function generateCourse(game, seed) {
   return obs;
 }
 
+/** @type {any} */
 export class Runner {
   constructor(game, seed) {
     this.game = game;
@@ -126,6 +132,12 @@ export class Runner {
 }
 
 /** inputs: array of [frame, 'j' | 'a']. Returns the result object. */
+/**
+ * @param {string} game
+ * @param {number} seed
+ * @param {any[]} inputs
+ * @returns {any}
+ */
 export function simulate(game, seed, inputs) {
   const byFrame = new Map();
   for (const [f, k] of inputs) {
@@ -142,9 +154,18 @@ export function simulate(game, seed, inputs) {
   return r.result();
 }
 
+/**
+ * @param {any} res
+ * @returns {string}
+ */
 export const tierOf = res => (res.completed ? (res.hits === 0 ? 'perfect' : 'good') : 'fail');
 
 /** What a result is worth. The rules engine and the sandbox both read this, so they cannot drift apart. */
+/**
+ * @param {string} game
+ * @param {any} res
+ * @returns {any}
+ */
 export function rewardOf(game, res) {
   const tier = tierOf(res);
   if (game === 'rail') {
@@ -157,6 +178,10 @@ export function rewardOf(game, res) {
 }
 
 /** Human-readable reward table for UIs and docs. */
+/**
+ * @param {string} game
+ * @returns {any[]}
+ */
 export function rewardTable(game) {
   return game === 'rail'
     ? [['perfect', 'finish with no hits: 8 gold'], ['good', 'finish: 5 gold'], ['fail', 'out of lives: floor(progress x 4) gold']]
@@ -164,6 +189,10 @@ export function rewardTable(game) {
 }
 
 /** Validates an input log coming from a client. Returns a clean array or null. */
+/**
+ * @param {any} inputs
+ * @returns {any[] | null}
+ */
 export function cleanInputs(inputs) {
   if (!Array.isArray(inputs) || inputs.length > 3000) return null;
   const out = [];

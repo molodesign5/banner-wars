@@ -1,0 +1,23 @@
+{
+  "palisade": {
+    "name": "Palisade",
+    "aiPriority": 1,
+    "cost": { "gold": 4 },
+    "terrain": ["plain", "forest", "hill"],
+    "effects": { "defMult": 0.9 }
+  },
+  "watchtower": {
+    "name": "Watchtower",
+    "aiPriority": 3,
+    "cost": { "gold": 6 },
+    "terrain": ["hill", "forest"],
+    "effects": { "atkMult": 1.08 }
+  },
+  "keep": {
+    "name": "Keep",
+    "aiPriority": 2,
+    "cost": { "gold": 10 },
+    "requires": ["palisade"],
+    "effects": { "grants": "fortress" }
+  }
+}

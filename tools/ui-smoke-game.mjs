@@ -7,7 +7,8 @@ await import(root + '/src/client/main.js');
 const { TERRITORIES, TB } = await import(root + '/src/shared/data.js');
 const { layoutTerritoryHexes } = await import(root + '/src/client/mapView.js');
 const HEX = Object.fromEntries(layoutTerritoryHexes(TERRITORIES).map(t => [t.id, t])); // where the map draws each one
-const { ADJ } = await import(root + '/src/shared/rules.js');
+const { deriveHexAdjacency } = await import(root + '/src/shared/hex.js');
+const ADJ = deriveHexAdjacency(Object.fromEntries(layoutTerritoryHexes(TERRITORIES).map(t => [t.id, t])));
 const $ = s => document.querySelector(s);
 const click = el => el.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
 let battlesSeen = 0, overlayEverShown = false;

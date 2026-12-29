@@ -9,7 +9,7 @@ import { DEFAULT_SPRITE_MANIFEST, buildSvgDataUrl } from './sprites.js';
 
 const TABS = ['units', 'combat', 'config', 'map', 'terrain', 'sprites', 'hexagones'];
 const requested = new URLSearchParams(window.location.search).get('pack');
-let packId = listPacks().some(p => p.id === requested) ? requested : 'classic';
+let packId = listPacks().some(p => p.id === requested) ? requested : 'base';
 const fileOf = (id, tab) => `src/shared/packs/${id}/${tab}.json`;
 const parentOf = id => packParent(id);
 const parentData = {};   // tab -> the parent's effective values, when the pack extends another
@@ -76,16 +76,21 @@ function switchTab(tab) {
 
 /** The values of one file for a pack, with everything it inherits. */
 async function effective(id, tab) {
+  const parent = parentOf(id);
   let own;
   if (isLoaded(id)) {
     own = loadedPacks.get(id).files[tab];
     if (own === undefined) own = {};
   } else {
     const res = await fetch(fileOf(id, tab), { cache: 'no-store' });
-    if (!res.ok) throw new Error(`HTTP ${res.status} loading ${fileOf(id, tab)}`);
-    own = await res.json();
+    if (res.status === 404 && parent) {
+      // Child packs only need files for values they override; absent files inherit in full.
+      own = {};
+    } else {
+      if (!res.ok) throw new Error(`HTTP ${res.status} loading ${fileOf(id, tab)}`);
+      own = await res.json();
+    }
   }
-  const parent = parentOf(id);
   return parent ? merge(await effective(parent, tab), own) : own;
 }
 

@@ -1,7 +1,7 @@
 // Renders the tactical battle (8x6 grid) and turns clicks into battle actions.
 
-import { UNITS } from '../shared/data.js';
 import * as B from '../shared/battle.js';
+import { rulesFor } from '../shared/packs/index.js';
 import { BattleAnimator } from './battle/animator.js';
 import { TILE } from './battle/constants.js';
 import { renderBattlePanel, renderBattleResult } from './battle/panel.js';
@@ -74,7 +74,8 @@ export class BattleView {
   showResult(b, vm) {
     this.b = b;
     this.vm = { ...vm, human: true };
-    renderBattleResult(this.root, b, this.vm);
+    this.root.hidden = false;
+    renderBattleResult(this.root, b, this.vm, rulesFor(b).units);
   }
 
   hide() {
@@ -91,12 +92,13 @@ export class BattleView {
       selId: this.sel,
       vm: this.vm,
       sprites: this.sprites,
+      units: rulesFor(this.b).units,
     });
     this.animator.draw(this.ctx, now);
   }
 
   panel() {
-    renderBattlePanel(this.root, this.b, this.vm, this.sel);
+    renderBattlePanel(this.root, this.b, this.vm, this.sel, rulesFor(this.b).units);
   }
 
   flushQueuedAttack(b) {
@@ -152,7 +154,7 @@ export class BattleView {
 
   handleEnemyClick(b, sel, target) {
     if (sel.attacked) return;
-    const range = UNITS[sel.type].range;
+    const range = rulesFor(b).units[sel.type].range;
     if (Math.abs(sel.x - target.x) + Math.abs(sel.y - target.y) <= range) {
       this.act({ type: 'BATTLE_ATTACK', stack: sel.id, target: target.id });
       return;

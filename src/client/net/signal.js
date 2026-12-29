@@ -9,7 +9,7 @@
 //
 // Payload types on the wire: { t:'rtc.key', sid, eph, sig } and { t:'rtc.enc', sid, iv, ct }.
 
-import { canonical } from '../../shared/gamedef.js';
+import { canonical } from '../../shared/hash.js';
 import { verifySig } from '../../shared/crypto.js';
 import { createEphemeral, deriveKey, seal, open } from '../../shared/seal.js';
 
