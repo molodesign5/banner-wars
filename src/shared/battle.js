@@ -4,6 +4,7 @@
 
 import { getPack, rulesFor, hasTrait } from './packs/index.js';
 import { rnd } from './rng.js';
+import { packFactors, ignoredModifiers } from './bonuses.js';
 
 export const W = 8, H = 6, MAX_ROUNDS = 8;
 
@@ -177,11 +178,14 @@ export function explainDamage(b, att, ax, ay, def, counter = false) {
   if (!modifiers.some(m => m.id === 'matchup')) {
     pushFactor('matchup', 'MATCH', 'pair', `${ctx.attName} vs ${ctx.defName}`, ctx.matchup);
   }
+  const ignored = ignoredModifiers(R, att);
   for (const m of modifiers) {
+    if (ignored.has(m.id)) continue;
     const mult = m.apply(ctx) ?? 1;
     const text = typeof m.label === 'function' ? m.label(ctx) : (m.label ?? m.id);
     pushFactor(m.id, m.short ?? m.id, m.scope ?? 'pair', text, mult);
   }
+  for (const f of packFactors(R, ctx)) pushFactor(f.id, f.short, 'pair', f.label, f.mult);
 
   return { base: r1(base), total, factors };
 }

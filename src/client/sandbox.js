@@ -30,7 +30,7 @@ audio.bindUnlockListeners(window);
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pct = x => (100 * x).toFixed(1) + '%';
-const units = u => `${u.i} Inf, ${u.c} Cav, ${u.a} Art`;
+const units = u => Object.entries(u).map(([k, n]) => `${n} ${getPack(selectedPack).units[k]?.short ?? k}`).join(', ');
 
 mountOverlays();
 
@@ -69,14 +69,16 @@ window.addEventListener('pack-loaded', event => {
     activePack = getPack(selectedPack);
     sprites.setManifest({ ...DEFAULT_SPRITE_MANIFEST, ...activePack.sprites });
     sprites.loadOverrides(activePack.data.visuals?.svgs || {});
+    writeCfg({ ...readCfg(), pack: selectedPack });
   } catch (err) { toast(err.message); }
 });
 
 function readCfg() {
-  const num = id => Math.max(0, Math.min(40, Number($(id).value) || 0));
+  const num = id => Math.max(0, Math.min(40, Number($(id)?.value) || 0));
+  const side = p => Object.fromEntries(getPack(selectedPack).unitKeys.map(k => [k, num(`#${p}-${k}`)]));
   return battleConfig({
-    attacker: { i: num('#a-i'), c: num('#a-c'), a: num('#a-a') },
-    defender: { i: num('#d-i'), c: num('#d-c'), a: num('#d-a') },
+    attacker: side('a'),
+    defender: side('d'),
     terrain: $('#b-terrain').value, fortress: $('#b-fortress').checked,
     pack: selectedPack,
     seed: Math.floor(Number($('#b-seed').value)) || 1,
@@ -85,9 +87,13 @@ function readCfg() {
 }
 
 function writeCfg(c) {
-  c = battleConfig(c);
-  $('#a-i').value = c.attacker.i; $('#a-c').value = c.attacker.c; $('#a-a').value = c.attacker.a;
-  $('#d-i').value = c.defender.i; $('#d-c').value = c.defender.c; $('#d-a').value = c.defender.a;
+  selectedPack = c.pack ?? selectedPack;
+  c = battleConfig({ ...c, pack: selectedPack });
+  const pack = getPack(selectedPack);
+  document.querySelectorAll('#battleForm .sb-units').forEach((box, i) => {
+    const [p, army] = i ? ['d', c.defender] : ['a', c.attacker];
+    box.innerHTML = pack.unitKeys.map(k => `<label>${esc(pack.units[k].name)} <input type="number" id="${p}-${k}" min="0" max="40" value="${Number(army[k]) || 0}"></label>`).join('');
+  });
   $('#b-terrain').value = c.terrain; $('#b-fortress').checked = c.fortress;
   $('#b-seed').value = c.seed;
   $('#b-atthp').value = String(c.attHpMult); $('#b-defhp').value = String(c.defHpMult);
@@ -101,7 +107,8 @@ const presetSel = $('#b-preset');
 presetSel.innerHTML = '<option value="">Custom</option>' + Object.keys(SCENARIOS).map(n => `<option>${esc(n)}</option>`).join('');
 presetSel.addEventListener('change', () => { if (presetSel.value) writeCfg(SCENARIOS[presetSel.value]); });
 const packSel = document.getElementById('pack-select');
-if (packSel) packSel.addEventListener('change', () => { selectedPack = packSel.value; });
+if (packSel) packSel.addEventListener('change', () => writeCfg({ ...readCfg(), pack: packSel.value }));
+$('#battleForm').addEventListener('change', e => { if (e.target.closest('.sb-units')) { presetSel.value = ''; syncJson(); } });
 for (const el of document.querySelectorAll('#battleForm input, #battleForm select')) {
   if (el !== presetSel) el.addEventListener('change', () => { presetSel.value = ''; syncJson(); });
 }

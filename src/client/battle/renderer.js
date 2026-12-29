@@ -261,7 +261,7 @@ function drawStack(ctx, s, m, { selected, hitNow, hitMove, active, colour, sprit
   ctx.fillText(String(B.count(s)), cx, cy + 1);
 
   // HP bar positioned above the hex's bottom modifier pill
-  const max = s.n0 * B.unitHp(s.type);
+  const max = s.n0 * s.unitHp;
   const w = Math.round(46 * scale);
   const h = Math.max(5, Math.round(6 * scale));
   const barY = cy + radius + 3;
@@ -278,7 +278,7 @@ function drawPreviewTooltip(ctx, m, preview) {
   const lines = [];
   if (preview.attack) {
     lines.push({
-      text: `DMG ~${Math.round(preview.attack.total * 10) / 10}`,
+      text: `DMG ~${Math.round(preview.attack.total * 10) / 10} ±${preview.spread}%`,
       color: '#ffe39a',
       bold: true,
     });
@@ -298,6 +298,9 @@ function drawPreviewTooltip(ctx, m, preview) {
       });
     }
   } else {
+    if (preview.moveCost !== undefined) {
+      lines.push({ text: `Move: ${preview.moveCost} MP`, color: '#9fd0ff', bold: true });
+    }
     for (const b of preview.tileBadges ?? []) {
       lines.push({
         text: `${b.label} (${b.short})`,
