@@ -414,11 +414,28 @@ function renderSel(st) {
         <button class="btn small" data-act="recruit" data-unit="${k}" data-n="5" ${p.gold >= c * 5 ? '' : 'disabled'}>+5</button></div>`;
     }).join('');
   }
+  let build = '';
+  const Rb = rulesFor(st);
+  const bdefs = Rb.buildings || Rb.data?.buildings || {};
+  if (humanMain(st) && s.owner === st.current && Object.keys(bdefs).length) {
+    const p = st.players[st.current];
+    build = '<div class="muted" style="margin-top:8px">Build here</div>' + Object.keys(bdefs).map(bid => {
+      const def = bdefs[bid];
+      const built = Array.isArray(s.buildings) && s.buildings.includes(bid);
+      let disabled = built;
+      for (const [res, amt] of Object.entries(def.cost || {})) {
+        const have = res === 'gold' ? p.gold : (p.resources?.[res] ?? 0);
+        if (have < amt) disabled = true;
+      }
+      return `<div class="recruit"><span>${def.name} <span class="muted">${Object.entries(def.cost||{}).map(([r,a])=>a+' '+r).join(', ')}</span></span>
+        <button class="btn small" data-act="build" data-building="${bid}" ${disabled ? 'disabled' : ''}>Build</button></div>`;
+    }).join('');
+  }
   box.innerHTML = `
     <h3>${esc(t.name)}</h3>
     <div class="muted">${esc(regionLabel)} \u2022 ${esc(tags)} \u2022 income ${t.income}</div>
     <div class="muted" style="margin:4px 0 6px">Held by <b>${esc(owner)}</b></div>
-    ${rows}${recruit}`;
+    ${rows}${recruit}${build}`;
 }
 
 function renderLog(st) {
@@ -630,6 +647,8 @@ $('#side').addEventListener('click', e => {
     if (humanMain(st)) doDispatch({ type: 'END_TURN', by: st.current });
   } else if (b.dataset.act === 'recruit' && ui.selected && humanMain(st)) {
     doDispatch({ type: 'RECRUIT', by: st.current, territory: ui.selected, unit: b.dataset.unit, count: Number(b.dataset.n) });
+  } else if (b.dataset.act === 'build' && ui.selected && humanMain(st)) {
+    doDispatch({ type: 'BUILD', by: st.current, territory: ui.selected, building: b.dataset.building });
   }
 });
 window.addEventListener('keydown', e => {
