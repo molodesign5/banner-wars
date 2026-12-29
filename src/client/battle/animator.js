@@ -1,6 +1,7 @@
-// Tracks unit state changes and renders melee/ranged attack animations on the battle canvas.
+// Tracks unit state changes and renders melee/ranged attack animations on the hex battle canvas.
 
-import { TILE } from './constants.js';
+import * as B from '../../shared/battle.js';
+import { hexCenter, hexMetrics } from './hex.js';
 
 const MELEE_DURATION = 270;
 const RANGED_DURATION = 440;
@@ -10,12 +11,14 @@ export class BattleAnimator {
   constructor(onFrame) {
     this.onFrame = onFrame;
     this.lastUnits = null;
+    this.boardSize = { w: B.W, h: B.H };
     this.active = null;
     this.frameId = 0;
   }
 
   /** Compare the incoming battle state against the previous snapshot and trigger an attack animation if needed. */
   observe(b) {
+    this.boardSize = { w: b.w, h: b.h };
     const nowUnits = new Map(b.stacks.map(s => [
       s.id,
       { x: s.x, y: s.y, hp: s.hp, attacked: s.attacked, side: s.side },
@@ -43,7 +46,7 @@ export class BattleAnimator {
 
   startAttack(attacker, target) {
     this.stop();
-    const melee = Math.abs(attacker.x - target.x) + Math.abs(attacker.y - target.y) <= 1;
+    const melee = B.hexDist(attacker.x, attacker.y, target.x, target.y) <= 1;
     this.active = {
       from: { x: attacker.x, y: attacker.y },
       to: { x: target.x, y: target.y },
@@ -84,25 +87,24 @@ export class BattleAnimator {
     const a = this.active;
     if (!a) return;
 
+    const m = hexMetrics(ctx.canvas.width, ctx.canvas.height, this.boardSize.w, this.boardSize.h);
+    const p1 = hexCenter(a.from.x, a.from.y, m);
+    const p2 = hexCenter(a.to.x, a.to.y, m);
     const elapsed = now - a.started;
     const t = Math.max(0, Math.min(1, elapsed / TRAVEL_DURATION));
-    const x1 = a.from.x * TILE + TILE / 2;
-    const y1 = a.from.y * TILE + TILE / 2;
-    const x2 = a.to.x * TILE + TILE / 2;
-    const y2 = a.to.y * TILE + TILE / 2;
-    const x = x1 + (x2 - x1) * t;
-    const y = y1 + (y2 - y1) * t;
+    const x = p1.px + (p2.px - p1.px) * t;
+    const y = p1.py + (p2.py - p1.py) * t;
 
     ctx.save();
     const hitStart = a.melee ? 45 : TRAVEL_DURATION;
     if (elapsed >= hitStart) {
-      drawHitRing(ctx, x2, y2, elapsed, hitStart, a.duration);
+      drawHitRing(ctx, p2.px, p2.py, elapsed, hitStart, a.duration);
     }
 
     if (a.melee) {
-      if (elapsed < 150) drawMeleeSlash(ctx, x2, y2, elapsed);
+      if (elapsed < 150) drawMeleeSlash(ctx, p2.px, p2.py, elapsed);
     } else if (elapsed < TRAVEL_DURATION) {
-      drawProjectile(ctx, x, y, Math.atan2(y2 - y1, x2 - x1));
+      drawProjectile(ctx, x, y, Math.atan2(p2.py - p1.py, p2.px - p1.px));
     }
     ctx.restore();
   }

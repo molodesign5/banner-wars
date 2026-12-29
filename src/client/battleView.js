@@ -1,9 +1,9 @@
-// Renders the tactical battle (8x6 grid) and turns clicks into battle actions.
+// Renders the tactical battle (8x6 odd-r hex grid) and turns clicks/hovers into battle actions & previews.
 
 import * as B from '../shared/battle.js';
 import { rulesFor } from '../shared/packs/index.js';
 import { BattleAnimator } from './battle/animator.js';
-import { TILE } from './battle/constants.js';
+import { hexMetrics, pixelToHex } from './battle/hex.js';
 import { renderBattlePanel, renderBattleResult } from './battle/panel.js';
 import { drawBattleBoard } from './battle/renderer.js';
 
@@ -24,6 +24,7 @@ export class BattleView {
     this.canvas = root.querySelector('#bCanvas');
     this.ctx = this.canvas.getContext('2d');
     this.sel = null;
+    this.hover = null;
     this.queued = null;
     this.b = null;
     this.vm = null;
@@ -34,6 +35,12 @@ export class BattleView {
     }) ?? null;
 
     this.canvas.addEventListener('click', ev => this.onClick(ev));
+    this.canvas.addEventListener('mousemove', ev => this.onMove(ev));
+    this.canvas.addEventListener('mouseleave', () => {
+      if (!this.hover) return;
+      this.hover = null;
+      if (this.b) this.draw();
+    });
     root.querySelector('#bResultClose').addEventListener('click', () => {
       if (this.vm?.onClose) this.vm.onClose();
       else this.act({ type: 'BATTLE_RESULT_CLOSE' });
@@ -81,15 +88,64 @@ export class BattleView {
   hide() {
     this.root.hidden = true;
     this.sel = null;
+    this.hover = null;
     this.queued = null;
     this.animator.reset();
   }
 
   sideColor(side) { return this.vm.colors[side]; }
 
+  metrics(b = this.b) {
+    return hexMetrics(this.canvas.width, this.canvas.height, b.w, b.h);
+  }
+
+  buildTileBadges(b) {
+    const badges = new Map();
+    for (let y = 0; y < b.h; y++) {
+      for (let x = 0; x < b.w; x++) {
+        badges.set(`${x},${y}`, B.tileModifiers(b, x, y));
+      }
+    }
+    return badges;
+  }
+
+  buildPreview(b) {
+    if (!this.hover) return null;
+    const { x, y } = this.hover;
+    const tileBadges = B.tileModifiers(b, x, y);
+    const sel = this.sel ? B.getStack(b, this.sel) : null;
+    const target = B.stackAt(b, x, y);
+
+    if (!sel || !target || target.side === sel.side || sel.attacked) {
+      return { x, y, tileBadges, attack: null, counter: null, from: null };
+    }
+
+    const R = rulesFor(b);
+    const range = R.units[sel.type].range;
+    let from = null;
+    if (B.hexDist(sel.x, sel.y, target.x, target.y) <= range) {
+      from = [sel.x, sel.y];
+    } else {
+      from = findBestAttackSpot(b, sel, target, range);
+    }
+    if (!from) {
+      return { x, y, tileBadges, attack: null, counter: null, from: null };
+    }
+
+    const attack = B.explainDamage(b, sel, from[0], from[1], target, false);
+    const canCounter = B.hexDist(target.x, target.y, from[0], from[1]) <= R.units[target.type].range;
+    const counter = canCounter ? B.explainDamage(b, target, target.x, target.y, sel, true) : null;
+    return { x, y, tileBadges, from, targetId: target.id, attack, counter };
+  }
+
   draw(now = performance.now()) {
+    if (!this.b) return;
     drawBattleBoard(this.ctx, this.b, {
       selId: this.sel,
+      hover: this.hover,
+      hex: this.metrics(this.b),
+      tileBadges: this.buildTileBadges(this.b),
+      preview: this.buildPreview(this.b),
       vm: this.vm,
       sprites: this.sprites,
       units: rulesFor(this.b).units,
@@ -98,7 +154,14 @@ export class BattleView {
   }
 
   panel() {
-    renderBattlePanel(this.root, this.b, this.vm, this.sel, rulesFor(this.b).units);
+    renderBattlePanel(
+      this.root,
+      this.b,
+      this.vm,
+      this.sel,
+      rulesFor(this.b).units,
+      this.buildPreview(this.b),
+    );
   }
 
   flushQueuedAttack(b) {
@@ -115,10 +178,20 @@ export class BattleView {
 
   tileFromEvent(ev) {
     const r = this.canvas.getBoundingClientRect();
-    return {
-      x: Math.floor((ev.clientX - r.left) * (this.canvas.width / r.width) / TILE),
-      y: Math.floor((ev.clientY - r.top) * (this.canvas.height / r.height) / TILE),
-    };
+    const px = (ev.clientX - r.left) * (this.canvas.width / r.width);
+    const py = (ev.clientY - r.top) * (this.canvas.height / r.height);
+    return pixelToHex(px, py, this.metrics(this.b));
+  }
+
+  onMove(ev) {
+    if (!this.b) return;
+    const { x, y } = this.tileFromEvent(ev);
+    const inside = x >= 0 && y >= 0 && x < this.b.w && y < this.b.h;
+    const next = inside ? { x, y } : null;
+    if (this.hover?.x === next?.x && this.hover?.y === next?.y) return;
+    this.hover = next;
+    this.draw();
+    this.panel();
   }
 
   onClick(ev) {
@@ -155,7 +228,7 @@ export class BattleView {
   handleEnemyClick(b, sel, target) {
     if (sel.attacked) return;
     const range = rulesFor(b).units[sel.type].range;
-    if (Math.abs(sel.x - target.x) + Math.abs(sel.y - target.y) <= range) {
+    if (B.hexDist(sel.x, sel.y, target.x, target.y) <= range) {
       this.act({ type: 'BATTLE_ATTACK', stack: sel.id, target: target.id });
       return;
     }
@@ -170,13 +243,13 @@ export class BattleView {
   }
 }
 
-// Find the cheapest reachable tile from which `target` is in attack range.
+// Find the cheapest reachable hex from which `target` is in attack range.
 function findBestAttackSpot(b, sel, target, range) {
   let bestSpot = null;
   let bestCost = Infinity;
   for (const [k, c] of B.reachable(b, sel)) {
     const [tx, ty] = k.split(',').map(Number);
-    if (Math.abs(tx - target.x) + Math.abs(ty - target.y) <= range && c < bestCost) {
+    if (B.hexDist(tx, ty, target.x, target.y) <= range && c < bestCost) {
       bestCost = c;
       bestSpot = [tx, ty];
     }

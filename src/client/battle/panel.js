@@ -1,9 +1,71 @@
 ﻿// DOM rendering helpers for the battle sidebar panel and post-battle result overlay.
 
 import * as B from '../../shared/battle.js';
+import { rulesFor } from '../../shared/packs/index.js';
 import { esc } from './constants.js';
 
-export function renderBattlePanel(root, b, vm, selId, units) {
+const chipStyle = kind => kind === 'bonus'
+  ? 'background:rgba(24,92,54,0.85);color:#e9f9ef;'
+  : 'background:rgba(128,38,34,0.85);color:#fdeceb;';
+
+const renderChip = (text, kind, title = '') =>
+  `<span class="mod-chip" ${title ? `title="${esc(title)}"` : ''} style="display:inline-block;padding:1px 5px;margin:1px 3px 1px 0;border-radius:4px;font-size:11px;font-weight:700;${chipStyle(kind)}">${esc(text)}</span>`;
+
+function battleLevelChips(b) {
+  const R = rulesFor(b);
+  const MODS = R.combat.modifiers;
+  const chips = [];
+
+  if (b.fortress && MODS.fortressDefMult && Math.abs(MODS.fortressDefMult - 1) >= 1e-6) {
+    const pct = Math.round((MODS.fortressDefMult - 1) * 100);
+    chips.push(renderChip(
+      `FORT DMG ${pct > 0 ? '+' : ''}${pct}%`,
+      MODS.fortressDefMult < 1 ? 'bonus' : 'malus',
+      'Fortress cover (defenders)',
+    ));
+  }
+
+  for (const [side, effects] of [['A', b.attackerEffects], ['D', b.defenderEffects]]) {
+    const sideLabel = b.names[side];
+    for (const [field, tag, isAtk] of [['atkMult', 'ATK', true], ['defMult', 'DMG', false]]) {
+      const mult = effects?.[field] ?? 1;
+      if (Math.abs(mult - 1) < 1e-6) continue;
+      const pct = Math.round((mult - 1) * 100);
+      const isBonus = isAtk ? mult > 1 : mult < 1;
+      chips.push(renderChip(
+        `${tag} ${pct > 0 ? '+' : ''}${pct}%`,
+        isBonus ? 'bonus' : 'malus',
+        `${sideLabel} site effect`,
+      ));
+    }
+  }
+
+  return chips.length ? `<div class="b-mods">${chips.join('')}</div>` : '';
+}
+
+function previewSummaryHtml(preview) {
+  if (!preview) return '';
+  if (preview.attack) {
+    const hit = preview.attack;
+    const dmg = Math.round(hit.total * 10) / 10;
+    const pills = hit.factors
+      .map(f => renderChip(`${f.label} ${f.pct > 0 ? '+' : ''}${f.pct}%`, f.kind))
+      .join('');
+    const back = preview.counter
+      ? ` · Counter ~${Math.round(preview.counter.total * 10) / 10}`
+      : '';
+    return `<div class="b-preview"><b>Preview: ~${dmg} dmg</b>${back}${pills ? `<div>${pills}</div>` : ''}</div>`;
+  }
+  if (preview.tileBadges?.length) {
+    const pills = preview.tileBadges
+      .map(t => renderChip(`${t.label} (${t.short})`, t.kind))
+      .join('');
+    return `<div class="b-preview">${pills}</div>`;
+  }
+  return '';
+}
+
+export function renderBattlePanel(root, b, vm, selId, units, preview = null) {
   const color = side => vm.colors[side];
   const tname = vm.territoryName || b.territory;
   const nameA = esc(b.names.A);
@@ -16,13 +78,18 @@ export function renderBattlePanel(root, b, vm, selId, units) {
   const extras = [b.terrain, b.fortress ? 'fortress' : ''].filter(Boolean).join(', ');
   root.querySelector('#bInfo').innerHTML =
     `<div><b>${esc(tname)}</b> (${esc(extras)})</div>
+     ${battleLevelChips(b)}
      <div>Round <b>${Math.min(b.round, b.maxRounds)}</b> of ${b.maxRounds}</div>
-     <div class="turnline"><span class="dot" style="background:${color(b.turn)}"></span><b>${esc(turnName)}</b>\u2019s turn${vm.human || vm.waiting ? '' : ' (computer)'}</div>`;
+     <div class="turnline"><span class="dot" style="background:${color(b.turn)}"></span><b>${esc(turnName)}</b>\u2019s turn${vm.human || vm.waiting ? '' : ' (computer)'}</div>
+     ${previewSummaryHtml(preview)}`;
 
   const row = s => {
     const canAct = s.side === b.turn && !s.attacked;
-    const mark = canAct ? (s.moved ? 'moved Â· action left' : 'action left') : s.side === b.turn ? 'spent' : '';
-    return `<div class="srow ${s.id === selId ? 'sel' : ''} ${canAct ? 'can-act' : ''}"><span class="dot" style="background:${color(s.side)}"></span>${units[s.type].name} \u00d7${B.count(s)} <small>${Math.ceil(s.hp)}/${s.n0 * B.unitHp(s.type)} hp ${mark}</small></div>`;
+    const mark = canAct ? (s.moved ? 'moved · action left' : 'action left') : s.side === b.turn ? 'spent' : '';
+    const tileChips = B.tileModifiers(b, s.x, s.y)
+      .map(t => renderChip(t.short, t.kind, t.label))
+      .join('');
+    return `<div class="srow ${s.id === selId ? 'sel' : ''} ${canAct ? 'can-act' : ''}"><span class="dot" style="background:${color(s.side)}"></span>${units[s.type].name} \u00d7${B.count(s)} <small>${Math.ceil(s.hp)}/${s.n0 * B.unitHp(s.type)} hp ${mark}</small>${tileChips ? ` <span>${tileChips}</span>` : ''}</div>`;
   };
   root.querySelector('#bStacks').innerHTML = b.stacks.filter(s => s.hp > 0).map(row).join('');
   root.querySelector('#bLog').innerHTML = b.log.slice(-7).map(l => `<div>${esc(l)}</div>`).join('');
@@ -33,10 +100,10 @@ export function renderBattlePanel(root, b, vm, selId, units) {
   root.querySelector('#bRetreat').disabled = !(human && b.turn === 'A');
 
   const selStack = selId ? B.getStack(b, selId) : null;
-  const rangedHint = units[selStack?.type]?.range > 1 ? ' Orange tiles: attack range.' : '';
+  const rangedHint = units[selStack?.type]?.range > 1 ? ' Orange hexes: attack range.' : '';
   root.querySelector('#bHint').textContent = human
     ? (selId
-        ? `Blue tiles: move. Click a ringed enemy to attack (dashed ring: move, then attack).${rangedHint}`
+        ? `Blue hexes: move. Click a ringed enemy to attack (dashed ring: move, then attack).${rangedHint}`
         : 'Select one of your units. Infantry beat artillery, artillery beat cavalry, cavalry beat infantry.')
     : vm.waiting || 'The computer is playing\u2026';
 }
@@ -57,7 +124,7 @@ export function renderBattleResult(root, b, vm, units) {
   root.querySelector('#bResultTitle').textContent = title;
   root.querySelector('#bResultSummary').textContent = `Battle for ${vm.territoryName}.`;
   root.querySelector('#bResultDefender').textContent = `Defender: ${b.names.D}.`;
-  root.querySelector('#bResultLand').textContent = `Land lost: ${outcome === 'A' ? 'Yes â€” captured by the attackers.' : 'No â€” held by the defender.'}`;
+  root.querySelector('#bResultLand').textContent = `Land lost: ${outcome === 'A' ? 'Yes — captured by the attackers.' : 'No — held by the defender.'}`;
 
   const army = side => {
     const survivors = B.survivors(b, side);
