@@ -64,6 +64,7 @@ export function createBattle(o) {
   return {
     pack: R.id, w: W, h: H, tiles, stacks, turn: 'A', round: 1, maxRounds: MAX_ROUNDS, rng,
     fortress: !!o.fortress, terrain: o.terrain, territory: o.territory, from: o.from,
+    attackerEffects: o.attackerEffects || {}, defenderEffects: o.defenderEffects || {},
     attackerId: o.attackerId, defenderId: o.defenderId,
     names: o.names || { A: 'Attackers', D: 'Defenders' },
     result: null, log: ['The armies take the field.'],
