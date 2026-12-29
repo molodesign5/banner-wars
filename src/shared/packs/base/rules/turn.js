@@ -223,6 +223,3 @@ export function controllerOf(st) {
   if (st.phase === 'battleResult') return st.battle.attackerId;
   return null;
 }
-
-// Pack-supplied AI weights (the campaign AI reads these instead of hardcoding).
-export const ai = { fortressFactor: 1.35 };

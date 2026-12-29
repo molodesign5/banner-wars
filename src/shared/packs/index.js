@@ -101,7 +101,7 @@ export function registerPack(data, rules) {
   return pack;
 }
 
-registerPack({ manifest, units, combat, config, map, terrain, tiles, sprites, hexagones }, { battle, turn, movement, events, miniGames, ai: turn.ai });
+registerPack({ manifest, units, combat, config, map, terrain, tiles, sprites, hexagones }, { battle, turn, movement, events, miniGames, ai: { fortressFactor: 1.35 } });
 
 export const listPacks = () => [...packs.values()].map(({ id, name }) => ({ id, name }));
 
