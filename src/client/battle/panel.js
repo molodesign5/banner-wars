@@ -3,6 +3,7 @@
 import * as B from '../../shared/battle.js';
 import { rulesFor } from '../../shared/packs/index.js';
 import { esc } from './constants.js';
+import { unitDetails } from '../unitInfo.js';
 
 const chipStyle = kind => kind === 'bonus'
   ? 'background:rgba(24,92,54,0.85);color:#e9f9ef;'
@@ -95,7 +96,7 @@ export function renderBattlePanel(root, b, vm, selId, units, preview = null) {
     const tileChips = B.tileModifiers(b, s.x, s.y)
       .map(t => renderChip(t.short, t.kind, t.label))
       .join('');
-    return `<div class="srow ${s.id === selId ? 'sel' : ''} ${canAct ? 'can-act' : ''}"><span class="dot" style="background:${color(s.side)}"></span>${units[s.type].name} \u00d7${B.count(s)} <small>${Math.ceil(s.hp)}/${s.n0 * B.unitHp(s.type)} hp ${mark}</small>${tileChips ? ` <span>${tileChips}</span>` : ''}</div>`;
+    return `<div class="srow ${s.id === selId ? 'sel' : ''} ${canAct ? 'can-act' : ''}"><span class="dot" style="background:${color(s.side)}"></span>${units[s.type].name} \u00d7${B.count(s)} <small>${Math.ceil(s.hp)}/${s.n0 * s.unitHp} hp ${mark}</small>${tileChips ? ` <span>${tileChips}</span>` : ''}${unitDetails(rulesFor(b), s.type, `b:${s.id}`)}</div>`;
   };
   root.querySelector('#bStacks').innerHTML = b.stacks.filter(s => s.hp > 0).map(row).join('');
   root.querySelector('#bLog').innerHTML = b.log.slice(-7).map(l => `<div>${esc(l)}</div>`).join('');

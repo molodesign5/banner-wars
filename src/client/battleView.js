@@ -3,6 +3,7 @@
 import * as B from '../shared/battle.js';
 import { rulesFor } from '../shared/packs/index.js';
 import { BattleAnimator } from './battle/animator.js';
+import { unitSummary } from './unitInfo.js';
 import { hexMetrics, pixelToHex } from './battle/hex.js';
 import { renderBattlePanel, renderBattleResult } from './battle/panel.js';
 import { drawBattleBoard } from './battle/renderer.js';
@@ -195,6 +196,9 @@ export class BattleView {
     const next = inside ? { x, y } : null;
     if (this.hover?.x === next?.x && this.hover?.y === next?.y) return;
     this.hover = next;
+    // Hover popup, unless a selected unit is showing its attack preview.
+    const stack = next && !this.sel ? B.stackAt(this.b, x, y) : null;
+    this.canvas.title = stack ? unitSummary(rulesFor(this.b), stack.type) : '';
     this.draw();
     this.panel();
   }

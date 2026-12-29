@@ -261,7 +261,7 @@ function drawStack(ctx, s, m, { selected, hitNow, hitMove, active, colour, sprit
   ctx.fillText(String(B.count(s)), cx, cy + 1);
 
   // HP bar positioned above the hex's bottom modifier pill
-  const max = s.n0 * B.unitHp(s.type);
+  const max = s.n0 * s.unitHp;
   const w = Math.round(46 * scale);
   const h = Math.max(5, Math.round(6 * scale));
   const barY = cy + radius + 3;

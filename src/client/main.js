@@ -9,6 +9,7 @@ import { createSpriteStore, DEFAULT_SPRITE_MANIFEST } from './sprites.js';
 import { createAudio } from './audio.js';
 import { createHome } from './home.js';
 import { initPwa } from './pwa.js';
+import { unitDetails, unitSummary } from './unitInfo.js';
 
 import { rulesFor, listPacks } from '../shared/packs/index.js';
 let activePack = rulesFor();
@@ -406,7 +407,7 @@ function renderSel(st) {
   const labels = R.config.terrainLabels || {};
   const regionLabel = t.region && regionById[t.region] ? regionById[t.region].name : 'Frontier';
   const rows = UNIT_KEYS.map(k =>
-    `<div class="urow"><span>${UNITS[k].name}</span><span>${s.units[k]}${s.locked[k] ? ` <span class="muted">(${s.locked[k]} locked)</span>` : ''}</span></div>`
+    `<div class="urow"><span title="${esc(unitSummary(R, k))}">${UNITS[k].name}</span><span>${s.units[k]}${s.locked[k] ? ` <span class="muted">(${s.locked[k]} locked)</span>` : ''}</span></div>`
   ).join('');
   const terrainLabel = labels[t.terrain] ?? t.terrain;
   const tags = [
@@ -421,7 +422,7 @@ function renderSel(st) {
       const c = unitCost(st, k);
       return `<div class="recruit"><span>${UNITS[k].name} <span class="muted">${c} gold</span></span>
         <button class="btn small" data-act="recruit" data-unit="${k}" data-n="1" ${p.gold >= c ? '' : 'disabled'}>+1</button>
-        <button class="btn small" data-act="recruit" data-unit="${k}" data-n="5" ${p.gold >= c * 5 ? '' : 'disabled'}>+5</button></div>`;
+        <button class="btn small" data-act="recruit" data-unit="${k}" data-n="5" ${p.gold >= c * 5 ? '' : 'disabled'}>+5</button></div>` + unitDetails(R, k, `r:${k}`);
     }).join('');
   }
   let build = '';
