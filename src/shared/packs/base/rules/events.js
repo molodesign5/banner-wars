@@ -13,6 +13,12 @@ function allTerritories(st) {
   }));
 }
 
+/**
+ * @param {any} t
+ * @param {number} n
+ * @param {any} R
+ * @returns {void}
+ */
 export function removeUnits(t, n, R) {
   let left = n;
   for (const k of R.casualtyOrder) {
@@ -26,6 +32,7 @@ export function removeUnits(t, n, R) {
 }
 
 // Each operation returns the values for the event text, or null when nothing happens.
+/** @type {Record<string, (st: any, effect: any, R: any) => any>} */
 export const ops = {
   raid(st, { pct, minGarrison }, R) {
     const c = allTerritories(st).filter(t => t.owner >= 0 && total(t.units) >= minGarrison);

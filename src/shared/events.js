@@ -4,6 +4,11 @@
 import { rulesFor } from './packs/index.js';
 import { rnd } from './rng.js';
 
+/**
+ * @param {any} st
+ * @param {((st: any, msg: string) => void) | undefined} [logFn]
+ * @returns {void}
+ */
 export function rollEvent(st, logFn) {
   const R = rulesFor(st);
   st.event = null;

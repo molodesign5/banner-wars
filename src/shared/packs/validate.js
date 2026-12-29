@@ -6,6 +6,10 @@ import baseUnits from './base/units.json' with { type: 'json' };
 export const TRAITS = [...new Set(Object.values(baseUnits).flatMap(u => u.traits || []))];
 export const EVENT_OPS = Object.keys(baseEventOps);
 
+/**
+ * @param {{ units?: any, config?: any, map?: any, terrain?: any, tiles?: any }} raw
+ * @returns {string[]}
+ */
 export function checkPack({ units = {}, config = {}, map = {}, terrain = {}, tiles = {} }) {
   const errors = [];
   const keys = Object.keys(units);

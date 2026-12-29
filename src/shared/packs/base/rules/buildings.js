@@ -1,10 +1,18 @@
 // Building rules for the base pack. Default capture policy keeps buildings on the hexagon.
 // Base itself ships no buildings; packs add them via data.buildings.
 
+/**
+ * @param {{ territory?: any }} ctx
+ * @returns {any[]}
+ */
 export function onCapture({ territory }) {
   return territory.buildings ?? [];
 }
 
+/**
+ * @param {{ st: any, player: any, territory: any, buildingId: string, defs?: any }} ctx
+ * @returns {string | null}
+ */
 export function canBuild({ st, player, territory, buildingId, defs }) {
   const def = (defs || {})[buildingId];
   if (!def) return 'Unknown building.';

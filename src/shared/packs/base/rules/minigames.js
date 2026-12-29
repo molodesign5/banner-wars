@@ -3,6 +3,7 @@
 import { tierOf } from '../../../minigames.js';
 
 // Order = play order.
+/** @type {{ game: string, when: (t: any) => boolean }[]} */
 export const triggers = [
   { game: 'rail', when: t => t.railway },
   { game: 'citadel', when: t => t.fortress },
@@ -10,6 +11,7 @@ export const triggers = [
 
 // `apply({ result })` turns a simulated result into the reward values the
 // engine applies (gold for rail, instant capture / strength multipliers for citadel).
+/** @type {Record<string, { title: string, apply: (ctx: any) => any }>} */
 export const games = {
   rail: {
     title: 'Rail Dash',

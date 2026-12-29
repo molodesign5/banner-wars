@@ -9,6 +9,11 @@ import { rndInt, shuffle } from '../../../rng.js';
 import { rollEvent } from '../../../events.js';
 import { NEUTRAL, log, meta, zero } from '../../../rules/helpers.js';
 
+/**
+ * @param {any} st
+ * @param {number} pid
+ * @returns {{ base: number, bonus: number, catchup: number, total: number }}
+ */
 export function computeIncome(st, pid) {
   const R = rulesFor(st);
   const CAMPAIGN = R.campaign;
@@ -39,6 +44,10 @@ export function computeIncome(st, pid) {
   return { base, bonus, catchup, total: base + bonus + catchup };
 }
 
+/**
+ * @param {any} st
+ * @returns {void}
+ */
 export function beginTurn(st) {
   const p = st.players[st.current];
   const inc = computeIncome(st, p.id);
@@ -53,6 +62,10 @@ export function beginTurn(st) {
   log(st, `Round ${st.round}: ${p.name} collects ${inc.total} gold${extra ? ` (${extra})` : ''}.`);
 }
 
+/**
+ * @param {any} st
+ * @returns {void}
+ */
 export function nextTurn(st) {
   for (let guard = 0; guard < 64; guard++) {
     st.orderIdx++;
@@ -92,6 +105,10 @@ function endByCap(st) {
   log(st, `The round limit is reached. ${st.players[best].name} holds the most land and wins.`);
 }
 
+/**
+ * @param {any} st
+ * @returns {void}
+ */
 export function checkWin(st) {
   const entries = Object.values(st.territories);
   const counts = new Array(st.players.length).fill(0);
@@ -124,6 +141,10 @@ import { applyClassicHexLayout, deriveHexAdjacency } from '../../../hex.js';
 /**
  * battleMode: 'manual' (tactical battles are played out) or 'auto' (every battle is auto-resolved
  * by the engine, chosen when the game starts). Mini-games still apply in both modes.
+ */
+/**
+ * @param {any} opts
+ * @returns {any}
  */
 export function createGame({
   players,
@@ -218,6 +239,10 @@ export function createGame({
   return st;
 }
 
+/**
+ * @param {any} st
+ * @returns {number | null}
+ */
 export function controllerOf(st) {
   if (st.phase === 'main') return st.current;
   if (st.phase === 'minigame') return st.pendingMinigame.player;

@@ -1,6 +1,10 @@
 // Canonical JSON and a short digest, shared by the game definition and the pack registry.
 
 /** Canonical JSON: sorted keys, so equal values always serialise to equal strings. */
+/**
+ * @param {any} v
+ * @returns {string}
+ */
 export function canonical(v) {
   if (v === null || typeof v !== 'object') return JSON.stringify(v);
   if (Array.isArray(v)) return '[' + v.map(canonical).join(',') + ']';
@@ -8,6 +12,10 @@ export function canonical(v) {
 }
 
 /** 64-bit (two FNV-1a lanes) hex digest of any JSON value. For desync detection, not security. */
+/**
+ * @param {any} value
+ * @returns {string}
+ */
 export function digest(value) {
   const s = canonical(value);
   let a = 0x811c9dc5, b = 0x9747b28c;

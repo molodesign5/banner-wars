@@ -13,6 +13,14 @@ export const HEX_DIRS = [
 
 export const hexKey = (q, r) => `${q},${r}`;
 
+/**
+ * @param {number} q
+ * @param {number} r
+ * @param {number} radius
+ * @param {number} [originX]
+ * @param {number} [originY]
+ * @returns {{ x: number, y: number }}
+ */
 export function axialToPixel(q, r, radius, originX = 0, originY = 0) {
   return {
     x: originX + radius * SQRT3 * (q + r / 2),
@@ -20,6 +28,14 @@ export function axialToPixel(q, r, radius, originX = 0, originY = 0) {
   };
 }
 
+/**
+ * @param {number} px
+ * @param {number} py
+ * @param {number} radius
+ * @param {number} [originX]
+ * @param {number} [originY]
+ * @returns {{ q: number, r: number }}
+ */
 export function pixelToAxial(px, py, radius, originX = 0, originY = 0) {
   const x = px - originX;
   const y = py - originY;
@@ -28,6 +44,11 @@ export function pixelToAxial(px, py, radius, originX = 0, originY = 0) {
   return axialRound(qf, rf);
 }
 
+/**
+ * @param {number} qf
+ * @param {number} rf
+ * @returns {{ q: number, r: number }}
+ */
 export function axialRound(qf, rf) {
   const sf = -qf - rf;
   let q = Math.round(qf);
@@ -43,11 +64,20 @@ export function axialRound(qf, rf) {
   return { q, r };
 }
 
+/**
+ * @param {number} q
+ * @param {number} r
+ * @returns {{ q: number, r: number }[]}
+ */
 export function hexNeighbors(q, r) {
   return HEX_DIRS.map(([dq, dr]) => ({ q: q + dq, r: r + dr }));
 }
 
 // Valid Carcassonne-style placement slots: empty hexes touching at least one placed hex
+/**
+ * @param {Set<string>} placedKeys
+ * @returns {{ q: number, r: number }[]}
+ */
 export function openPlacementSlots(placedKeys) {
   const open = new Map();
   for (const key of placedKeys) {
@@ -60,6 +90,10 @@ export function openPlacementSlots(placedKeys) {
   return [...open.values()];
 }
 
+/**
+ * @param {any[]} territories
+ * @returns {any[]}
+ */
 export function applyClassicHexLayout(territories) {
   return territories.map((t, idx) => {
     const col = (idx % 5) - 2;
@@ -70,6 +104,10 @@ export function applyClassicHexLayout(territories) {
   });
 }
 
+/**
+ * @param {Record<string, any>} territoriesById
+ * @returns {Record<string, string[]>}
+ */
 export function deriveHexAdjacency(territoriesById) {
   const byCoord = new Map();
   const adj = {};
@@ -91,6 +129,12 @@ export function deriveHexAdjacency(territoriesById) {
   return adj;
 }
 
+/**
+ * @param {Record<string, any>} territoriesById
+ * @param {number} q
+ * @param {number} r
+ * @returns {boolean}
+ */
 export function isValidPlacement(territoriesById, q, r) {
   if (!Number.isInteger(q) || !Number.isInteger(r)) return false;
   const placed = new Set();
@@ -105,6 +149,12 @@ export function isValidPlacement(territoriesById, q, r) {
 // Append to src/shared/hex.js (pure JS, no DOM)
 export const DEFAULT_EDGES = ['land', 'land', 'land', 'land', 'land', 'land'];
 
+/**
+ * @param {string[] | undefined} edges
+ * @param {number} rot
+ * @param {number} dir
+ * @returns {string}
+ */
 export function edgeAt(edges, rot, dir) {
   const list = edges || DEFAULT_EDGES;
   const r = ((rot % 6) + 6) % 6;
@@ -112,6 +162,14 @@ export function edgeAt(edges, rot, dir) {
   return list[idx];
 }
 
+/**
+ * @param {Record<string, any>} territoriesById
+ * @param {number} q
+ * @param {number} r
+ * @param {string[]} edges
+ * @param {number} [rot]
+ * @returns {{ ok: boolean, touching: number, conflicts: any[] }}
+ */
 export function checkEdgeMatch(territoriesById, q, r, edges, rot = 0) {
   const byCoord = new Map();
   for (const t of Object.values(territoriesById)) {

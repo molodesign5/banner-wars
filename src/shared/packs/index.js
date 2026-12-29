@@ -26,6 +26,11 @@ const packs = new Map();
 const rulesMap = new Map();
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+/**
+ * @param {any} base
+ * @param {any} over
+ * @returns {any}
+ */
 export const merge = (base, over) => {
   if (!isObj(base) || !isObj(over)) return over === undefined ? base : over;
   const out = { ...base };
@@ -48,7 +53,12 @@ function buildSprites(raw) {
   return out;
 }
 
-/** raw = { manifest, units, combat, config, map, terrain, tiles } */
+/**
+ * Register a rules pack. `data` is the pack's raw data object; `rules` is the pack's rules module namespace.
+ * @param {any} data
+ * @param {any} [rules]
+ * @returns {any}
+ */
 export function registerPack(data, rules) {
   if (rules === undefined && data && typeof data === 'object' && ('rules' in data) && ('data' in data)) {
     rules = data.rules;
@@ -109,8 +119,13 @@ registerPack({ manifest, units, combat, config, map, terrain, tiles, sprites, he
 
 registerPack(frontier.data, frontier.rules);
 
+/** @returns {{ id: string, name: string }[]} */
 export const listPacks = () => [...packs.values()].map(({ id, name }) => ({ id, name }));
 
+/**
+ * @param {any} [id]
+ * @returns {any}
+ */
 export function getPack(id = DEFAULT_PACK) {
   const p = packs.get(id);
   if (!p) throw new Error(`Unknown rules pack "${id}".`);
@@ -118,12 +133,27 @@ export function getPack(id = DEFAULT_PACK) {
 }
 
 /** The pack used by a state, a battle or a config. Anything without one uses the base rules. */
+/**
+ * @param {any} [x]
+ * @returns {any}
+ */
 export const rulesFor = x => getPack(x?.settings?.pack?.id ?? x?.pack?.id ?? x?.pack ?? DEFAULT_PACK);
+/** @type {typeof rulesFor} */
 export const packFor = rulesFor;
 
+/**
+ * @param {any} [id]
+ * @returns {{ id: string, version: any, hash: string }}
+ */
 export function packRef(id) {
   const { hash, version, id: packId } = getPack(id?.id ?? id ?? DEFAULT_PACK);
   return { id: packId, version, hash };
 }
 
+/**
+ * @param {any} rules
+ * @param {string} key
+ * @param {string} trait
+ * @returns {boolean}
+ */
 export const hasTrait = (rules, key, trait) => !!rules.units[key]?.traits?.includes(trait);

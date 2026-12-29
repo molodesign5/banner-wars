@@ -1,5 +1,6 @@
 // Battle rules for the base pack: damage modifiers, abilities, and battle AI hooks.
 
+/** @type {{ id: string, apply: (c: any) => number }[]} */
 export const damageModifiers = [
   { id: 'weakInMelee', apply: c => c.has(c.att, 'weakInMelee') && c.distance === 1 ? c.mods.artilleryMeleeMult : 1 },
   { id: 'attackerTile', apply: c => c.tileMod(c.from, 'atkMod') },
@@ -9,6 +10,11 @@ export const damageModifiers = [
   { id: 'counter',      apply: c => c.counter ? c.mods.counterMult : 1 },
 ];
 
+/** @type {Record<string, any>} */
 export const abilities = {};
 
+/**
+ * @param {any} battle
+ * @returns {void}
+ */
 export function onTurnStart(battle) {}
