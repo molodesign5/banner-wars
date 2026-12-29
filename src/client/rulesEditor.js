@@ -71,6 +71,7 @@ function switchTab(tab) {
   for (const key of TABS) {
     $(`#tab-${key}`).hidden = key !== tab;
   }
+  if (tab === 'combat' && state.data.combat) renderCombat(); // refresh "used by" after terrain edits
   syncRaw();
 }
 
@@ -273,17 +274,22 @@ function renderUnits() {
 // ---------------------------------------------------------------------------------------------
 // Combat tab
 // ---------------------------------------------------------------------------------------------
-const COMBAT_MOD_FIELDS = [
-  ['hillAtkMult', 'Hill attack multiplier', 0.05],
-  ['forestDefMult', 'Forest defense multiplier', 0.05],
-  ['fortressDefMult', 'Fortress defense multiplier', 0.05],
-  ['counterMult', 'Counter-attack multiplier', 0.05],
-  ['artilleryMeleeMult', 'Artillery melee multiplier', 0.05],
-  ['cavalryChargeMult', 'Cavalry charge multiplier', 0.05],
-  ['cavalryChargeMinDist', 'Cavalry charge min distance', 1],
-  ['retreatKeepMult', 'Retreat HP kept multiplier', 0.05],
-  ['damageVariance', 'Damage variance (spread)', 0.05],
-];
+// Modifier values come from the pack's combat.json; the rules that use them from its rules/battle.js.
+const humanize = key => key.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase());
+
+function ruleModifiers() {
+  try { return getPack(packId).rules?.battle?.damageModifiers ?? []; } catch { return []; }
+}
+
+function usedBy(key) {
+  const tiles = Object.entries(state.data.terrain?.tiles || {})
+    .filter(([, t]) => t.atkMod === key || t.defMod === key)
+    .map(([code, t]) => `tile ${t.name || code}`);
+  const rules = ruleModifiers()
+    .filter(m => new RegExp(`mods\\.${key}\\b`).test(String(m.apply)))
+    .map(m => `rule ${m.id}`);
+  return [...tiles, ...rules].join(', ');
+}
 
 function renderCombat() {
   const container = $('#tab-combat');
@@ -300,10 +306,16 @@ function renderCombat() {
     return `<tr><td><b>${esc(labelFor(ak))}</b></td>${cells}</tr>`;
   }).join('');
 
-  const modFields = COMBAT_MOD_FIELDS.map(([key, label, step]) => `
-    <label class="re-field">${esc(label)}
-      <input class="re-input" type="number" step="${step}" min="0" data-cmod="${esc(key)}" value="${esc(combat.modifiers?.[key] ?? '')}">
+  combat.modifiers ||= {};
+  const modFields = Object.entries(combat.modifiers).map(([key, value]) => `
+    <label class="re-field">${esc(humanize(key))}
+      <input class="re-input" type="number" step="any" min="0" data-cmod="${esc(key)}" value="${esc(value)}">
+      <small>${esc(usedBy(key))}</small>
     </label>
+  `).join('');
+  const ruleRows = ruleModifiers().map(m => `
+    <tr><td>${esc(m.id)}</td><td>${esc(m.short)}</td><td>${esc(m.scope)}</td>
+      <td>${esc(typeof m.label === 'function' ? '(depends on the battle)' : m.label)}</td></tr>
   `).join('');
 
   container.innerHTML = `
@@ -321,6 +333,19 @@ function renderCombat() {
       <div>
         <div class="re-subhead"><h2>Combat modifiers</h2></div>
         <div class="re-fields">${modFields}</div>
+        <p class="re-note">A new value takes effect once a terrain tile or a pack rule refers to its key. Remove values in the raw JSON.</p>
+        <input class="re-input key" id="new-mod-key" placeholder="swampDefMult">
+        <button class="btn small" type="button" id="add-mod">+ Add value</button>
+      </div>
+
+      <div>
+        <div class="re-subhead"><h2>Damage rules (read only, from rules/battle.js)</h2></div>
+        <div class="re-table-wrap">
+          <table class="re-table">
+            <thead><tr><th>ID</th><th>Badge</th><th>Scope</th><th>Label</th></tr></thead>
+            <tbody>${ruleRows}</tbody>
+          </table>
+        </div>
       </div>
     </div>
   `;
@@ -333,6 +358,14 @@ function renderCombat() {
       combat.matchup[a][d] = Number(inp.value);
       markDirty('combat');
     });
+  });
+
+  container.querySelector('#add-mod').addEventListener('click', () => {
+    const key = container.querySelector('#new-mod-key').value.trim();
+    if (!/^[a-z]\w*$/i.test(key) || key in combat.modifiers) { setStatus('Enter a new key made of letters and digits.', 'err'); return; }
+    combat.modifiers[key] = 1;
+    markDirty('combat');
+    renderCombat();
   });
 
   container.querySelectorAll('[data-cmod]').forEach(inp => {
@@ -769,9 +802,12 @@ function renderTerrain() {
   const rows = Object.entries(tiles).map(([key, tile]) => `
     <tr data-terrain-key="${esc(key)}">
       <td><input class="re-input key" data-tile-field="key" value="${esc(key)}"></td>
+      <td><input class="re-input" data-tile-field="name" value="${esc(tile.name || '')}"></td>
       <td><input class="re-input num" type="number" step="1" min="1" data-tile-field="moveCost" value="${esc(tile.moveCost ?? 1)}"></td>
       <td><input class="re-input" data-tile-field="defMod" value="${esc(tile.defMod || '')}" placeholder="forestDefMult"></td>
+      <td><input class="re-input" data-tile-field="defModLabel" value="${esc(tile.defModLabel || '')}"></td>
       <td><input class="re-input" data-tile-field="atkMod" value="${esc(tile.atkMod || '')}" placeholder="hillAtkMult"></td>
+      <td><input class="re-input" data-tile-field="atkModLabel" value="${esc(tile.atkModLabel || '')}"></td>
       <td><input type="checkbox" data-tile-field="passable" ${tile.passable !== false ? 'checked' : ''}></td>
       <td><select class="re-select" data-tile-field="sprite">${spriteOpts(tile.sprite || '')}</select></td>
       <td><button class="btn small" type="button" data-remove-tile="${esc(key)}">Remove</button></td>
@@ -786,7 +822,7 @@ function renderTerrain() {
     <div class="re-table-wrap">
       <table class="re-table">
         <thead>
-          <tr><th>Key</th><th>Move cost</th><th>Def mod</th><th>Atk mod</th><th>Passable</th><th>Sprite path</th><th></th></tr>
+          <tr><th>Key</th><th>Name</th><th>Move cost</th><th>Def mod</th><th>Def label</th><th>Atk mod</th><th>Atk label</th><th>Passable</th><th>Sprite path</th><th></th></tr>
         </thead>
         <tbody>${rows}</tbody>
       </table>
@@ -866,8 +902,10 @@ function renderTerrain() {
         } else if (field === 'sprite') {
           if (!inp.value) delete tiles[oldKey].sprite;
           else tiles[oldKey].sprite = inp.value;
-        } else {
+        } else if (inp.value) {
           tiles[oldKey][field] = inp.value;
+        } else {
+          delete tiles[oldKey][field];
         }
         markDirty('terrain');
       });
