@@ -1,24 +1,43 @@
-﻿// Pure canvas rendering routines for the tactical battle grid and unit stacks.
+﻿// Pure canvas rendering routines for the tactical hex grid, modifier badges, and unit stacks.
 
 import * as B from '../../shared/battle.js';
 import { drawTile, drawUnitStack } from '../drawHelpers.js';
-import { GLYPH, TILE, TILE_COL, TILE_SPRITE, UNIT_SPRITE } from './constants.js';
+import { GLYPH, TILE_COL, TILE_SPRITE, UNIT_SPRITE } from './constants.js';
+import { hexCenter, hexMetrics, hexPolygon } from './hex.js';
 
-export function drawBattleBoard(ctx, b, { selId, vm, sprites, units }) {
+export function drawBattleBoard(ctx, b, { selId, hover, hex, tileBadges, preview, vm, sprites, units }) {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  const m = hex ?? hexMetrics(ctx.canvas.width, ctx.canvas.height, b.w, b.h);
 
-  drawTiles(ctx, b, sprites);
-  drawGrid(ctx, b);
-  drawReadyHighlights(ctx, b);
+  drawTiles(ctx, b, m, sprites);
+  drawGrid(ctx, b, m);
+  drawTileBadges(ctx, b, m, tileBadges);
+  drawReadyHighlights(ctx, b, m);
 
   const sel = selId ? B.getStack(b, selId) : null;
   const { canNow, canMove } = sel && vm.human
-    ? drawSelectionOverlays(ctx, b, sel, units)
+    ? drawSelectionOverlays(ctx, b, m, sel, units)
     : { canNow: new Set(), canMove: new Set() };
+
+  if (hover && hover.x >= 0 && hover.y >= 0 && hover.x < b.w && hover.y < b.h) {
+    traceHex(ctx, hover.x, hover.y, m, 2);
+    ctx.strokeStyle = 'rgba(255, 245, 200, 0.85)';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
+
+  if (preview?.from && sel && (preview.from[0] !== sel.x || preview.from[1] !== sel.y)) {
+    traceHex(ctx, preview.from[0], preview.from[1], m, 3);
+    ctx.strokeStyle = 'rgba(246, 207, 99, 0.9)';
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([5, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
 
   for (const s of b.stacks) {
     if (s.hp <= 0) continue;
-    drawStack(ctx, s, {
+    drawStack(ctx, s, m, {
       selected: s.id === selId,
       hitNow: canNow.has(s.id),
       hitMove: canMove.has(s.id),
@@ -28,24 +47,41 @@ export function drawBattleBoard(ctx, b, { selId, vm, sprites, units }) {
       units,
     });
   }
+
+  if (preview) {
+    drawPreviewTooltip(ctx, m, preview);
+  }
 }
 
-function drawTiles(ctx, b, sprites) {
+function traceHex(ctx, x, y, m, inset = 0) {
+  const pts = hexPolygon(x, y, m, inset);
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.closePath();
+}
+
+function drawTiles(ctx, b, m, sprites) {
+  const box = m.R * 2;
   for (let y = 0; y < b.h; y++) {
     for (let x = 0; x < b.w; x++) {
       const t = b.tiles[y][x];
-      const px = x * TILE;
-      const py = y * TILE;
+      const { px, py } = hexCenter(x, y, m);
 
-      // Keep the checkerboard base fill underneath so transparent PNGs sit on ground.
+      ctx.save();
+      traceHex(ctx, x, y, m, 0);
+      ctx.clip();
+
       ctx.fillStyle = TILE_COL[t][(x + y) % 2];
-      ctx.fillRect(px, py, TILE, TILE);
+      ctx.fillRect(px - m.R, py - m.R, box, box);
 
       const spriteKey = TILE_SPRITE[t];
-      if (!spriteKey) continue;
-      drawTile(ctx, spriteKey, px, py, TILE, sprites, (c, fx, fy, fw, fh) => {
-        drawTileFallback(c, t, fx, fy, fw, fh);
-      });
+      if (spriteKey) {
+        drawTile(ctx, spriteKey, px - m.R, py - m.R, box, sprites, (c, fx, fy, fw, fh) => {
+          drawTileFallback(c, t, fx, fy, fw, fh);
+        });
+      }
+      ctx.restore();
     }
   }
 }
@@ -81,45 +117,70 @@ function drawTileFallback(c, t, fx, fy, fw, fh) {
   }
 }
 
-function drawGrid(ctx, b) {
-  ctx.strokeStyle = 'rgba(0,0,0,0.18)';
-  ctx.lineWidth = 1;
-  for (let i = 0; i <= b.w; i++) {
-    ctx.beginPath();
-    ctx.moveTo(i * TILE, 0);
-    ctx.lineTo(i * TILE, b.h * TILE);
-    ctx.stroke();
-  }
-  for (let j = 0; j <= b.h; j++) {
-    ctx.beginPath();
-    ctx.moveTo(0, j * TILE);
-    ctx.lineTo(b.w * TILE, j * TILE);
-    ctx.stroke();
+function drawGrid(ctx, b, m) {
+  ctx.strokeStyle = 'rgba(0,0,0,0.24)';
+  ctx.lineWidth = 1.25;
+  for (let y = 0; y < b.h; y++) {
+    for (let x = 0; x < b.w; x++) {
+      traceHex(ctx, x, y, m, 0);
+      ctx.stroke();
+    }
   }
 }
 
-function drawReadyHighlights(ctx, b) {
-  // Soft green tiles identify living units that can still act this turn.
+function drawTileBadges(ctx, b, m, tileBadges) {
+  if (!tileBadges) return;
+  ctx.save();
+  ctx.font = '700 9px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  for (let y = 0; y < b.h; y++) {
+    for (let x = 0; x < b.w; x++) {
+      const list = tileBadges.get(`${x},${y}`);
+      if (!list?.length) continue;
+      const { px, py } = hexCenter(x, y, m);
+      const badge = list[0];
+      const text = list.length > 1 ? `${badge.short}+` : badge.short;
+      const pillW = Math.min(m.R * 1.45, Math.max(30, ctx.measureText(text).width + 8));
+      const pillH = 13;
+      const by = py + m.R * 0.56;
+
+      ctx.fillStyle = badge.kind === 'bonus'
+        ? 'rgba(24, 92, 54, 0.86)'
+        : 'rgba(128, 38, 34, 0.86)';
+      drawRoundedRect(ctx, px - pillW / 2, by - pillH / 2, pillW, pillH, 4);
+      ctx.fill();
+
+      ctx.fillStyle = '#f6f8f5';
+      ctx.fillText(text, px, by + 0.5);
+    }
+  }
+  ctx.restore();
+}
+
+function drawReadyHighlights(ctx, b, m) {
+  // Soft green hexes identify living units that can still act this turn.
   for (const s of b.stacks) {
     if (s.hp <= 0 || s.side !== b.turn || s.attacked) continue;
-    const px = s.x * TILE;
-    const py = s.y * TILE;
+    traceHex(ctx, s.x, s.y, m, 2);
     ctx.fillStyle = 'rgba(86, 190, 112, 0.2)';
-    ctx.fillRect(px + 2, py + 2, TILE - 4, TILE - 4);
-    ctx.strokeStyle = 'rgba(120, 225, 145, 0.6)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(120, 225, 145, 0.65)';
     ctx.lineWidth = 2;
-    ctx.strokeRect(px + 3, py + 3, TILE - 6, TILE - 6);
+    ctx.stroke();
   }
 }
 
-function drawSelectionOverlays(ctx, b, sel, units) {
+function drawSelectionOverlays(ctx, b, m, sel, units) {
   const canNow = new Set();
   const canMove = new Set();
 
   for (const k of B.reachable(b, sel).keys()) {
     const [x, y] = k.split(',').map(Number);
+    traceHex(ctx, x, y, m, 2);
     ctx.fillStyle = 'rgba(80,170,255,0.38)';
-    ctx.fillRect(x * TILE + 2, y * TILE + 2, TILE - 4, TILE - 4);
+    ctx.fill();
     if (!sel.attacked) {
       for (const t of B.targetsFrom(b, sel, x, y)) canMove.add(t.id);
     }
@@ -131,8 +192,9 @@ function drawSelectionOverlays(ctx, b, sel, units) {
     for (let y = 0; y < b.h; y++) {
       for (let x = 0; x < b.w; x++) {
         if (x === sel.x && y === sel.y) continue;
-        if (Math.abs(sel.x - x) + Math.abs(sel.y - y) > range) continue;
-        ctx.fillRect(x * TILE + 3, y * TILE + 3, TILE - 6, TILE - 6);
+        if (B.hexDist(sel.x, sel.y, x, y) > range) continue;
+        traceHex(ctx, x, y, m, 3);
+        ctx.fill();
       }
     }
   }
@@ -144,20 +206,21 @@ function drawSelectionOverlays(ctx, b, sel, units) {
   return { canNow, canMove };
 }
 
-function drawStack(ctx, s, { selected, hitNow, hitMove, active, colour, sprites, units }) {
-  const cx = s.x * TILE + TILE / 2;
-  const cy = s.y * TILE + TILE / 2 - 4;
-  const radius = 29;
+function drawStack(ctx, s, m, { selected, hitNow, hitMove, active, colour, sprites, units }) {
+  const { px: cx, py } = hexCenter(s.x, s.y, m);
+  const scale = Math.min(1, m.R / 44);
+  const cy = py - 5 * scale;
+  const radius = Math.round(27 * scale);
 
   ctx.save();
   ctx.globalAlpha = active && s.attacked ? 0.55 : 1;
 
   if (hitNow || hitMove) {
-    ctx.lineWidth = hitNow ? 5 : 3;
+    ctx.lineWidth = hitNow ? 4.5 : 3;
     ctx.strokeStyle = hitNow ? '#ff4a3d' : 'rgba(255,150,70,0.9)';
     ctx.setLineDash(hitNow ? [] : [6, 5]);
     ctx.beginPath();
-    ctx.arc(cx, cy, 36, 0, Math.PI * 2);
+    ctx.arc(cx, cy, radius + 6 * scale, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
   }
@@ -171,39 +234,121 @@ function drawStack(ctx, s, { selected, hitNow, hitMove, active, colour, sprites,
     c.fill();
   });
 
-  // Selection/team ring stays on top of either the sprite or the fallback disc.
   ctx.beginPath();
   ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-  ctx.lineWidth = selected ? 5 : 3;
+  ctx.lineWidth = selected ? 4.5 : 2.75;
   ctx.strokeStyle = selected ? '#f6cf63' : 'rgba(255,255,255,0.9)';
   ctx.stroke();
 
   // Corner type badge
-  ctx.fillStyle = 'rgba(8,14,20,0.55)';
+  const bOff = Math.round(18 * scale);
+  const bRad = Math.max(8, Math.round(10 * scale));
+  ctx.fillStyle = 'rgba(8,14,20,0.6)';
   ctx.beginPath();
-  ctx.arc(cx - 20, cy - 20, 11, 0, Math.PI * 2);
+  ctx.arc(cx - bOff, cy - bOff, bRad, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#fff';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '700 12px system-ui, sans-serif';
-  ctx.fillText(GLYPH[s.type] ?? units[s.type]?.short?.[0] ?? '?', cx - 20, cy - 20);
+  ctx.font = `700 ${Math.max(9, Math.round(11 * scale))}px system-ui, sans-serif`;
+  ctx.fillText(GLYPH[s.type] ?? units[s.type]?.short?.[0] ?? '?', cx - bOff, cy - bOff);
 
   // Stack count
-  ctx.font = '800 24px system-ui, sans-serif';
+  ctx.font = `800 ${Math.max(15, Math.round(22 * scale))}px system-ui, sans-serif`;
   ctx.lineWidth = 4;
   ctx.strokeStyle = 'rgba(0,0,0,0.5)';
   ctx.strokeText(String(B.count(s)), cx, cy + 1);
   ctx.fillText(String(B.count(s)), cx, cy + 1);
 
-  // HP bar
+  // HP bar positioned above the hex's bottom modifier pill
   const max = s.n0 * B.unitHp(s.type);
-  const w = 52;
+  const w = Math.round(46 * scale);
+  const h = Math.max(5, Math.round(6 * scale));
+  const barY = cy + radius + 3;
   ctx.fillStyle = 'rgba(0,0,0,0.55)';
-  ctx.fillRect(cx - w / 2, cy + 33, w, 7);
+  ctx.fillRect(cx - w / 2, barY, w, h);
   const frac = Math.max(0, Math.min(1, s.hp / max));
   ctx.fillStyle = frac > 0.5 ? '#58c27d' : frac > 0.25 ? '#e5b43c' : '#dc5a4b';
-  ctx.fillRect(cx - w / 2, cy + 33, w * frac, 7);
+  ctx.fillRect(cx - w / 2, barY, w * frac, h);
 
   ctx.restore();
+}
+
+function drawPreviewTooltip(ctx, m, preview) {
+  const lines = [];
+  if (preview.attack) {
+    lines.push({
+      text: `DMG ~${Math.round(preview.attack.total * 10) / 10}`,
+      color: '#ffe39a',
+      bold: true,
+    });
+    for (const f of preview.attack.factors) {
+      const sign = f.pct > 0 ? '+' : '';
+      lines.push({
+        text: `${f.label}: ${sign}${f.pct}%`,
+        color: f.kind === 'bonus' ? '#8be2a7' : '#ff9f96',
+        bold: false,
+      });
+    }
+    if (preview.counter) {
+      lines.push({
+        text: `Counter ~${Math.round(preview.counter.total * 10) / 10}`,
+        color: '#ffb780',
+        bold: false,
+      });
+    }
+  } else {
+    for (const b of preview.tileBadges ?? []) {
+      lines.push({
+        text: `${b.label} (${b.short})`,
+        color: b.kind === 'bonus' ? '#8be2a7' : '#ff9f96',
+        bold: false,
+      });
+    }
+  }
+  if (!lines.length) return;
+
+  ctx.save();
+  ctx.font = '600 11px system-ui, sans-serif';
+  let maxW = 0;
+  for (const l of lines) maxW = Math.max(maxW, ctx.measureText(l.text).width);
+  const padX = 9;
+  const padY = 7;
+  const lineH = 15;
+  const boxW = maxW + padX * 2;
+  const boxH = lines.length * lineH + padY * 2;
+
+  const { px, py } = hexCenter(preview.x, preview.y, m);
+  const bx = Math.min(ctx.canvas.width - boxW - 6, Math.max(6, px + m.R * 0.7));
+  const by = Math.min(ctx.canvas.height - boxH - 6, Math.max(6, py - boxH / 2));
+
+  ctx.fillStyle = 'rgba(14, 18, 24, 0.9)';
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+  ctx.lineWidth = 1;
+  drawRoundedRect(ctx, bx, by, boxW, boxH, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  lines.forEach((l, i) => {
+    ctx.font = `${l.bold ? '800' : '600'} 11px system-ui, sans-serif`;
+    ctx.fillStyle = l.color;
+    ctx.fillText(l.text, bx + padX, by + padY + lineH * (i + 0.5));
+  });
+  ctx.restore();
+}
+
+function drawRoundedRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
 }

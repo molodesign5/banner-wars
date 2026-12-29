@@ -1,4 +1,4 @@
-// Turn-based tactical battles. Each unit type is one "stack" on an 8x6 grid.
+// Turn-based tactical battles. Each unit type is one "stack" on an 8x6 odd-r hex grid.
 // Everything here is plain data + pure-ish functions (mutating the battle object passed in),
 // so the same code runs in the browser, a Cloudflare Durable Object or a host peer.
 
@@ -6,15 +6,32 @@ import { getPack, rulesFor, hasTrait } from './packs/index.js';
 import { rnd } from './rng.js';
 
 export const W = 8, H = 6, MAX_ROUNDS = 8;
-const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+// Pointy-top hex neighbors in odd-r offset storage (odd rows shifted +0.5 hex right).
+const HEX_DIRS = [
+  [[1, 0], [0, -1], [-1, -1], [-1, 0], [-1, 1], [0, 1]],
+  [[1, 0], [1, -1], [0, -1], [-1, 0], [0, 1], [1, 1]],
+];
+
 const key = (x, y) => x + ',' + y;
+const neighbors = (x, y) => HEX_DIRS[y & 1].map(([dx, dy]) => [x + dx, y + dy]);
+const toAxial = (x, y) => [x - ((y - (y & 1)) >> 1), y];
+
+export const hexDist = (ax, ay, bx, by) => {
+  const [aq, ar] = toAxial(ax, ay);
+  const [bq, br] = toAxial(bx, by);
+  const dq = aq - bq;
+  const dr = ar - br;
+  const ds = (-aq - ar) - (-bq - br);
+  return (Math.abs(dq) + Math.abs(dr) + Math.abs(ds)) >> 1;
+};
 
 export const unitHp = (type, R = getPack()) => R.units[type]?.hp ?? 10;
 export const count = s => (s.hp > 0 ? Math.ceil(s.hp / (s.unitHp ?? unitHp(s.type)) - 1e-9) : 0);
 const live = (b, side) => b.stacks.filter(s => s.hp > 0 && (!side || s.side === side));
 export const stackAt = (b, x, y) => b.stacks.find(s => s.hp > 0 && s.x === x && s.y === y);
 export const getStack = (b, id) => b.stacks.find(s => s.id === id);
-const dist = (a, x, y) => Math.abs(a.x - x) + Math.abs(a.y - y);
+const dist = (a, x, y) => hexDist(a.x, a.y, x, y);
 const r1 = n => Math.round(n * 10) / 10;
 
 /** Units without a start tile in the pack take the first free tile of their side's two columns. */
@@ -62,7 +79,7 @@ export function createBattle(o) {
     }
   }
   return {
-    pack: R.id, w: W, h: H, tiles, stacks, turn: 'A', round: 1, maxRounds: MAX_ROUNDS, rng,
+    pack: R.id, grid: 'hex-odd-r', w: W, h: H, tiles, stacks, turn: 'A', round: 1, maxRounds: MAX_ROUNDS, rng,
     fortress: !!o.fortress, terrain: o.terrain, territory: o.territory, from: o.from,
     attackerEffects: o.attackerEffects || {}, defenderEffects: o.defenderEffects || {},
     attackerId: o.attackerId, defenderId: o.defenderId,
@@ -73,7 +90,7 @@ export function createBattle(o) {
 
 const say = (b, msg) => { b.log.push(msg); if (b.log.length > 40) b.log.shift(); };
 
-/** Map "x,y" -> movement cost for every tile the stack can reach this turn. */
+/** Map "x,y" -> movement cost for every hex the stack can reach this turn. */
 export function reachable(b, s) {
   const out = new Map();
   if (s.moved || s.attacked) return out;
@@ -85,8 +102,7 @@ export function reachable(b, s) {
     open.sort((p, q) => p[2] - q[2]);
     const [x, y, c] = open.shift();
     if (c > best.get(key(x, y))) continue;
-    for (const [dx, dy] of DIRS) {
-      const nx = x + dx, ny = y + dy;
+    for (const [nx, ny] of neighbors(x, y)) {
       if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
       const tile = b.tiles[ny][nx];
       if (R.terrain.tiles[tile].passable === false || stackAt(b, nx, ny)) continue;
@@ -105,24 +121,109 @@ export function targetsFrom(b, s, x, y) {
   return live(b).filter(t => t.side !== s.side && dist(t, x, y) <= r);
 }
 
-export function calcDamage(b, att, ax, ay, def, counter = false) {
-  const R = rulesFor(b);
+function buildCombatContext(b, R, att, ax, ay, def, counter) {
   const MODS = R.combat.modifiers;
-  const mult = R.combat.matchup[att.type]?.[def.type] ?? 1;
-  let d = count(att) * R.units[att.type].atk * mult;
-  const modifiers = R.rules?.battle?.damageModifiers ?? [];
-
-  const ctx = {
-    att, def, distance: dist(def, ax, ay), from: { x: ax, y: ay }, counter,
-    battle: b, mods: MODS,
+  const tileAt = pos => R.terrain.tiles[b.tiles[pos.y][pos.x]];
+  return {
+    att,
+    def,
+    attName: R.units[att.type]?.short ?? att.type,
+    defName: R.units[def.type]?.short ?? def.type,
+    matchup: R.combat.matchup[att.type]?.[def.type] ?? 1,
+    distance: dist(def, ax, ay),
+    from: { x: ax, y: ay },
+    counter,
+    battle: b,
+    mods: MODS,
     has: (u, trait) => hasTrait(R, u.type, trait),
     tileMod: (pos, kind) => {
-      const code = R.terrain.tiles[b.tiles[pos.y][pos.x]]?.[kind];
+      const code = tileAt(pos)?.[kind];
       return code ? MODS[code] : 1;
     },
+    tileLabel: (pos, kind) => {
+      const t = tileAt(pos);
+      const code = t?.[kind];
+      return t?.[`${kind}Label`] ?? t?.name ?? code ?? kind;
+    },
   };
-  for (const m of modifiers) d *= (m.apply(ctx) ?? 1);
-  return d;
+}
+
+/**
+ * Evaluates all rule modifiers and returns both final unrolled damage and
+ * display-ready bonus/malus chips for the map preview UI.
+ */
+export function explainDamage(b, att, ax, ay, def, counter = false) {
+  const R = rulesFor(b);
+  const ctx = buildCombatContext(b, R, att, ax, ay, def, counter);
+  const base = count(att) * R.units[att.type].atk;
+  const modifiers = R.rules?.battle?.damageModifiers ?? [];
+  const factors = [];
+  let total = base;
+
+  const pushFactor = (id, short, scope, label, mult) => {
+    if (Math.abs(mult - 1) < 1e-6) return;
+    total *= mult;
+    factors.push({
+      id,
+      short,
+      scope,
+      label,
+      mult: Math.round(mult * 100) / 100,
+      pct: Math.round((mult - 1) * 100),
+      kind: mult > 1 ? 'bonus' : 'malus',
+    });
+  };
+
+  if (!modifiers.some(m => m.id === 'matchup')) {
+    pushFactor('matchup', 'MATCH', 'pair', `${ctx.attName} vs ${ctx.defName}`, ctx.matchup);
+  }
+  for (const m of modifiers) {
+    const mult = m.apply(ctx) ?? 1;
+    const text = typeof m.label === 'function' ? m.label(ctx) : (m.label ?? m.id);
+    pushFactor(m.id, m.short ?? m.id, m.scope ?? 'pair', text, mult);
+  }
+
+  return { base: r1(base), total, factors };
+}
+
+export function calcDamage(b, att, ax, ay, def, counter = false) {
+  return explainDamage(b, att, ax, ay, def, counter).total;
+}
+
+/** Returns rule-driven badges for drawing directly on hex (x, y). */
+export function tileModifiers(b, x, y) {
+  const R = rulesFor(b);
+  const MODS = R.combat.modifiers;
+  const tile = R.terrain.tiles[b.tiles[y]?.[x]];
+  const badges = [];
+  if (!tile) return badges;
+
+  if (tile.passable === false) {
+    badges.push({ id: 'blocked', short: 'BLOCK', label: tile.name ?? 'Impassable', kind: 'malus' });
+    return badges;
+  }
+  if (tile.moveCost > 1) {
+    badges.push({
+      id: 'moveCost',
+      short: `MP ${tile.moveCost}`,
+      label: `${tile.name ?? 'Rough'} move cost ${tile.moveCost}`,
+      kind: 'malus',
+    });
+  }
+  for (const kind of ['atkMod', 'defMod']) {
+    const code = tile[kind];
+    const mult = code ? MODS[code] : 1;
+    if (!code || Math.abs(mult - 1) < 1e-6) continue;
+    const pct = Math.round((mult - 1) * 100);
+    const isAtk = kind === 'atkMod';
+    badges.push({
+      id: `${kind}:${code}`,
+      short: `${isAtk ? 'ATK' : 'DMG'} ${pct > 0 ? '+' : ''}${pct}%`,
+      label: tile[`${kind}Label`] ?? tile.name ?? code,
+      kind: (isAtk ? mult > 1 : mult < 1) ? 'bonus' : 'malus',
+    });
+  }
+  return badges;
 }
 
 function hurt(s, d) { s.hp = Math.max(0, r1(s.hp - d)); }
@@ -141,7 +242,7 @@ export function move(b, id, x, y) {
   if (s.moved || s.attacked) return 'This unit has already moved.';
   const cost = reachable(b, s).get(key(x, y));
   if (cost === undefined) return 'Cannot reach that tile.';
-  s.moveDist = Math.abs(s.x - x) + Math.abs(s.y - y);
+  s.moveDist = dist(s, x, y);
   s.x = x; s.y = y; s.moved = true;
   autoEnd(b);
   return null;
