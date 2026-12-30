@@ -240,7 +240,14 @@ export function createGame({
  * @param {any} st
  * @returns {number | null}
  */
-export function controllerOf(st) {
+export function controllerOf(st, R) {
+  if (st.cursor?.section === 'mapTurn' && st.phase === 'main') {
+    const phase = R?.flow?.mapTurn?.phases?.[st.cursor.phaseIndex];
+    if (phase?.cadence === 'simultaneous') {
+      return st.cursor.seats.find(id => st.cursor.alive[id] !== false && !st.cursor.readySeats.includes(id)) ?? null;
+    }
+    return st.cursor.activeSeat;
+  }
   if (st.phase === 'main') return st.current;
   if (st.phase === 'minigame') return st.pendingMinigame.player;
   if (st.phase === 'battle') return st.battle.turn === 'A' ? st.battle.attackerId : st.battle.defenderId;

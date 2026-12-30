@@ -9,11 +9,14 @@ export { drawPool } from './tiles.js';
 export { rollEvent } from './events.js';
 export { NEUTRAL, total, movable, fmtUnits, unitCost, neighborsOf, territoryTraits } from './rules/helpers.js';
 import { rulesFor } from './packs/index.js';
+import { createCursor, usesCustomMapFlow } from './engine/flowCursor.js';
 
 export const createGame = config => {
   const R = rulesFor(config?.pack);
-  return R.rules.turn.createGame(config, R);
+  const state = R.rules.turn.createGame(config, R);
+  if (usesCustomMapFlow(R)) state.cursor = createCursor(R, state, 'mapTurn');
+  return state;
 };
-export const controllerOf = st => rulesFor(st).rules.turn.controllerOf(st);
+export const controllerOf = st => { const R = rulesFor(st); return R.rules.turn.controllerOf(st, R); };
 export const computeIncome = (st, pid) => rulesFor(st).rules.turn.computeIncome(st, pid, rulesFor(st));
 export { applyAction } from './rules/actions.js';

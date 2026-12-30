@@ -41,6 +41,25 @@ export function createCursor(pack, state, section = 'mapTurn') {
   };
 }
 
+export function usesCustomMapFlow(pack) {
+  const phases = flowFor(pack).mapTurn?.phases || [];
+  return !(phases.length === 1 && phases[0].id === 'main' && phases[0].cadence === 'all_in_turn'
+    && phases[0].actionBudget === 'all');
+}
+
+/** Return a UI-safe clone that hides sealed simultaneous orders until the barrier closes. */
+export function projectFlowState(state, viewerSeat, pack) {
+  if (!state?.cursor?.pendingOrders) return state;
+  const cursor = state.cursor;
+  const phase = blockFor(pack, cursor).phases?.[cursor.phaseIndex];
+  if (phase?.cadence !== 'simultaneous') return state;
+  const revealed = cursor.seats?.every(id => cursor.readySeats?.includes(id));
+  const pendingOrders = revealed ? cursor.pendingOrders : Object.fromEntries(
+    Object.entries(cursor.pendingOrders).filter(([seat]) => Number(seat) === viewerSeat),
+  );
+  return { ...state, cursor: { ...cursor, pendingOrders } };
+}
+
 export function canRunAction(cursor, pack, action) {
   const phase = phaseFor(pack, cursor);
   const meta = cursor.section === 'battleTurn'
@@ -87,7 +106,8 @@ export function advanceCursor(cursor, pack, { seatId = cursor.activeSeat, force 
   if (!eligible.length || !block.phases.length) return cursor;
   if (phase.cadence === 'simultaneous' && !force) {
     const readySeats = [...new Set([...cursor.readySeats, seatId])];
-    if (eligible.some(id => !readySeats.includes(id))) return { ...cursor, readySeats };
+    const waiting = eligible.find(id => !readySeats.includes(id));
+    if (waiting !== undefined) return { ...cursor, readySeats, activeSeat: waiting, seatOrderIndex: Math.max(0, cursor.seatOrder.indexOf(waiting)) };
     return advancePhase(cursor, pack, { readySeats: [], pendingOrders: {}, actedSeats: [] });
   }
   const actedSeats = [...new Set([...cursor.actedSeats, seatId])];

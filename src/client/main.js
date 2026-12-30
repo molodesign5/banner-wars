@@ -10,6 +10,7 @@ import { createAudio } from './audio.js';
 import { createHome } from './home.js';
 import { initPwa } from './pwa.js';
 import { unitDetails, unitSummary } from './unitInfo.js';
+import { projectFlowState } from '../shared/engine/flowCursor.js';
 
 import { rulesFor, listPacks } from '../shared/packs/index.js';
 let activePack = rulesFor();
@@ -385,12 +386,20 @@ function renderTurn(st) {
   const selectedName = selected
     ? `${tileMeta(st, ui.selected).name} \u2022 ${selected.owner >= 0 ? st.players[selected.owner].name : 'Neutral'} \u2022 ${fmtUnits(selected.units, rulesFor(st))}`
     : 'No tile selected';
+  const flowPhase = st.cursor?.section === 'mapTurn' ? rulesFor(st).flow.mapTurn.phases[st.cursor.phaseIndex] : null;
+  const flowBudget = flowPhase
+    ? (flowPhase.actionBudget === 'all' || flowPhase.actionBudget == null ? 'Unlimited' : `${Math.max(0, flowPhase.actionBudget - st.cursor.actionsUsed)} / ${flowPhase.actionBudget}`)
+    : null;
+  const waiting = flowPhase?.cadence === 'simultaneous'
+    ? st.cursor.seats.filter(id => st.cursor.alive[id] !== false && st.cursor.readySeats.includes(id)).map(id => st.players[id].name)
+    : [];
   $('#turnBox').innerHTML = `
     <div class="turn-title"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}\u2019s turn</div>
     <div class="sub">Round ${st.round} of ${st.settings.maxRounds} \u2022 ${p.gold} gold \u2022 income ${inc}/turn \u2022 win at ${Math.ceil(rulesFor(st).territories.length * st.settings.winPct)} territories</div>
+    ${flowPhase ? `<div class="sub"><b>${esc(flowPhase.label || flowPhase.id)}</b> • ${esc(flowBudget)} actions${waiting.length ? `<br>Ready: ${esc(waiting.join(', '))}` : ''}</div>` : ''}
     <div class="selected-summary">${esc(selectedName)}</div>
     <div class="chips">${chips.join('')}</div>
-    <button class="btn primary" data-act="end" ${mine ? '' : 'disabled'}>End turn</button>`;
+    <button class="btn primary" data-act="end" ${mine ? '' : 'disabled'}>${flowPhase ? 'End phase' : 'End turn'}</button>`;
 }
 
 function renderSel(st) {
@@ -487,7 +496,7 @@ function renderOverlays(st) {
 }
 
 function renderAll() {
-  const st = session.state;
+  const st = projectFlowState(session.state, online?.seat ?? session.state.current, rulesFor(session.state));
   activePack = rulesFor(st);
   UNITS = activePack.units;
   UNIT_KEYS = activePack.unitKeys;
@@ -673,7 +682,7 @@ $('#side').addEventListener('click', e => {
   if (!b || !session) return;
   const st = session.state;
   if (b.dataset.act === 'end') {
-    if (humanMain(st)) doDispatch({ type: 'END_TURN', by: st.current });
+    if (humanMain(st)) doDispatch({ type: st.cursor ? 'END_PHASE' : 'END_TURN', by: st.current });
   } else if (b.dataset.act === 'recruit' && ui.selected && humanMain(st)) {
     doDispatch({ type: 'RECRUIT', by: st.current, territory: ui.selected, unit: b.dataset.unit, count: Number(b.dataset.n) });
   } else if (b.dataset.act === 'build' && ui.selected && humanMain(st)) {
