@@ -5,13 +5,13 @@ import { drawTile, drawUnitStack } from '../drawHelpers.js';
 import { GLYPH, TILE_COL, TILE_SPRITE, UNIT_SPRITE } from './constants.js';
 import { hexCenter, hexMetrics, hexPolygon } from './hex.js';
 
-export function drawBattleBoard(ctx, b, { selId, hover, hex, tileBadges, preview, vm, sprites, units }) {
+export function drawBattleBoard(ctx, b, { selId, hover, hex, tileBadges, preview, vm, sprites, units, infoCard }) {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   const m = hex ?? hexMetrics(ctx.canvas.width, ctx.canvas.height, b.w, b.h);
 
   drawTiles(ctx, b, m, sprites);
   drawGrid(ctx, b, m);
-  drawTileBadges(ctx, b, m, tileBadges);
+  drawTerrainInfoBadges(ctx, b, m);
   drawReadyHighlights(ctx, b, m);
 
   const sel = selId ? B.getStack(b, selId) : null;
@@ -50,6 +50,16 @@ export function drawBattleBoard(ctx, b, { selId, hover, hex, tileBadges, preview
 
   if (preview) {
     drawPreviewTooltip(ctx, m, preview);
+    if (preview.moveCost !== undefined && preview.from) {
+      drawMoveProjection(ctx, m, preview);
+    }
+    if (preview.attack) {
+      drawAttackIcon(ctx, m, preview);
+    }
+  }
+
+  if (infoCard) {
+    drawInfoCard(ctx, m, infoCard);
   }
 }
 
@@ -301,13 +311,13 @@ function drawPreviewTooltip(ctx, m, preview) {
     if (preview.moveCost !== undefined) {
       lines.push({ text: `Move: ${preview.moveCost} MP`, color: '#9fd0ff', bold: true });
     }
-    for (const b of preview.tileBadges ?? []) {
-      lines.push({
-        text: `${b.label} (${b.short})`,
-        color: b.kind === 'bonus' ? '#8be2a7' : '#ff9f96',
-        bold: false,
-      });
-    }
+    // for (const b of preview.tileBadges ?? []) {
+    //   lines.push({
+    //     text: `${b.label} (${b.short})`,
+    //     color: b.kind === 'bonus' ? '#8be2a7' : '#ff9f96',
+    //     bold: false,
+    //   });
+    // }
   }
   if (!lines.length) return;
 
@@ -339,6 +349,164 @@ function drawPreviewTooltip(ctx, m, preview) {
     ctx.fillStyle = l.color;
     ctx.fillText(l.text, bx + padX, by + padY + lineH * (i + 0.5));
   });
+  ctx.restore();
+}
+
+function drawInfoCard(ctx, m, card) {
+  const { px, py } = hexCenter(card.x, card.y, m);
+  const scale = Math.min(1, m.R / 44);
+  const radius = 27 * scale;
+  const colour = { good: '#8be2a7', bad: '#ff9f96', '': 'inherit' };
+
+  ctx.save();
+  ctx.font = '600 10px system-ui, sans-serif';
+  const maxTextW = 230;
+  const wrapped = [];
+  for (const f of card.facts) {
+    const words = f.text.split(' ');
+    let cur = '';
+    for (const w of words) {
+      const t = cur ? cur + ' ' + w : w;
+      if (ctx.measureText(t).width > maxTextW && cur) {
+        wrapped.push({ text: cur, kind: f.kind });
+        cur = w;
+      } else {
+        cur = t;
+      }
+    }
+    if (cur) wrapped.push({ text: cur, kind: f.kind });
+  }
+
+  ctx.font = '700 11px system-ui, sans-serif';
+  const titleW = ctx.measureText(card.title).width;
+  let boxW = Math.min(m.R * 8, Math.max(titleW, maxTextW) * 0.6 + 16);
+  boxW = Math.max(150, Math.min(260, Math.max(titleW + 16, 150)));
+  // refine width based on wrapped lines
+  let maxLineW = titleW;
+  ctx.font = '600 10px system-ui, sans-serif';
+  for (const w of wrapped) maxLineW = Math.max(maxLineW, ctx.measureText(w.text).width);
+  boxW = Math.min(280, maxLineW + 16);
+
+  const lineH = 13;
+  const titleH = 16;
+  const boxH = titleH + wrapped.length * lineH + 12;
+
+  let bx = px - radius - 6 - boxW;
+  let by = py - radius - 4;
+  if (bx + boxW > ctx.canvas.width - 6) bx = ctx.canvas.width - boxW - 6;
+  if (bx < 6) bx = 6;
+  if (by + boxH > ctx.canvas.height - 6) by = ctx.canvas.height - boxH - 6;
+  if (by < 6) by = 6;
+
+  ctx.fillStyle = 'rgba(14, 18, 24, 0.92)';
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+  ctx.lineWidth = 1;
+  drawRoundedRect(ctx, bx, by, boxW, boxH, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.font = '700 11px system-ui, sans-serif';
+  ctx.fillStyle = '#f6cf63';
+  ctx.fillText(card.title, bx + 8, by + 6);
+
+  ctx.font = '600 10px system-ui, sans-serif';
+  wrapped.forEach((w, i) => {
+    ctx.fillStyle = colour[w.kind] || '#e8e8e8';
+    ctx.fillText(w.text, bx + 8, by + 6 + titleH + i * lineH);
+  });
+
+  ctx.restore();
+}
+
+function drawTerrainInfoBadges(ctx, b, m) {
+  const scale = Math.min(1, m.R / 44);
+  for (let y = 0; y < b.h; y++) {
+    for (let x = 0; x < b.w; x++) {
+      const mods = B.tileModifiers(b, x, y);
+      if (!mods.length) continue;
+      const { px, py } = hexCenter(x, y, m);
+      const cx = px - m.R * 0.55;
+      const cy = py - m.R * 0.55;
+      const r = 9 * scale;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(14,18,24,0.85)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(246,207,99,0.9)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = '#f6cf63';
+      ctx.font = `700 ${Math.round(11 * scale)}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('i', cx, cy + 0.5);
+      ctx.restore();
+    }
+  }
+}
+
+
+
+function drawMoveProjection(ctx, m, preview) {
+  const from = hexCenter(preview.from[0], preview.from[1], m);
+  const to = hexCenter(preview.x, preview.y, m);
+  const scale = Math.min(1, m.R / 44);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(159, 208, 255, 0.9)';
+  ctx.fillStyle = 'rgba(159, 208, 255, 0.9)';
+  ctx.lineWidth = 3 * scale;
+  ctx.beginPath();
+  ctx.moveTo(from.px, from.py);
+  ctx.lineTo(to.px, to.py);
+  ctx.stroke();
+  const angle = Math.atan2(to.py - from.py, to.px - from.px);
+  const head = 8 * scale;
+  ctx.beginPath();
+  ctx.moveTo(to.px, to.py);
+  ctx.lineTo(to.px - head * Math.cos(angle - Math.PI / 6), to.py - head * Math.sin(angle - Math.PI / 6));
+  ctx.lineTo(to.px - head * Math.cos(angle + Math.PI / 6), to.py - head * Math.sin(angle + Math.PI / 6));
+  ctx.closePath();
+  ctx.fill();
+  const r = 16 * scale;
+  ctx.globalAlpha = 0.55;
+  ctx.beginPath();
+  ctx.arc(to.px, to.py, r, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(159, 208, 255, 0.25)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(159, 208, 255, 0.9)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#9fd0ff';
+  ctx.font = `700 ${Math.round(12 * scale)}px system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const glyph = preview.unitType ? (GLYPH[preview.unitType] ?? String(preview.unitType).toUpperCase().slice(0,1)) : 'U';
+  ctx.fillText(glyph, to.px, to.py + 1);
+  ctx.restore();
+}
+
+function drawAttackIcon(ctx, m, preview) {
+  const to = hexCenter(preview.x, preview.y, m);
+  const scale = Math.min(1, m.R / 44);
+  const r = 18 * scale;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(to.px, to.py, r, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(180, 40, 40, 0.75)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 120, 120, 0.95)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = '#fff';
+  ctx.font = `700 ${Math.round(16 * scale)}px system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const icon = preview.charge ? 'C' : (preview.melee ? 'M' : 'R');
+  ctx.fillText(icon, to.px, to.py + 1);
   ctx.restore();
 }
 

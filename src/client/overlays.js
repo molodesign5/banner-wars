@@ -31,6 +31,7 @@ const BATTLE_HTML = `
     <div id="bResultArmies"></div>
     <button class="btn primary" id="bResultClose">Close</button>
   </section>
+  <div id="bInfoPopup" class="unit-info-popup" hidden></div>
 </div>`;
 
 const MINI_HTML = `

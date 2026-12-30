@@ -3,7 +3,6 @@
 import * as B from '../../shared/battle.js';
 import { rulesFor } from '../../shared/packs/index.js';
 import { esc } from './constants.js';
-import { unitDetails } from '../unitInfo.js';
 
 const chipStyle = kind => kind === 'bonus'
   ? 'background:rgba(24,92,54,0.85);color:#e9f9ef;'
@@ -55,7 +54,7 @@ function previewSummaryHtml(preview) {
     const back = preview.counter
       ? ` · Counter ~${Math.round(preview.counter.total * 10) / 10}`
       : '';
-    return `<div class="b-preview"><b>Preview: ~${dmg} dmg ±${preview.spread}%</b>${back}${pills ? `<div>${pills}</div>` : ''}</div>`;
+    return `<div class="b-preview"><b>~${dmg} dmg ±${preview.spread}%</b>${back}${pills ? `<div>${pills}</div>` : ''}</div>`;
   }
   if (preview.moveCost !== undefined) {
     const pills = (preview.tileBadges ?? [])
@@ -90,15 +89,25 @@ export function renderBattlePanel(root, b, vm, selId, units, preview = null) {
      <div class="turnline"><span class="dot" style="background:${color(b.turn)}"></span><b>${esc(turnName)}</b>\u2019s turn${vm.human || vm.waiting ? '' : ' (computer)'}</div>
      ${previewSummaryHtml(preview)}`;
 
-  const row = s => {
+  const card = s => {
     const canAct = s.side === b.turn && !s.attacked;
-    const mark = canAct ? (s.moved ? 'moved · action left' : 'action left') : s.side === b.turn ? 'spent' : '';
+    const mark = canAct ? (s.moved ? 'moved · action left' : 'action left') : (s.side === b.turn ? 'spent' : '');
     const tileChips = B.tileModifiers(b, s.x, s.y)
       .map(t => renderChip(t.short, t.kind, t.label))
       .join('');
-    return `<div class="srow ${s.id === selId ? 'sel' : ''} ${canAct ? 'can-act' : ''}"><span class="dot" style="background:${color(s.side)}"></span>${units[s.type].name} \u00d7${B.count(s)} <small>${Math.ceil(s.hp)}/${s.n0 * s.unitHp} hp ${mark}</small>${tileChips ? ` <span>${tileChips}</span>` : ''}${unitDetails(rulesFor(b), s.type, `b:${s.id}`)}</div>`;
+    const name = esc(units[s.type].name);
+    return `<div class="bcard ${s.id === selId ? 'sel' : ''} ${canAct ? 'can-act' : ''}" data-stack="${esc(s.id)}">
+      <div class="bcard-top">
+        <span class="dot" style="background:${color(s.side)}"></span>
+        <span class="bcard-name">${name} ×${B.count(s)}</span>
+        <span class="bcard-hp">${Math.ceil(s.hp)}/${s.n0 * s.unitHp} hp</span>
+        <span class="bcard-state">${esc(mark)}</span>
+        ${tileChips ? `<span class="b-mods">${tileChips}</span>` : ''}
+        <button type="button" class="icard" data-stack="${esc(s.id)}" aria-label="Unit details for ${name}">i</button>
+      </div>
+    </div>`;
   };
-  root.querySelector('#bStacks').innerHTML = b.stacks.filter(s => s.hp > 0).map(row).join('');
+  root.querySelector('#bStacks').innerHTML = b.stacks.filter(s => s.hp > 0).map(card).join('');
   root.querySelector('#bLog').innerHTML = b.log.slice(-7).map(l => `<div>${esc(l)}</div>`).join('');
 
   const human = vm.human;
@@ -110,8 +119,8 @@ export function renderBattlePanel(root, b, vm, selId, units, preview = null) {
   const rangedHint = units[selStack?.type]?.range > 1 ? ' Orange hexes: attack range.' : '';
   root.querySelector('#bHint').textContent = human
     ? (selId
-        ? `Blue hexes: move. Click a ringed enemy to attack (dashed ring: move, then attack).${rangedHint}`
-        : 'Select one of your units. Infantry beat artillery, artillery beat cavalry, cavalry beat infantry.')
+        ? `Tap a card to select its unit. Blue hexes: move. Click a ringed enemy to attack (dashed ring: move, then attack).${rangedHint}`
+        : 'Tap a card to select one of your units; the info dot expands unit details. Infantry beat artillery, artillery beat cavalry, cavalry beat infantry.')
     : vm.waiting || 'The computer is playing\u2026';
 }
 

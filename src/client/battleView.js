@@ -3,10 +3,12 @@
 import * as B from '../shared/battle.js';
 import { rulesFor } from '../shared/packs/index.js';
 import { BattleAnimator } from './battle/animator.js';
-import { unitSummary } from './unitInfo.js';
-import { hexMetrics, pixelToHex } from './battle/hex.js';
+import { unitSummary, unitFacts } from './unitInfo.js';
+import { esc } from './battle/constants.js';
+import { hexCenter, hexMetrics, pixelToHex } from './battle/hex.js';
 import { renderBattlePanel, renderBattleResult } from './battle/panel.js';
 import { drawBattleBoard } from './battle/renderer.js';
+import { createCamera } from './camera.js';
 
 /**
  * Renders a tactical battle and turns clicks into BATTLE_* actions.
@@ -25,6 +27,9 @@ export class BattleView {
     this.canvas = root.querySelector('#bCanvas');
     this.ctx = this.canvas.getContext('2d');
     this.sel = null;
+    this.infoStack = null;
+    this.terrainInfo = null;
+    this.pendingAction = null;
     this.hover = null;
     this.queued = null;
     this.b = null;
@@ -35,6 +40,7 @@ export class BattleView {
       if (this.b) this.draw();
     }) ?? null;
 
+    this.camera = createCamera(this.canvas, () => { if (this.b) this.draw(); });
     this.canvas.addEventListener('click', ev => this.onClick(ev));
     this.canvas.addEventListener('mousemove', ev => this.onMove(ev));
     this.canvas.addEventListener('mouseleave', () => {
@@ -49,6 +55,7 @@ export class BattleView {
     root.querySelector('#bEnd').addEventListener('click', () => this.act({ type: 'BATTLE_END_TURN' }));
     root.querySelector('#bRetreat').addEventListener('click', () => this.act({ type: 'BATTLE_RETREAT' }));
     root.querySelector('#bAuto').addEventListener('click', () => this.act({ type: 'BATTLE_AUTO' }));
+    root.addEventListener('click', ev => this.onRootClick(ev));
   }
 
   destroy() {
@@ -74,6 +81,9 @@ export class BattleView {
       if (!s || s.hp <= 0 || s.side !== b.turn) this.sel = null;
     }
 
+    this.infoStack = null;
+    this.terrainInfo = null;
+    this.pendingAction = null;
     this.draw();
     this.panel();
     this.flushQueuedAttack(b);
@@ -87,8 +97,14 @@ export class BattleView {
   }
 
   hide() {
+    this.infoStack = null;
+    this.terrainInfo = null;
+    this.pendingAction = null;
     this.root.hidden = true;
     this.sel = null;
+    this.infoStack = null;
+    this.terrainInfo = null;
+    this.pendingAction = null;
     this.hover = null;
     this.queued = null;
     this.animator.reset();
@@ -111,15 +127,16 @@ export class BattleView {
   }
 
   buildPreview(b) {
-    if (!this.hover) return null;
-    const { x, y } = this.hover;
+    const focus = this.pendingAction ? { x: this.pendingAction.x, y: this.pendingAction.y } : this.hover;
+    if (!focus) return null;
+    const { x, y } = focus;
     const tileBadges = B.tileModifiers(b, x, y);
     const sel = this.sel ? B.getStack(b, this.sel) : null;
     const target = B.stackAt(b, x, y);
 
     if (!sel || !target || target.side === sel.side || sel.attacked) {
       const moveCost = sel && !target && this.vm.human ? B.reachable(b, sel).get(`${x},${y}`) : undefined;
-      return { x, y, tileBadges, attack: null, counter: null, from: null, moveCost };
+      return { x, y, tileBadges, attack: null, counter: null, from: sel ? [sel.x, sel.y] : null, moveCost, unitType: sel ? sel.type : null };
     }
 
     const R = rulesFor(b);
@@ -141,21 +158,27 @@ export class BattleView {
     const spread = Math.round(R.combat.modifiers.damageVariance * 50);
     const canCounter = B.hexDist(target.x, target.y, from[0], from[1]) <= R.units[target.type].range;
     const counter = canCounter ? B.explainDamage(b, target, target.x, target.y, attacker, true) : null;
-    return { x, y, tileBadges, from, targetId: target.id, attack, counter, spread };
+    const charge = (R.units[sel.type].traits || []).includes('charge') && steps >= (R.combat.modifiers.cavalryChargeMinDist || 0);
+    return { x, y, tileBadges, from, targetId: target.id, attack, counter, spread, melee: R.units[sel.type].range <= 1, charge };
   }
 
   draw(now = performance.now()) {
     if (!this.b) return;
+    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    this.ctx.save();
+    this.camera.apply(this.ctx);
     drawBattleBoard(this.ctx, this.b, {
       selId: this.sel,
-      hover: this.hover,
+      hover: this.pendingAction ? { x: this.pendingAction.x, y: this.pendingAction.y } : this.hover,
       hex: this.metrics(this.b),
       tileBadges: this.buildTileBadges(this.b),
       preview: this.buildPreview(this.b),
       vm: this.vm,
       sprites: this.sprites,
       units: rulesFor(this.b).units,
+      infoCard: this.infoCardData(),
     });
+    this.ctx.restore();
     this.animator.draw(this.ctx, now);
   }
 
@@ -170,6 +193,30 @@ export class BattleView {
     );
   }
 
+  infoCardData() {
+    if (this.terrainInfo && this.b) {
+      const { x, y } = this.terrainInfo;
+      const R = rulesFor(this.b);
+      const tile = R.terrain.tiles[this.b.tiles[y]?.[x]];
+      const mods = B.tileModifiers(this.b, x, y);
+      return {
+        x, y,
+        title: tile?.name ?? 'Terrain',
+        facts: mods.length ? mods.map(m => ({ text: m.label, kind: m.kind })) : [{ text: 'No special modifiers', kind: '' }],
+      };
+    }
+    if (!this.infoStack || !this.b) return null;
+    const s = B.getStack(this.b, this.infoStack);
+    if (!s || s.hp <= 0) { this.infoStack = null; return null; }
+    const R = rulesFor(this.b);
+    const facts = unitFacts(R, s.type);
+    return {
+      x: s.x, y: s.y,
+      title: R.units[s.type].name,
+      facts: facts.map(([text, kind]) => ({ text, kind })),
+    };
+  }
+
   flushQueuedAttack(b) {
     const q = this.queued;
     if (!q) return;
@@ -182,10 +229,29 @@ export class BattleView {
     }
   }
 
+  terrainInfoAt(ev) {
+    if (!this.b) return null;
+    const m = this.metrics(this.b);
+    const world = this.camera ? this.camera.screenToWorld(ev) : { x: 0, y: 0 };
+    const scale = Math.min(1, m.R / 44);
+    const r = 11 * scale;
+    for (let y = 0; y < this.b.h; y++) {
+      for (let x = 0; x < this.b.w; x++) {
+        const mods = B.tileModifiers(this.b, x, y);
+        if (!mods.length) continue;
+        const { px, py } = hexCenter(x, y, m);
+        const cx = px - m.R * 0.55;
+        const cy = py - m.R * 0.55;
+        if (Math.hypot(world.x - cx, world.y - cy) <= r) return { x, y };
+      }
+    }
+    return null;
+  }
+
   tileFromEvent(ev) {
-    const r = this.canvas.getBoundingClientRect();
-    const px = (ev.clientX - r.left) * (this.canvas.width / r.width);
-    const py = (ev.clientY - r.top) * (this.canvas.height / r.height);
+    const world = this.camera ? this.camera.screenToWorld(ev) : null;
+    const px = world ? world.x : 0;
+    const py = world ? world.y : 0;
     return pixelToHex(px, py, this.metrics(this.b));
   }
 
@@ -196,39 +262,117 @@ export class BattleView {
     const next = inside ? { x, y } : null;
     if (this.hover?.x === next?.x && this.hover?.y === next?.y) return;
     this.hover = next;
-    // Hover popup, unless a selected unit is showing its attack preview.
-    const stack = next && !this.sel ? B.stackAt(this.b, x, y) : null;
-    this.canvas.title = stack ? unitSummary(rulesFor(this.b), stack.type) : '';
+    // Hover popup: describe the hovered tile even while a unit is selected,
+    // so moving troops never hides the information about the target tile.
+    this.canvas.title = '';
+    this.draw();
+    this.panel();
+  }
+
+  // Clicks on the battle cards: select/deselect the clicked stack (mirrors
+  // clicking its hex on the board). Clicks inside a card body only interact
+  // with the nested <details>; the info dot is handled in panel.js.
+  onRootClick(ev) {
+    const t = ev.target;
+    if (!t || typeof t.closest !== 'function') return;
+    // Info button: show a floating card with the unit's characteristics,
+    // anchored to the top-right of the corresponding unit on the board.
+    const infoBtn = t.closest('.icard');
+    if (infoBtn) {
+      ev.stopPropagation();
+      if (!this.b || !this.vm) return;
+      const card = infoBtn.closest('.bcard');
+      const id = (infoBtn.dataset && infoBtn.dataset.stack) || (card && card.dataset ? card.dataset.stack : null);
+      if (!id) return;
+      this.terrainInfo = null;
+      this.pendingAction = null;
+      this.infoStack = (this.infoStack === id) ? null : id;
+      this.draw();
+      return;
+    }
+    const card = t.closest('.bcard');
+    if (!card) return;
+    if (!this.b || !this.vm || !this.vm.human) return;
+    const id = card.dataset ? card.dataset.stack : null;
+    if (!id) return;
+    const s = B.getStack(this.b, id);
+    if (!s || s.hp <= 0) return;
+    if (s.side === this.b.turn && !s.attacked) this.sel = s.id;
+    else if (this.sel === s.id) this.sel = null;
+    this.hideUnitInfo();
     this.draw();
     this.panel();
   }
 
   onClick(ev) {
+    this.infoStack = null;
+    this.terrainInfo = null;
+    if (this.camera && this.camera.consumeDrag()) return;
     if (!this.b || !this.vm || !this.vm.human) return;
+    const tile = this.terrainInfoAt(ev);
+    if (tile) {
+      this.terrainInfo = tile;
+      this.pendingAction = null;
+      this.draw();
+      return;
+    }
     const b = this.b;
     const { x, y } = this.tileFromEvent(ev);
-    if (x < 0 || y < 0 || x >= b.w || y >= b.h) return;
+    if (x < 0 || y < 0 || x >= b.w || y >= b.h) {
+      this.pendingAction = null;
+      this.sel = null;
+      this.draw();
+      this.panel();
+      return;
+    }
 
     const here = B.stackAt(b, x, y);
     const sel = this.sel ? B.getStack(b, this.sel) : null;
 
-    if (here && here.side === b.turn) {
+    // Confirm a pending projected action on a second click of the same tile.
+    if (this.pendingAction && this.pendingAction.x === x && this.pendingAction.y === y) {
+      if (this.pendingAction.type === 'move') {
+        this.act({ type: 'BATTLE_MOVE', stack: this.pendingAction.stack, x, y });
+      } else if (this.pendingAction.type === 'attack' && sel && here) {
+        this.handleEnemyClick(b, sel, here);
+      }
+      this.pendingAction = null;
+      this.draw();
+      this.panel();
+      return;
+    }
+
+    // Selecting a different friendly unit cancels any pending action.
+    if (here && here.side === b.turn && (!sel || here.id !== sel.id)) {
+      this.pendingAction = null;
       this.sel = here.id;
       this.draw();
       this.panel();
       return;
     }
+
     if (!sel) return;
 
+    // Project (do not execute) a move or attack on first click.
     if (here && here.side !== b.turn) {
-      this.handleEnemyClick(b, sel, here);
-      return;
+      const range = rulesFor(b).units[sel.type].range;
+      const spot = B.hexDist(sel.x, sel.y, here.x, here.y) <= range ? [sel.x, sel.y] : findBestAttackSpot(b, sel, here, range);
+      if (spot) {
+        this.pendingAction = { type: 'attack', stack: sel.id, x, y, target: here.id };
+        this.draw();
+        this.panel();
+        return;
+      }
     }
     if (!here && B.reachable(b, sel).has(`${x},${y}`)) {
-      this.act({ type: 'BATTLE_MOVE', stack: sel.id, x, y });
+      this.pendingAction = { type: 'move', stack: sel.id, x, y };
+      this.draw();
+      this.panel();
       return;
     }
 
+    // Otherwise cancel.
+    this.pendingAction = null;
     this.sel = null;
     this.draw();
     this.panel();
