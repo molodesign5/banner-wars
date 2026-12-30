@@ -1,6 +1,6 @@
 {
   "name": "banner-wars",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Banner Wars - an original turn-based conquest game for the browser (Milestone 1: hot-seat prototype)",
   "type": "module",
   "private": true,
