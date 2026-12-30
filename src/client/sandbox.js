@@ -78,6 +78,14 @@ window.addEventListener('pack-loaded', event => {
 function readCfg() {
   const num = id => Math.max(0, Math.min(40, Number($(id)?.value) || 0));
   const side = p => Object.fromEntries(getPack(selectedPack).unitKeys.map(k => [k, num(`#${p}-${k}`)]));
+  const battleFlow = $('#b-flow-layout').value === 'split' ? {
+    seatOrder: $('#b-flow-cadence').value,
+    maxRounds: 8,
+    phases: [
+      { id: 'battle_move', label: 'Positioning', cadence: $('#b-flow-cadence').value, actionBudget: $('#b-move-budget').value === 'all' ? 'all' : Number($('#b-move-budget').value), allowedActions: ['BATTLE_MOVE', 'BATTLE_PASS', 'BATTLE_RETREAT'] },
+      { id: 'battle_strike', label: 'Engagement', cadence: $('#b-flow-cadence').value, actionBudget: $('#b-strike-budget').value === 'all' ? 'all' : Number($('#b-strike-budget').value), allowedActions: ['BATTLE_ATTACK', 'BATTLE_HOLD', 'BATTLE_PASS', 'BATTLE_RETREAT'] },
+    ],
+  } : null;
   return battleConfig({
     attacker: side('a'),
     defender: side('d'),
@@ -85,6 +93,7 @@ function readCfg() {
     pack: selectedPack,
     seed: Math.floor(Number($('#b-seed').value)) || 1,
     attHpMult: Number($('#b-atthp').value), defHpMult: Number($('#b-defhp').value),
+    battleFlow,
   });
 }
 
@@ -98,6 +107,7 @@ function writeCfg(c) {
   });
   $('#b-terrain').value = c.terrain; $('#b-fortress').checked = c.fortress;
   $('#b-seed').value = c.seed;
+  if ($('#b-flow-layout')) $('#b-flow-layout').value = c.battleFlow ? 'split' : 'pack';
   $('#b-atthp').value = String(c.attHpMult); $('#b-defhp').value = String(c.defHpMult);
   if (c.pack) { selectedPack = c.pack; refreshPackSelect(); }
   syncJson();

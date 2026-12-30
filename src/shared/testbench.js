@@ -30,6 +30,7 @@ export function battleConfig(o = {}) {
     defender: { ...zero(pack), ...o.defender },
     terrain: TERRAINS.includes(o.terrain) ? o.terrain : 'plain',
     fortress: !!o.fortress,
+    battleFlow: o.battleFlow ?? null,
     seed: Number.isInteger(o.seed) ? o.seed : 1,
     attHpMult: o.attHpMult ?? 1,   // 0.85 = attackers after a failed Citadel Raid
     defHpMult: o.defHpMult ?? 1,   // 0.7  = defenders after a good Citadel Raid
@@ -44,6 +45,7 @@ export function makeBattle(cfg) {
     seed: cfg.seed, attHpMult: cfg.attHpMult, defHpMult: cfg.defHpMult,
     attackerId: 0, defenderId: 1, territory: 'Sandbox', from: 'Sandbox',
     names: { A: 'Attackers', D: 'Defenders' },
+    battleFlow: cfg.battleFlow,
   });
 }
 

@@ -126,7 +126,7 @@ function handle(st, a) {
     case 'MINIGAME_RESULT': return doMinigame(st, a, false);
     case 'MINIGAME_SKIP': return doMinigame(st, a, true);
     case 'BATTLE_MOVE': case 'BATTLE_ATTACK': case 'BATTLE_HOLD':
-    case 'BATTLE_END_TURN': case 'BATTLE_RETREAT': case 'BATTLE_AUTO': case 'BATTLE_RESULT_CLOSE':
+    case 'BATTLE_END_TURN': case 'BATTLE_PASS': case 'BATTLE_RETREAT': case 'BATTLE_AUTO': case 'BATTLE_RESULT_CLOSE':
       return doBattle(st, a);
     case 'PLACE_TILE':
       return applyPlaceTile(st, a);

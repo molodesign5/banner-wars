@@ -47,6 +47,12 @@ export function usesCustomMapFlow(pack) {
     && phases[0].actionBudget === 'all');
 }
 
+export function usesCustomBattleFlow(pack) {
+  const phases = flowFor(pack).battleTurn?.phases || [];
+  return !(phases.length === 1 && phases[0].id === 'battle_main' && phases[0].cadence === 'alternating'
+    && phases[0].actionBudget === 'all');
+}
+
 /** Return a UI-safe clone that hides sealed simultaneous orders until the barrier closes. */
 export function projectFlowState(state, viewerSeat, pack) {
   if (!state?.cursor?.pendingOrders) return state;
@@ -94,7 +100,7 @@ function advancePhase(cursor, pack, patch = {}) {
   const phaseIndex = (cursor.phaseIndex + 1) % block.phases.length;
   const round = phaseIndex === 0 ? cursor.round + 1 : cursor.round;
   const eligible = liveSeats(cursor);
-  const activeSeat = phaseIndex === 0 ? eligible[0] : cursor.activeSeat;
+  const activeSeat = block.phases[phaseIndex]?.cadence === 'all_in_turn' ? cursor.activeSeat : eligible[0];
   return { ...cursor, ...patch, phaseIndex, round, activeSeat, actionsUsed: 0, seatOrderIndex: Math.max(0, cursor.seatOrder.indexOf(activeSeat)) };
 }
 

@@ -5,6 +5,7 @@
 import { getPack, rulesFor, hasTrait } from './packs/index.js';
 import { rnd } from './rng.js';
 import { packFactors, ignoredModifiers } from './bonuses.js';
+import { createCursor, usesCustomBattleFlow, canRunAction, recordAction, advanceCursor } from './engine/flowCursor.js';
 
 export const W = 8, H = 6, MAX_ROUNDS = 8;
 
@@ -50,6 +51,8 @@ function deploy(R, side, types) {
 
 export function createBattle(o) {
   const R = rulesFor(o);
+  const battleFlow = o.battleFlow || R.flow?.battleTurn;
+  const flowPack = { ...R, flow: { ...R.flow, battleTurn: battleFlow } };
   const rng = { s: o.seed | 0 };
   const mix = R.terrain.mix[o.terrain] || R.terrain.mix.plain;
   const tiles = [];
@@ -79,7 +82,7 @@ export function createBattle(o) {
       });
     }
   }
-  return {
+  const battle = {
     pack: R.id, grid: 'hex-odd-r', w: W, h: H, tiles, stacks, turn: 'A', round: 1, maxRounds: MAX_ROUNDS, rng,
     fortress: !!o.fortress, terrain: o.terrain, territory: o.territory, from: o.from,
     attackerEffects: o.attackerEffects || {}, defenderEffects: o.defenderEffects || {},
@@ -87,6 +90,11 @@ export function createBattle(o) {
     names: o.names || { A: 'Attackers', D: 'Defenders' },
     result: null, log: ['The armies take the field.'],
   };
+  battle.maxRounds = battleFlow?.maxRounds ?? MAX_ROUNDS;
+  battle.cursor = createCursor(flowPack, { round: 1, current: 0, players: [{ id: 0 }, { id: 1 }] }, 'battleTurn');
+  battle.battleFlow = battleFlow;
+  battle.flowManaged = usesCustomBattleFlow(flowPack);
+  return battle;
 }
 
 const say = (b, msg) => { b.log.push(msg); if (b.log.length > 40) b.log.shift(); };
@@ -290,6 +298,7 @@ export function hold(b, id) {
 }
 
 function autoEnd(b) {
+  if (b.flowManaged) return;
   if (b.result) return;
   for (const s of live(b, b.turn)) {
     if (s.attacked || targetsFrom(b, s, s.x, s.y).length) continue;
@@ -305,6 +314,7 @@ function autoEnd(b) {
 
 export function endTurn(b) {
   if (b.result) return 'The battle is over.';
+  if (b.flowManaged) { advanceBattleFlow(b, true); return null; }
   b.turn = b.turn === 'A' ? 'D' : 'A';
   if (b.turn === 'A') {
     b.round++;
@@ -336,6 +346,7 @@ export function survivors(b, side) {
 
 /** Generic entry point used by the rules engine and AI. */
 export function perform(b, a) {
+  if (b.flowManaged) return performWithFlow(b, a);
   switch (a.type) {
     case 'move': return move(b, a.stack, a.x, a.y);
     case 'attack': return attack(b, a.stack, a.target);
@@ -346,11 +357,84 @@ export function perform(b, a) {
   }
 }
 
+function flowPack(b) {
+  const R = rulesFor(b);
+  return { ...R, flow: { ...R.flow, battleTurn: b.battleFlow || R.flow?.battleTurn } };
+}
+
+function syncBattleFlow(b, beforeRound) {
+  const seat = b.cursor.activeSeat;
+  b.turn = seat === 0 ? 'A' : 'D';
+  if (b.cursor.round !== beforeRound) {
+    b.round = b.cursor.round;
+    if (b.round > b.maxRounds) {
+      b.result = { outcome: 'timeout' };
+      say(b, 'The battle reaches its round limit.');
+      return;
+    }
+    for (const s of live(b)) { s.moved = false; s.attacked = false; s.moveDist = 0; }
+  }
+}
+
+function advanceBattleFlow(b, force = false) {
+  const beforeRound = b.cursor.round;
+  b.cursor = advanceCursor(b.cursor, flowPack(b), { seatId: b.turn === 'A' ? 0 : 1, force });
+  syncBattleFlow(b, beforeRound);
+}
+
+function performWithFlow(b, a) {
+  if (b.result) return 'The battle is over.';
+  const names = { move: 'BATTLE_MOVE', attack: 'BATTLE_ATTACK', hold: 'BATTLE_HOLD', end: 'BATTLE_PASS', retreat: 'BATTLE_RETREAT' };
+  const actionType = names[a.type];
+  const pack = flowPack(b);
+  const phase = pack.flow.battleTurn.phases[b.cursor.phaseIndex];
+  if (a.type === 'end') { advanceBattleFlow(b, true); return null; }
+  const gate = canRunAction(b.cursor, pack, { type: actionType });
+  if (!gate.ok) return gate.error;
+  const active = b.cursor.activeSeat === 0 ? 'A' : 'D';
+  if (b.turn !== active) return 'It is not the active flow seat\'s turn.';
+  let err;
+  switch (a.type) {
+    case 'move': err = move(b, a.stack, a.x, a.y); break;
+    case 'attack': err = attack(b, a.stack, a.target); break;
+    case 'hold': err = hold(b, a.stack); break;
+    case 'retreat': err = retreat(b); break;
+    default: return 'Unknown battle action.';
+  }
+  if (err || b.result) return err;
+  b.cursor = recordAction(b.cursor, pack, { type: actionType }, b.cursor.activeSeat);
+  if (Number.isInteger(phase.actionBudget) && b.cursor.actionsUsed >= phase.actionBudget) {
+    advanceBattleFlow(b);
+  } else {
+    const mine = live(b, b.turn);
+    if (mine.length && mine.every(s => s.attacked)) advanceBattleFlow(b, true);
+  }
+  return null;
+}
+
 /** Simple greedy AI for the side whose turn it is. Returns one action at a time. */
 export function aiAction(b) {
   const R = rulesFor(b);
   const side = b.turn;
   const mine = live(b, side).filter(s => !s.attacked);
+  if (b.flowManaged) {
+    const phase = b.battleFlow.phases[b.cursor.phaseIndex];
+    const allowed = phase.allowedActions;
+    if (allowed.includes('BATTLE_MOVE') && !allowed.includes('BATTLE_ATTACK')) {
+      for (const s of mine) {
+        const spot = reachable(b, s).keys().next().value;
+        if (spot) { const [x, y] = spot.split(',').map(Number); return { type: 'move', stack: s.id, x, y }; }
+      }
+      return { type: 'end' };
+    }
+    if (allowed.includes('BATTLE_ATTACK') && !allowed.includes('BATTLE_MOVE')) {
+      for (const s of mine) {
+        const target = targetsFrom(b, s, s.x, s.y)[0];
+        if (target) return { type: 'attack', stack: s.id, target: target.id };
+      }
+      return mine.length ? { type: 'hold', stack: mine[0].id } : { type: 'end' };
+    }
+  }
   if (!mine.length) return { type: 'end' };
   const enemies = live(b, side === 'A' ? 'D' : 'A');
   let best = null;

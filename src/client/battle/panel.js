@@ -81,12 +81,17 @@ export function renderBattlePanel(root, b, vm, selId, units, preview = null) {
     `<span class="dot" style="background:${color('A')}"></span>${nameA} <em>attacks</em> <span class="dot" style="background:${color('D')}"></span>${nameD}`;
 
   const turnName = b.turn === 'A' ? b.names.A : b.names.D;
+  const flowPhase = b.cursor && b.battleFlow?.phases?.[b.cursor.phaseIndex];
+  const flowBudget = flowPhase
+    ? (flowPhase.actionBudget === 'all' || flowPhase.actionBudget == null ? 'Unlimited' : `${Math.max(0, flowPhase.actionBudget - b.cursor.actionsUsed)} / ${flowPhase.actionBudget}`)
+    : null;
   const extras = [b.terrain, b.fortress ? 'fortress' : ''].filter(Boolean).join(', ');
   root.querySelector('#bInfo').innerHTML =
     `<div><b>${esc(tname)}</b> (${esc(extras)})</div>
      ${battleLevelChips(b)}
      <div>Round <b>${Math.min(b.round, b.maxRounds)}</b> of ${b.maxRounds}</div>
      <div class="turnline"><span class="dot" style="background:${color(b.turn)}"></span><b>${esc(turnName)}</b>\u2019s turn${vm.human || vm.waiting ? '' : ' (computer)'}</div>
+     ${flowPhase ? `<div class="turnline"><b>${esc(flowPhase.label || flowPhase.id)}</b> • ${esc(flowBudget)} actions</div>` : ''}
      ${previewSummaryHtml(preview)}`;
 
   const card = s => {
@@ -111,6 +116,7 @@ export function renderBattlePanel(root, b, vm, selId, units, preview = null) {
   root.querySelector('#bLog').innerHTML = b.log.slice(-7).map(l => `<div>${esc(l)}</div>`).join('');
 
   const human = vm.human;
+  root.querySelector('#bEnd').textContent = b.flowManaged ? 'End phase' : 'End turn';
   root.querySelector('#bEnd').disabled = !human;
   root.querySelector('#bAuto').disabled = !human || !!vm.noAuto;
   root.querySelector('#bRetreat').disabled = !(human && b.turn === 'A');

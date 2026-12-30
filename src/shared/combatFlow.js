@@ -190,6 +190,7 @@ export function createCombatFlow({ log, checkWin, meta, formatUnits = fmtUnits }
       case 'BATTLE_ATTACK': err = B.perform(b, { type: 'attack', stack: a.stack, target: a.target }); break;
       case 'BATTLE_HOLD': err = B.perform(b, { type: 'hold', stack: a.stack }); break;
       case 'BATTLE_END_TURN': err = B.perform(b, { type: 'end' }); break;
+      case 'BATTLE_PASS': err = B.perform(b, { type: 'end' }); break;
       case 'BATTLE_RETREAT': err = B.perform(b, { type: 'retreat' }); break;
       case 'BATTLE_AUTO': B.autoResolve(b); break;
     }
