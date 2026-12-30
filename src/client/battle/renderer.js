@@ -48,6 +48,16 @@ export function drawBattleBoard(ctx, b, { selId, hover, hex, tileBadges, preview
     });
   }
 
+  // Keep the terrain info badge above the selected unit's yellow selection ring.
+  if (selId) {
+    const selStack = B.getStack(b, selId);
+    if (selStack && selStack.hp > 0 && B.tileModifiers(b, selStack.x, selStack.y).length) {
+      drawTerrainInfoBadge(ctx, m, selStack.x, selStack.y);
+    }
+  }
+
+  drawUnitInfoBadges(ctx, b, m);
+
   if (preview) {
     drawPreviewTooltip(ctx, m, preview);
     if (preview.moveCost !== undefined && preview.from) {
@@ -424,31 +434,64 @@ function drawInfoCard(ctx, m, card) {
   ctx.restore();
 }
 
-function drawTerrainInfoBadges(ctx, b, m) {
+function drawTerrainInfoBadge(ctx, m, x, y) {
   const scale = Math.min(1, m.R / 44);
+  const { px, py } = hexCenter(x, y, m);
+  const cx = px;
+  const cy = py + m.R - 9 * scale;
+  const r = 9 * scale;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(14,18,24,0.85)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(246,207,99,0.9)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.fillStyle = '#f6cf63';
+  ctx.font = `700 ${Math.round(11 * scale)}px system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('i', cx, cy + 0.5);
+  ctx.restore();
+}
+
+function drawTerrainInfoBadges(ctx, b, m) {
   for (let y = 0; y < b.h; y++) {
     for (let x = 0; x < b.w; x++) {
       const mods = B.tileModifiers(b, x, y);
       if (!mods.length) continue;
-      const { px, py } = hexCenter(x, y, m);
-      const cx = px - m.R * 0.55;
-      const cy = py - m.R * 0.55;
-      const r = 9 * scale;
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(14,18,24,0.85)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(246,207,99,0.9)';
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-      ctx.fillStyle = '#f6cf63';
-      ctx.font = `700 ${Math.round(11 * scale)}px system-ui, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('i', cx, cy + 0.5);
-      ctx.restore();
+      drawTerrainInfoBadge(ctx, m, x, y);
     }
+  }
+}
+
+function drawUnitInfoBadge(ctx, m, x, y) {
+  const scale = Math.min(1, m.R / 44);
+  const { px, py } = hexCenter(x, y, m);
+  const cx = px;
+  const cy = py + m.R - 9 * scale;
+  const r = 9 * scale;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(14,18,24,0.85)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(246,207,99,0.9)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.fillStyle = '#f6cf63';
+  ctx.font = `700 ${Math.round(11 * scale)}px system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('i', cx, cy + 0.5);
+  ctx.restore();
+}
+
+function drawUnitInfoBadges(ctx, b, m) {
+  for (const s of b.stacks) {
+    if (s.hp <= 0) continue;
+    drawUnitInfoBadge(ctx, m, s.x, s.y);
   }
 }
 

@@ -247,10 +247,26 @@ export class BattleView {
         const mods = B.tileModifiers(this.b, x, y);
         if (!mods.length) continue;
         const { px, py } = hexCenter(x, y, m);
-        const cx = px - m.R * 0.55;
-        const cy = py - m.R * 0.55;
+        const cx = px;
+        const cy = py + m.R - 9 * scale;
         if (Math.hypot(world.x - cx, world.y - cy) <= r) return { x, y };
       }
+    }
+    return null;
+  }
+
+  unitInfoAt(ev) {
+    if (!this.b) return null;
+    const m = this.metrics(this.b);
+    const world = this.camera ? this.camera.screenToWorld(ev) : { x: 0, y: 0 };
+    const scale = Math.min(1, m.R / 44);
+    const r = 11 * scale;
+    for (const s of this.b.stacks) {
+      if (s.hp <= 0) continue;
+      const { px, py } = hexCenter(s.x, s.y, m);
+      const cx = px;
+      const cy = py + m.R - 9 * scale;
+      if (Math.hypot(world.x - cx, world.y - cy) <= r) return s.id;
     }
     return null;
   }
@@ -316,6 +332,14 @@ export class BattleView {
     this.terrainInfo = null;
     if (this.camera && this.camera.consumeDrag()) return;
     if (!this.b || !this.vm || !this.vm.human) return;
+    const unit = this.unitInfoAt(ev);
+    if (unit) {
+      this.terrainInfo = null;
+      this.pendingAction = null;
+      this.infoStack = (this.infoStack === unit) ? null : unit;
+      this.draw();
+      return;
+    }
     const tile = this.terrainInfoAt(ev);
     if (tile) {
       this.terrainInfo = tile;
