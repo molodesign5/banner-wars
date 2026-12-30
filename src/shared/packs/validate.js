@@ -7,6 +7,11 @@ import { CADENCE, ORDER } from '../engine/flowCursor.js';
 
 export const TRAITS = [...new Set(Object.values(baseUnits).flatMap(u => u.traits || []))];
 export const EVENT_OPS = Object.keys(baseEventOps);
+const FLOW_ACTIONS = new Set([
+  'RECRUIT', 'BUILD', 'TRADE_BANK', 'MOVE', 'ATTACK', 'PLAY_MINIGAME', 'SKIP_MINIGAME', 'END_PHASE', 'END_TURN',
+  'PLACE_TILE', 'PLACE_HEX', 'PLACE_INITIAL_UNIT', 'BATTLE_MOVE', 'BATTLE_ATTACK', 'BATTLE_HOLD',
+  'BATTLE_PASS', 'BATTLE_END_TURN', 'BATTLE_RETREAT', 'BATTLE_AUTO', 'BATTLE_RESULT_CLOSE',
+]);
 
 /**
  * Validate the `flow` block inside pack data.
@@ -41,8 +46,8 @@ function validateFlow(raw) {
           }
         }
         // Check allowedActions is an array of known action names
-        if (step.allowedActions && !Array.isArray(step.allowedActions)) {
-          errors.push(`flow.setupSteps[${i}].allowedActions must be an array.`);
+          if (step.allowedActions !== undefined && (!Array.isArray(step.allowedActions) || step.allowedActions.some(a => !FLOW_ACTIONS.has(a)))) {
+            errors.push(`flow.setupSteps[${i}].allowedActions must contain known action names.`);
         }
         // Check order value
         if (step.order && !ORDER.SNAKE.includes(step.order) && !ORDER.ROUND_ROBIN.includes(step.order) && step.order !== 'simultaneous') {
@@ -87,22 +92,16 @@ function validateFlow(raw) {
         } else if (!Object.values(CADENCE).includes(phase.cadence)) {
           errors.push(`flow.${key}.phases[${j}]: invalid cadence "${phase.cadence}". Must be one of: ${Object.values(CADENCE).join(', ')}`);
         }
-        // actionBudget must be valid: 'all', 'all_in_turn', or positive integer
+        // actionBudget must be valid: 'all', null, or positive integer
         const budget = phase.actionBudget;
-        if (budget !== 'all' && budget !== 'all_in_turn' && (typeof budget !== 'number' || budget < 1)) {
-          errors.push(`flow.${key}.phases[${j}]: actionBudget must be "all", "all_in_turn", or a positive integer. Got: ${budget}.`);
+        if (budget !== 'all' && budget !== null && (!Number.isInteger(budget) || budget < 1)) {
+          errors.push(`flow.${key}.phases[${j}]: actionBudget must be "all", null, or a positive integer. Got: ${budget}.`);
         }
         // allowedActions must be a non-empty array
         if (!Array.isArray(phase.allowedActions) || phase.allowedActions.length === 0) {
           errors.push(`flow.${key}.phases[${j}]: allowedActions must be a non-empty array.`);
         } else {
-          // Basic check that action names are strings
-          for (const a of phase.allowedActions) {
-            if (typeof a !== 'string') {
-              errors.push(`flow.${key}.phases[${j}].allowedActions: each element must be a string.`);
-              break;
-            }
-          }
+          for (const a of phase.allowedActions) if (!FLOW_ACTIONS.has(a)) errors.push(`flow.${key}.phases[${j}].allowedActions: unknown action "${a}".`);
         }
         // deferredResolution is optional boolean
         if (phase.deferredResolution !== undefined && typeof phase.deferredResolution !== 'boolean') {

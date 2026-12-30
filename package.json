@@ -6,7 +6,7 @@
   "private": true,
   "scripts": {
     "start": "node tools/serve.js",
-    "test": "node tools/baseline-test.mjs && node tools/packs-test.mjs && node tools/sim-test.mjs && node tools/net-test.mjs && node tools/relay-test.mjs && node tools/rtc-test.mjs && node tools/bench-test.mjs",
+    "test": "node tools/flow-test.mjs && node tools/baseline-test.mjs && node tools/packs-test.mjs && node tools/sim-test.mjs && node tools/net-test.mjs && node tools/relay-test.mjs && node tools/rtc-test.mjs && node tools/bench-test.mjs",
     "test:baseline": "node tools/baseline-test.mjs",
     "test:packs": "node tools/packs-test.mjs",
     "test:net": "node tools/net-test.mjs",
