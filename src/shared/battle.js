@@ -421,7 +421,20 @@ export function aiAction(b) {
     const phase = b.battleFlow.phases[b.cursor.phaseIndex];
     const allowed = phase.allowedActions;
     if (allowed.includes('BATTLE_MOVE') && !allowed.includes('BATTLE_ATTACK')) {
+      const enemies = b.stacks.filter(s => s.hp > 0 && s.side !== side);
       for (const s of mine) {
+        if (s.moved) continue;
+        if (enemies.length) {
+          const want = Math.max(1, R.units[s.type].range);
+          const near = (x, y) => Math.min(...enemies.map(e => dist(e, x, y)));
+          let bestSpot = null, bestScore = Infinity;
+          for (const [k, c] of reachable(b, s)) {
+            const [x, y] = k.split(',').map(Number);
+            const sc = Math.abs(near(x, y) - want) * 10 + c;
+            if (sc < bestScore) { bestScore = sc; bestSpot = [x, y]; }
+          }
+          if (bestSpot) return { type: 'move', stack: s.id, x: bestSpot[0], y: bestSpot[1] };
+        }
         const spot = reachable(b, s).keys().next().value;
         if (spot) { const [x, y] = spot.split(',').map(Number); return { type: 'move', stack: s.id, x, y }; }
       }
