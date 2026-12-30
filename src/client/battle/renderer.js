@@ -11,6 +11,7 @@ export function drawBattleBoard(ctx, b, { selId, hover, hex, tileBadges, preview
 
   drawTiles(ctx, b, m, sprites);
   drawGrid(ctx, b, m);
+  drawTileBadges(ctx, b, m, tileBadges);
   drawTerrainInfoBadges(ctx, b, m);
   drawReadyHighlights(ctx, b, m);
 
@@ -177,7 +178,9 @@ function drawTileBadges(ctx, b, m, tileBadges) {
       const { px, py } = hexCenter(x, y, m);
       const badge = list[0];
       const text = list.length > 1 ? `${badge.short}+` : badge.short;
-      const pillW = Math.min(m.R * 1.45, Math.max(30, ctx.measureText(text).width + 8));
+      const measured = ctx.measureText(text);
+      const textW = (measured && typeof measured.width === 'number') ? measured.width : text.length * 6;
+      const pillW = Math.min(m.R * 1.45, Math.max(30, textW + 8));
       const pillH = 13;
       const by = py + m.R * 0.56;
 
@@ -350,7 +353,7 @@ function drawPreviewTooltip(ctx, m, preview) {
   ctx.save();
   ctx.font = '600 11px system-ui, sans-serif';
   let maxW = 0;
-  for (const l of lines) maxW = Math.max(maxW, ctx.measureText(l.text).width);
+  for (const l of lines) maxW = Math.max(maxW, (ctx.measureText(l.text)?.width ?? l.text.length * 6));
   const padX = 9;
   const padY = 7;
   const lineH = 15;
@@ -393,7 +396,7 @@ function drawInfoCard(ctx, m, card) {
     let cur = '';
     for (const w of words) {
       const t = cur ? cur + ' ' + w : w;
-      if (ctx.measureText(t).width > maxTextW && cur) {
+      if ((ctx.measureText(t)?.width ?? t.length * 6) > maxTextW && cur) {
         wrapped.push({ text: cur, kind: f.kind });
         cur = w;
       } else {
@@ -404,13 +407,13 @@ function drawInfoCard(ctx, m, card) {
   }
 
   ctx.font = '700 11px system-ui, sans-serif';
-  const titleW = ctx.measureText(card.title).width;
+  const titleW = ctx.measureText(card.title)?.width ?? card.title.length * 6;
   let boxW = Math.min(m.R * 8, Math.max(titleW, maxTextW) * 0.6 + 16);
   boxW = Math.max(150, Math.min(260, Math.max(titleW + 16, 150)));
   // refine width based on wrapped lines
   let maxLineW = titleW;
   ctx.font = '600 10px system-ui, sans-serif';
-  for (const w of wrapped) maxLineW = Math.max(maxLineW, ctx.measureText(w.text).width);
+  for (const w of wrapped) maxLineW = Math.max(maxLineW, ctx.measureText(w.text)?.width ?? w.text.length * 6);
   boxW = Math.min(280, maxLineW + 16);
 
   const lineH = 13;
