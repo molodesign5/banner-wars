@@ -7,6 +7,7 @@ const BATTLE_HTML = `
     <div class="battle-main">
       <h2 id="bTitle"></h2>
       <canvas id="bCanvas" width="672" height="504"></canvas>
+      <button id="bFullscreen" class="b-fs-btn" aria-label="Toggle fullscreen">⛶</button>
       <div id="bHint" class="hint"></div>
     </div>
     <div class="battle-side">

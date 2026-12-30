@@ -54,6 +54,9 @@ export function drawBattleBoard(ctx, b, { selId, hover, hex, tileBadges, preview
       drawMoveProjection(ctx, m, preview);
     }
     if (preview.attack) {
+      if (preview.origin && preview.from && (preview.origin[0] !== preview.from[0] || preview.origin[1] !== preview.from[1])) {
+        drawMoveProjection(ctx, m, { from: preview.origin, x: preview.from[0], y: preview.from[1], unitType: preview.unitType });
+      }
       drawAttackIcon(ctx, m, preview);
     }
   }

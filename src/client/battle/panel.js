@@ -125,7 +125,7 @@ export function renderBattlePanel(root, b, vm, selId, units, preview = null) {
 }
 
 export function renderBattleResult(root, b, vm, units) {
-  root.querySelector('.battle-wrap').hidden = true;
+  root.querySelector('.battle-wrap').hidden = false;
   root.querySelector('#bResult').hidden = false;
 
   const outcome = b.result.outcome;

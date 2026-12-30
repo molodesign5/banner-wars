@@ -55,6 +55,13 @@ export class BattleView {
     root.querySelector('#bEnd').addEventListener('click', () => this.act({ type: 'BATTLE_END_TURN' }));
     root.querySelector('#bRetreat').addEventListener('click', () => this.act({ type: 'BATTLE_RETREAT' }));
     root.querySelector('#bAuto').addEventListener('click', () => this.act({ type: 'BATTLE_AUTO' }));
+    const fsBtn = root.querySelector('#bFullscreen');
+    const wrap = root.querySelector('.battle-wrap');
+    if (fsBtn) fsBtn.addEventListener('click', () => {
+      const on = wrap.classList.toggle('fs');
+      fsBtn.textContent = on ? 'X' : '⛶';
+      this.draw();
+    });
     root.addEventListener('click', ev => this.onRootClick(ev));
   }
 
@@ -159,7 +166,7 @@ export class BattleView {
     const canCounter = B.hexDist(target.x, target.y, from[0], from[1]) <= R.units[target.type].range;
     const counter = canCounter ? B.explainDamage(b, target, target.x, target.y, attacker, true) : null;
     const charge = (R.units[sel.type].traits || []).includes('charge') && steps >= (R.combat.modifiers.cavalryChargeMinDist || 0);
-    return { x, y, tileBadges, from, targetId: target.id, attack, counter, spread, melee: R.units[sel.type].range <= 1, charge };
+    return { x, y, tileBadges, from, origin: [sel.x, sel.y], targetId: target.id, attack, counter, spread, melee: R.units[sel.type].range <= 1, charge, unitType: sel.type };
   }
 
   draw(now = performance.now()) {

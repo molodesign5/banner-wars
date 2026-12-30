@@ -83,6 +83,7 @@ export function battleStats(cfg, n = 200) {
 }
 
 export const SCENARIOS = {
+  'All in': { attacker: { i: 8, c: 8, a: 8 }, defender: { i: 8, c: 8, a: 8 } },
   'Even infantry fight': { attacker: { i: 8 }, defender: { i: 8 } },
   'Cavalry charge vs infantry': { attacker: { c: 6 }, defender: { i: 8 } },
   'Artillery siege of a fortress': { attacker: { a: 4, i: 4 }, defender: { i: 8 }, terrain: 'hill', fortress: true },

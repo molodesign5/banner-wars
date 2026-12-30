@@ -69,7 +69,9 @@ window.addEventListener('pack-loaded', event => {
     activePack = getPack(selectedPack);
     sprites.setManifest({ ...DEFAULT_SPRITE_MANIFEST, ...activePack.sprites });
     sprites.loadOverrides(activePack.data.visuals?.svgs || {});
-    writeCfg({ ...readCfg(), pack: selectedPack });
+    const pack = getPack(selectedPack);
+    const army = Object.fromEntries(pack.unitKeys.map(k => [k, 8]));
+    writeCfg({ attacker: army, defender: army, terrain: $('#b-terrain').value, fortress: $('#b-fortress').checked, pack: selectedPack, seed: Math.floor(Number($('#b-seed').value)) || 1, attHpMult: Number($('#b-atthp').value), defHpMult: Number($('#b-defhp').value) });
   } catch (err) { toast(err.message); }
 });
 
@@ -92,7 +94,7 @@ function writeCfg(c) {
   const pack = getPack(selectedPack);
   document.querySelectorAll('#battleForm .sb-units').forEach((box, i) => {
     const [p, army] = i ? ['d', c.defender] : ['a', c.attacker];
-    box.innerHTML = pack.unitKeys.map(k => `<label>${esc(pack.units[k].name)} <input type="number" id="${p}-${k}" min="0" max="40" value="${Number(army[k]) || 0}"></label>`).join('');
+    box.innerHTML = pack.unitKeys.map(k => `<label>${esc(pack.units[k].name)} <input type="number" id="${p}-${k}" min="0" max="40" value="${Number.isFinite(Number(army[k])) ? Number(army[k]) : 8}"></label>`).join('');
   });
   $('#b-terrain').value = c.terrain; $('#b-fortress').checked = c.fortress;
   $('#b-seed').value = c.seed;
@@ -317,8 +319,8 @@ $('#m-replay').addEventListener('click', () => {
   showRun('Replayed log', game(), seed(), inputs, v.replay);
 });
 
-writeCfg(SCENARIOS['Even infantry fight']);
-presetSel.value = 'Even infantry fight';
+writeCfg(SCENARIOS['All in']);
+presetSel.value = 'All in';
 
 // handy for debugging from the browser console
 window.sandbox = { runBattle, battleStats, botInputs, verifyRun, tierOf, rewardOf };

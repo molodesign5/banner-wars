@@ -30,12 +30,19 @@ export class BattleAnimator {
         return old && !old.attacked && s.attacked;
       });
       for (const actor of actors) {
-        const victim = b.stacks.find(s => {
-          const old = this.lastUnits.get(s.id);
-          return old && old.side !== actor.side && old.hp > s.hp;
-        });
+        let victim = null;
+      for (const [id, old] of this.lastUnits) {
+        if (old.side === actor.side || old.hp <= 0) continue;
+        const now = nowUnits.get(id);
+        if (!now || now.hp < old.hp) {
+          victim = { id, x: old.x, y: old.y, side: old.side, hp: now ? now.hp : 0 };
+          break;
+        }
+      }
         if (victim) {
-          this.startAttack(actor, victim);
+          const now = nowUnits.get(victim.id);
+          const killed = !now || now.hp <= 0;
+          this.startAttack(actor, victim, killed);
           break;
         }
       }
@@ -44,15 +51,16 @@ export class BattleAnimator {
     this.lastUnits = nowUnits;
   }
 
-  startAttack(attacker, target) {
+  startAttack(attacker, target, killed = false) {
     this.stop();
     const melee = B.hexDist(attacker.x, attacker.y, target.x, target.y) <= 1;
     this.active = {
       from: { x: attacker.x, y: attacker.y },
       to: { x: target.x, y: target.y },
       melee,
+      killed,
       started: performance.now(),
-      duration: melee ? MELEE_DURATION : RANGED_DURATION,
+      duration: killed ? 2000 : (melee ? MELEE_DURATION : RANGED_DURATION),
     };
 
     const tick = now => {
