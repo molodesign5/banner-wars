@@ -198,15 +198,16 @@ function drawSelectionOverlays(ctx, b, m, sel, units) {
 
   const range = units[sel.type].range;
   if (!sel.attacked && range > 1) {
-    ctx.fillStyle = 'rgba(242, 145, 55, 0.3)';
-    for (let y = 0; y < b.h; y++) {
-      for (let x = 0; x < b.w; x++) {
-        if (x === sel.x && y === sel.y) continue;
-        if (B.hexDist(sel.x, sel.y, x, y) > range) continue;
-        traceHex(ctx, x, y, m, 3);
-        ctx.fill();
-      }
-    }
+    const { px, py } = hexCenter(sel.x, sel.y, m);
+    ctx.save();
+    ctx.fillStyle = 'rgba(242, 145, 55, 0.18)';
+    ctx.strokeStyle = 'rgba(242, 145, 55, 0.7)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(px, py, range * m.R * 1.55, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
   }
 
   if (!sel.attacked) {
