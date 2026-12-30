@@ -13,8 +13,9 @@ import * as movement from './rules/movement.js';
 import * as events from './rules/events.js';
 import * as miniGames from './rules/minigames.js';
 import * as buildings from './rules/buildings.js';
+import { baseFlowDefaults } from '../../engine/flowCursor.js';
 
 export default {
-  data: { manifest, units, combat, config, map, terrain, tiles, sprites, hexagones },
+  data: { manifest, units, combat, config, map, terrain, tiles, sprites, hexagones, flow: baseFlowDefaults() },
   rules: { battle, turn, movement, events, miniGames, buildings, ai: { fortressFactor: 1.35 } },
 };

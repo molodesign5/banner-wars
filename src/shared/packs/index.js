@@ -121,7 +121,58 @@ export function registerPack(data, rules) {
   return pack;
 }
 
-registerPack({ manifest, units, combat, config, map, terrain, tiles, sprites, hexagones }, { battle, turn, movement, events, miniGames, buildings, ai: { fortressFactor: 1.35 } });
+registerPack({ manifest, units, combat, config, map, terrain, tiles, sprites, hexagones, flow: {
+  setupSteps: [],
+  mapTurn: {
+    seatOrder: 'round_robin',
+    phases: [
+      {
+        id: 'main',
+        label: 'Main',
+        cadence: 'all_in_turn',
+        actionBudget: 'all',
+        allowedActions: ['RECRUIT', 'BUILD', 'MOVE', 'ATTACK'],
+      },
+    ],
+  },
+  battleTurn: {
+    seatOrder: 'alternating',
+    maxRounds: 8,
+    phases: [
+      {
+        id: 'battle_main',
+        label: 'Battle',
+        cadence: 'alternating',
+        actionBudget: 'all',
+        allowedActions: ['BATTLE_MOVE', 'BATTLE_ATTACK', 'BATTLE_PASS', 'BATTLE_RETREAT'],
+      },
+    ],
+  },
+  classicOptions: {
+    turnOrderBid: false,
+    upkeepPerUnit: { infantry: 0, cavalry: 0, artillery: 0 },
+    bankTradeRatio: 0,
+    playerTrading: false,
+    fogOfWar: 'none',
+    eventCardsDeck: false,
+    reinforceBonusMode: 'region_majority',
+  },
+  endGame: {
+    conditions: [
+      { type: 'territory_ratio', ratio: 0.6 },
+      { type: 'last_standing' },
+      { type: 'max_rounds', rounds: 80 },
+      { type: 'victory_points', target: 0 },
+    ],
+    scoring: [
+      { metric: 'territories', weight: 1 },
+      { metric: 'fortresses', weight: 2 },
+      { metric: 'buildings', weight: 1 },
+      { metric: 'gold_per', divisor: 10, weight: 1 },
+    ],
+    tieBreakers: ['victory_points', 'territories', 'total_units', 'gold'],
+  },
+} }, { battle, turn, movement, events, miniGames, buildings, ai: { fortressFactor: 1.35 } });
 
 registerPack(frontier.data, frontier.rules);
 
