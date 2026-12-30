@@ -133,8 +133,8 @@ export class BattleView {
     return badges;
   }
 
-  buildPreview(b) {
-    const focus = this.pendingAction ? { x: this.pendingAction.x, y: this.pendingAction.y } : this.hover;
+  buildPreview(b, focusOverride = null) {
+    const focus = focusOverride ?? (this.hover ?? (this.pendingAction ? { x: this.pendingAction.x, y: this.pendingAction.y } : null));
     if (!focus) return null;
     const { x, y } = focus;
     const tileBadges = B.tileModifiers(b, x, y);
@@ -179,7 +179,8 @@ export class BattleView {
       hover: this.pendingAction ? { x: this.pendingAction.x, y: this.pendingAction.y } : this.hover,
       hex: this.metrics(this.b),
       tileBadges: this.buildTileBadges(this.b),
-      preview: this.buildPreview(this.b),
+      preview: this.buildPreview(this.b, this.hover),
+      pendingPreview: (this.pendingAction && this.hover) ? this.buildPreview(this.b, { x: this.pendingAction.x, y: this.pendingAction.y }) : null,
       vm: this.vm,
       sprites: this.sprites,
       units: rulesFor(this.b).units,

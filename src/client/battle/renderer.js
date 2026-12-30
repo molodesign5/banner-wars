@@ -5,7 +5,7 @@ import { drawTile, drawUnitStack } from '../drawHelpers.js';
 import { GLYPH, TILE_COL, TILE_SPRITE, UNIT_SPRITE } from './constants.js';
 import { hexCenter, hexMetrics, hexPolygon } from './hex.js';
 
-export function drawBattleBoard(ctx, b, { selId, hover, hex, tileBadges, preview, vm, sprites, units, infoCard }) {
+export function drawBattleBoard(ctx, b, { selId, hover, hex, tileBadges, preview, pendingPreview, vm, sprites, units, infoCard }) {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   const m = hex ?? hexMetrics(ctx.canvas.width, ctx.canvas.height, b.w, b.h);
 
@@ -68,6 +68,18 @@ export function drawBattleBoard(ctx, b, { selId, hover, hex, tileBadges, preview
         drawMoveProjection(ctx, m, { from: preview.origin, x: preview.from[0], y: preview.from[1], unitType: preview.unitType });
       }
       drawAttackIcon(ctx, m, preview);
+    }
+  }
+
+  if (pendingPreview) {
+    if (pendingPreview.moveCost !== undefined && pendingPreview.from) {
+      drawMoveProjection(ctx, m, pendingPreview);
+    }
+    if (pendingPreview.attack) {
+      if (pendingPreview.origin && pendingPreview.from && (pendingPreview.origin[0] !== pendingPreview.from[0] || pendingPreview.origin[1] !== pendingPreview.from[1])) {
+        drawMoveProjection(ctx, m, { from: pendingPreview.origin, x: pendingPreview.from[0], y: pendingPreview.from[1], unitType: pendingPreview.unitType });
+      }
+      drawAttackIcon(ctx, m, pendingPreview);
     }
   }
 
