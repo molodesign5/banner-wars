@@ -2,7 +2,7 @@
 
 import * as B from '../shared/battle.js';
 import { rulesFor } from '../shared/packs/index.js';
-import { describePhaseAction } from '../shared/engine/flowCursor.js';
+import { describePhaseAction, isLimitedPhase } from '../shared/engine/flowCursor.js';
 import { BattleAnimator } from './battle/animator.js';
 import { unitSummary, unitFacts } from './unitInfo.js';
 import { esc } from './battle/constants.js';
@@ -269,6 +269,11 @@ export class BattleView {
       rulesFor(this.b).units,
       this.buildPreview(this.b),
     );
+    const section = rulesFor(this.b).data?.flow?.battleTurn;
+    const phase = section?.phases?.[this.b.cursor?.phaseIndex];
+    const limited = isLimitedPhase(phase);
+    const endBtn = this.root.querySelector('#bEnd');
+    if (endBtn) endBtn.style.display = limited ? 'none' : '';
     this.renderActionPills();
   }
 

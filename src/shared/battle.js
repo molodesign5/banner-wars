@@ -5,7 +5,7 @@
 import { getPack, rulesFor, hasTrait } from './packs/index.js';
 import { rnd } from './rng.js';
 import { packFactors, ignoredModifiers } from './bonuses.js';
-import { createCursor, usesCustomBattleFlow, canRunAction, recordAction, advanceCursor } from './engine/flowCursor.js';
+import { createCursor, usesCustomBattleFlow, canRunAction, recordAction, advanceCursor, isLimitedPhase } from './engine/flowCursor.js';
 
 export const W = 8, H = 6, MAX_ROUNDS = 8;
 
@@ -407,13 +407,48 @@ export function eligibleStrikeStacks(b, seat, phase) {
   }
   return out;
 }
+
+export function eligibleBattleStacks(b, seat, phase) {
+  const side = seat === 0 ? 'A' : 'D';
+  const allowed = phase?.allowedActions || [];
+  const moveAllowed = allowed.includes('BATTLE_MOVE');
+  const attackAllowed = allowed.includes('BATTLE_ATTACK');
+  const holdAllowed = allowed.includes('BATTLE_HOLD');
+  const abilityAllowed = allowed.includes('BATTLE_ABILITY');
+  const out = [];
+  for (const s of live(b, side)) {
+    if (s.hp <= 0 || s.attacked) continue;
+    if (Array.isArray(b.activatedStacks) && b.activatedStacks.includes(s.id)) continue;
+    let legal = false;
+    if (moveAllowed && !s.moved && reachable(b, s).size > 0) legal = true;
+    if (attackAllowed && targetsFrom(b, s, s.x, s.y).length > 0) legal = true;
+    if (holdAllowed) legal = true;
+    if (abilityAllowed) legal = true;
+    if (legal) out.push(s);
+  }
+  return out;
+}
 function performWithFlow(b, a) {
   if (b.result) return 'The battle is over.';
   const names = { move: 'BATTLE_MOVE', attack: 'BATTLE_ATTACK', hold: 'BATTLE_HOLD', end: 'BATTLE_PASS', retreat: 'BATTLE_RETREAT' };
   const actionType = names[a.type];
   const pack = flowPack(b);
   const phase = pack.flow.battleTurn.phases[b.cursor.phaseIndex];
-  if (a.type === 'end') { advanceBattleFlow(b, true); return null; }
+  if (a.type === 'end') {
+    if (isLimitedPhase(phase) && eligibleBattleStacks(b, b.cursor.activeSeat, phase).length > 0) {
+      return 'Activate or skip all ready units first.';
+    }
+    advanceBattleFlow(b, true);
+    let hops = 1;
+    while (hops < 8 && !b.result) {
+      const nextPack = flowPack(b);
+      const nextPhase = nextPack.flow.battleTurn.phases[b.cursor.phaseIndex];
+      if (eligibleBattleStacks(b, b.cursor.activeSeat, nextPhase).length > 0) break;
+      advanceBattleFlow(b, true);
+      hops++;
+    }
+    return null;
+  }
   const gate = canRunAction(b.cursor, pack, { type: actionType });
   if (!gate.ok) return gate.error;
   const active = b.cursor.activeSeat === 0 ? 'A' : 'D';
@@ -576,3 +611,5 @@ export function movePhaseLabel(b) {
   const p = phases.find(ph => (ph.allowedActions || []).includes('BATTLE_MOVE'));
   return p?.label || p?.id || 'Positioning';
 }
+
+export { isLimitedPhase } from './engine/flowCursor.js';

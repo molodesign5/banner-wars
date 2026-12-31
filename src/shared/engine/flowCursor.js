@@ -180,3 +180,9 @@ export function activeSetupStep(st, flow) {
   }
   return steps[st?.cursor?.stepIndex];
 }
+
+
+export function isLimitedPhase(phase) {
+  return (Number.isInteger(phase?.actionBudget) && phase.actionBudget > 0)
+    || (Number.isInteger(phase?.actionsPerTurn) && phase.actionsPerTurn > 0);
+}
