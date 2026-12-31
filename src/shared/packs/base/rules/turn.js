@@ -174,6 +174,7 @@ export function checkWin(st) {
 // Initial game creation and active-controller lookup.
 
 import { generateHexMap } from '../../../tiles.js';
+import { usesCustomMapFlow, createCursor } from '../../../engine/flowCursor.js';
 import { applyClassicHexLayout, deriveHexAdjacency } from '../../../hex.js';
 
 /**
@@ -339,8 +340,18 @@ export function createGame({
 
   st.order = shuffle(st.rng, st.players.map(p => p.id));
   st.orderIdx = 0;
-  st.current = st.order[0];
+  st.current = 0;
   log(st, `A new war begins with ${P} banners. Control ${Math.ceil(ids.length * winPct)} territories to win.`);
+  if (usesCustomMapFlow(R)) {
+    st.cursor = createCursor(R, st, 'mapTurn');
+    st.cursor.stage = 'main';
+    st.cursor.phaseIndex = 0;
+    st.cursor.round = 1;
+    st.cursor.activeSeat = 0;
+    st.cursor.actionsUsed = 0;
+    st.cursor.readySeats = [];
+    st.phase = 'main';
+  }
   beginTurn(st, R);
   return st;
 }

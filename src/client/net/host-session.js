@@ -283,11 +283,24 @@ export class HostSession {
   runAi(max = 20000) {
     let n = 0;
     while (this.started && n < max && !this.outcome()) {
-      const who = this.game.actor(this.state);
+      let who = this.game.actor(this.state);
+      const st = this.state;
+      const R = this.game.rulesFor ? this.game.rulesFor(st) : null;
+      const phase = st?.cursor?.section === 'mapTurn' ? R?.flow?.mapTurn?.phases?.[st.cursor.phaseIndex] : null;
+      if (phase?.cadence === 'simultaneous') {
+        const aiSeat = (st.cursor.seats || []).find(id => st.cursor.alive?.[id] !== false && !st.cursor.readySeats?.includes(id) && this.seats[id]?.ai);
+        if (aiSeat === undefined) break;
+        who = aiSeat;
+      }
       if (!(who === -1 || (this.seats[who] && this.seats[who].ai))) break;
-      const act = this.game.ai && this.game.ai(this.state);
+      // temporarily set current? game.ai uses actor. For simultaneous, force by passing? ai() doesn't take seat. We'll set state.current? Instead call with a cloned state? Simpler: set st.current=who before ai
+      const prevCurrent = st.current;
+      st.current = who;
+      const act = this.game.ai && this.game.ai(st, who);
+      st.current = prevCurrent;
       if (!act) break;
-      if (!this.dispatch(act).ok) break;
+      const a = { ...act, by: who };
+      if (!this.dispatch(a).ok) break;
       n++;
     }
     return n;

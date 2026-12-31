@@ -37,7 +37,7 @@ export const bannerWars = {
   },
 
   /** Optional: returns one legal action for whoever must act when that seat is AI/neutral. */
-  ai: state => nextAiAction(state),
+  ai: (state, seat) => nextAiAction(state, seat),
 
   outcome: state => (state.phase === 'gameover'
     ? { winner: state.winner, round: state.round }

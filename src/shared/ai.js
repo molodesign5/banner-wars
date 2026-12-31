@@ -33,8 +33,8 @@ function phaseAllowedActions(st) {
   return ['RECRUIT','BUILD','MOVE','ATTACK','END_TURN','END_PHASE'];
 }
 
-export function nextAiAction(st) {
-  const by = controllerOf(st);
+export function nextAiAction(st, seat = null) {
+  const by = seat !== null ? seat : controllerOf(st);
   if (by === null) return null;
   if (st.phase === 'minigame') return { type: 'MINIGAME_SKIP', by };
   if (st.phase === 'battle') {
