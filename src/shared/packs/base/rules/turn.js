@@ -244,8 +244,8 @@ export function createGame({
   const setupSteps = allSteps.filter(step => {
     const isHex = step.allowedActions?.includes('PLACE_HEX');
     const isUnit = step.allowedActions?.includes('PLACE_INITIAL_UNIT');
-    if (isHex && buildMap === 'auto') return false;
-    if (isUnit && placeUnits === 'auto') return false;
+    if (isHex && buildMap !== 'players') return false;
+    if (isUnit && placeUnits !== 'players') return false;
     return true;
   });
   const isSetup = Array.isArray(setupSteps) && setupSteps.length > 0;
