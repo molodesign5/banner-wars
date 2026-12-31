@@ -197,16 +197,19 @@ export function checkEdgeMatch(territoriesById, q, r, edges, rot = 0) {
   return { ok: touching > 0 && conflicts.length === 0, touching, conflicts };
 }
 
+import { TILE_KEYS, TILE_SPRITE_BY_KEY, LEGACY_TILE_ALIASES } from './tileKeys.js';
+
 export function buildHexTerritoryFields(pack, key) {
   const hexagones = pack?.hexagones || pack?.data?.hexagones || {};
-  const def = hexagones[key] ?? hexagones.plain ?? {};
+  const resolvedKey = LEGACY_TILE_ALIASES[key] || key;
+  const def = hexagones[resolvedKey] ?? hexagones[TILE_KEYS.PLAIN] ?? {};
   return {
     name: def.name,
     terrain: def.terrain,
     fortress: Boolean(def.fortress),
     railway: Boolean(def.railway),
     income: def.income,
-    sprite: def.sprite,
-    hexSprite: def.sprite,
+    sprite: def.sprite || TILE_SPRITE_BY_KEY[resolvedKey],
+    hexSprite: def.sprite || TILE_SPRITE_BY_KEY[resolvedKey],
   };
 }

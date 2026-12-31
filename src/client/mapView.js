@@ -5,21 +5,14 @@ import { drawBox, drawTile } from './drawHelpers.js';
 import { axialToPixel, hexKey, openPlacementSlots, pixelToAxial, applyClassicHexLayout } from '../shared/hex.js';
 import { createCamera } from './camera.js';
 import { rulesFor } from '../shared/packs/index.js';
+import { MAP_TERRAIN_SPRITE, TILE_KEYS, LEGACY_TILE_ALIASES } from '../shared/tileKeys.js';
 import { activeSetupStep } from '../shared/engine/flowCursor.js';
 
 const BADGE_R = 13;
 const MAP_W = 960;
 const MAP_H = 600;
 
-const MAP_TERRAIN_SPRITE = {
-  plain: 'meadow',
-  forest: 'forest',
-  hill: 'hill',
-  river: 'water',
-  lake: 'water',
-  farmland: 'meadow',
-  ruins: 'meadow',
-};
+
 
 const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -147,7 +140,8 @@ export class MapView {
     const merged = Object.entries(st.territories).map(([id, s]) => {
       const m = { ...(base.get(id) ?? {}), ...s, id };
       const key = m.fortress ? 'fortress' : (m.railway ? 'railway' : m.terrain);
-      const def = hexDefs[key] || Object.values(hexDefs).find(d => (d.terrain ?? d.id) === m.terrain && Boolean(d.fortress) === Boolean(m.fortress) && Boolean(d.railway) === Boolean(m.railway));
+      const resolvedKey = LEGACY_TILE_ALIASES[key] || key;
+      const def = hexDefs[resolvedKey] || Object.values(hexDefs).find(d => (d.terrain ?? d.id) === m.terrain && Boolean(d.fortress) === Boolean(m.fortress) && Boolean(d.railway) === Boolean(m.railway));
       if (!m.hexSprite) m.hexSprite = m.sprite || def?.sprite || 'hexTile';
       if (!m.sprite) m.sprite = m.hexSprite;
       if (!m.name) m.name = def?.name || m.terrain || id;
@@ -341,7 +335,8 @@ export class MapView {
     };
 
     const hexDefs = rulesFor(st).hexagones || rulesFor(st).data?.hexagones || {};
-    const hexKey = t.fortress ? 'fortress' : (t.railway ? 'railway' : t.terrain);
+    const rawKey = t.fortress ? 'fortress' : (t.railway ? 'railway' : t.terrain);
+    const hexKey = LEGACY_TILE_ALIASES[rawKey] || rawKey;
     const hexDef = hexDefs[hexKey] || Object.values(hexDefs).find(d => (d.terrain ?? d.id) === t.terrain && Boolean(d.fortress) === Boolean(t.fortress) && Boolean(d.railway) === Boolean(t.railway));
     const hexSpriteKey = t.hexSprite || t.sprite || hexDef?.sprite || 'hexTile';
     const label = t.name || hexDef?.name || t.terrain || t.id;
