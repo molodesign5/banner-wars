@@ -21,6 +21,7 @@ import { digest } from '../hash.js';
 import { checkPack } from './validate.js';
 import frontier from './frontier/index.js';
 import setupTest from './setupTest/index.js';
+import catanHybrid from './catanHybrid/index.js';
 
 export const DEFAULT_PACK = 'base';
 const packs = new Map();
@@ -157,12 +158,13 @@ registerPack({ manifest, units, combat, config, map, terrain, tiles, sprites, he
     playerTrading: false,
     fogOfWar: 'none',
     eventCardsDeck: false,
-    reinforceBonusMode: 'region_majority',
+    reinforceBonusMode: 'full_region',
   },
 } }, { battle, turn, movement, events, miniGames, buildings, ai: { fortressFactor: 1.35 } });
 
 registerPack(frontier.data, frontier.rules);
 registerPack(setupTest.data, setupTest.rules);
+registerPack(catanHybrid.data, catanHybrid.rules);
 
 /** @returns {{ id: string, name: string }[]} */
 export const listPacks = () => [...packs.values()].map(({ id, name }) => ({ id, name }));

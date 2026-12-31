@@ -11,7 +11,7 @@ export function baseFlowDefaults() {
     setupSteps: [],
     mapTurn: { seatOrder: 'round_robin', phases: [{ id: 'main', label: 'Main', cadence: 'all_in_turn', actionBudget: 'all', allowedActions: ['RECRUIT', 'BUILD', 'MOVE', 'ATTACK'] }] },
     battleTurn: { seatOrder: 'alternating', maxRounds: 8, phases: [{ id: 'battle_main', label: 'Battle', cadence: 'alternating', actionBudget: 'all', allowedActions: ['BATTLE_MOVE', 'BATTLE_ATTACK', 'BATTLE_HOLD', 'BATTLE_PASS', 'BATTLE_RETREAT'] }] },
-    classicOptions: { turnOrderBid: false, upkeepPerUnit: { infantry: 0, cavalry: 0, artillery: 0 }, bankTradeRatio: 0, playerTrading: false, fogOfWar: 'none', eventCardsDeck: false, reinforceBonusMode: 'region_majority' },
+    classicOptions: { turnOrderBid: false, upkeepPerUnit: { infantry: 0, cavalry: 0, artillery: 0 }, bankTradeRatio: 0, playerTrading: false, fogOfWar: 'none', eventCardsDeck: false, reinforceBonusMode: 'full_region' },
   };
 }
 

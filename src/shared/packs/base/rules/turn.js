@@ -29,11 +29,19 @@ export function computeIncome(st, pid, R) {
     base += Math.max(0, (info?.income ?? 1) + delta);
   }
 
+  const co = R.flow?.classicOptions || {};
+  const mode = co.reinforceBonusMode || 'full_region';
   let bonus = 0;
   for (const r of R.regions) {
-    if (r.territories.every(id => st.territories[id]?.owner === pid)) {
-      bonus += r.bonus;
+    const owned = r.territories.filter(id => st.territories[id]?.owner === pid).length;
+    const total = r.territories.length || 1;
+    let qualifies = false;
+    if (mode === 'full_region') qualifies = owned === total;
+    else if (mode === 'region_majority') qualifies = owned > total / 2;
+    else if (mode === 'connected_capital') {
+      qualifies = owned > total / 2 && r.territories.some(id => st.territories[id]?.owner === pid && (st.territories[id]?.fortress || st.territories[id]?.terrain === 'fortress'));
     }
+    if (qualifies) bonus += r.bonus;
   }
 
   const alive = st.players.filter(p => p.alive);
@@ -48,6 +56,39 @@ export function computeIncome(st, pid, R) {
  */
 export function beginTurn(st, R) {
   const p = st.players[st.current];
+  const co = R.flow?.classicOptions || {};
+  const upkeep = co.upkeepPerUnit || {};
+  let cost = 0;
+  for (const [id, t] of Object.entries(st.territories)) {
+    if (t.owner !== p.id) continue;
+    for (const [unit, n] of Object.entries(t.units || {})) {
+      cost += (n || 0) * (upkeep[unit] || 0);
+    }
+  }
+  if (cost > 0) {
+    if (p.gold >= cost) {
+      p.gold -= cost;
+    } else {
+      const shortfall = cost - p.gold;
+      p.gold = 0;
+      const cb = R.rules?.turn?.onUpkeepShortfall;
+      if (typeof cb === 'function') cb(st, p.id, shortfall, R);
+      else {
+        // default deterministic disbanding: remove units from owned territories
+        let remaining = shortfall;
+        outer: for (const [id, t] of Object.entries(st.territories)) {
+          if (t.owner !== p.id) continue;
+          for (const unit of Object.keys(t.units || {})) {
+            while (remaining > 0 && (t.units[unit] || 0) > 0) {
+              t.units[unit] -= 1;
+              remaining -= (upkeep[unit] || 1);
+              if (remaining <= 0) break outer;
+            }
+          }
+        }
+      }
+    }
+  }
   const inc = computeIncome(st, p.id, R);
   p.gold += inc.total;
   for (const t of Object.values(st.territories)) {

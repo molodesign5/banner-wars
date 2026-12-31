@@ -235,6 +235,40 @@ export class HostSession {
 
   outcome() { return this.state ? this.game.outcome(this.state) : null; }
 
+  /** Project authoritative state for a viewer seat, applying fogOfWar without mutating st. */
+  projectState(state, viewerSeat) {
+    const st = state ? structuredClone(state) : null;
+    if (!st) return st;
+    const R = (this.game && typeof this.game.rulesFor === 'function') ? this.game.rulesFor(st) : null;
+    const co = R?.flow?.classicOptions || R?.data?.flow?.classicOptions || {};
+    const fog = co.fogOfWar || 'none';
+    if (fog === 'none') return st;
+    const owned = new Set();
+    for (const [id, t] of Object.entries(st.territories || {})) {
+      if (t.owner === viewerSeat) owned.add(id);
+    }
+    const adjacentOwned = new Set();
+    for (const id of owned) {
+      adjacentOwned.add(id);
+      for (const nid of (st.adj?.[id] || [])) adjacentOwned.add(nid);
+    }
+    for (const [id, t] of Object.entries(st.territories || {})) {
+      if (t.owner === viewerSeat) continue;
+      if (adjacentOwned.has(id)) continue;
+      if (fog === 'counts_hidden' || fog === 'unexplored') {
+        // mask exact enemy stacks
+        if (t.units && typeof t.units === 'object') {
+          for (const k of Object.keys(t.units)) t.units[k] = 0;
+        }
+        if (Array.isArray(t.buildings)) t.buildings = [];
+      }
+      if (fog === 'unexplored') {
+        t._hidden = true;
+      }
+    }
+    return st;
+  }
+
   /** Host UI entry point. `by` defaults to the host seat; the host may also drive AI seats and neutrals. */
   dispatch(action) {
     if (!this.started) return { ok: false, error: 'The game has not started.' };

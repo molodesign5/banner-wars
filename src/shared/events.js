@@ -2,7 +2,17 @@
 // the operations they can perform live in the pack (rules/events.js -> `ops`).
 
 import { rulesFor } from './packs/index.js';
-import { rnd } from './rng.js';
+import { rnd, shuffle } from './rng.js';
+
+function buildEventDeck(st, R) {
+  const deck = [];
+  for (const e of (R.events || [])) {
+    const w = Math.max(1, Math.floor(e.weight || 1));
+    for (let i = 0; i < w; i++) deck.push(e.id);
+  }
+  shuffle(st.rng, deck);
+  return deck;
+}
 
 /**
  * @param {any} st
@@ -11,7 +21,27 @@ import { rnd } from './rng.js';
  */
 export function rollEvent(st, logFn) {
   const R = rulesFor(st);
+  const co = R.flow?.classicOptions || {};
   st.event = null;
+  if (co.eventCardsDeck) {
+    if (!Array.isArray(st.eventDeck) || st.eventDeck.length === 0) {
+      st.eventDeck = buildEventDeck(st, R);
+    }
+    // finite deck still respects eventChance as a draw gate
+    if (rnd(st.rng) > (R.config.eventChance ?? 1)) return;
+    const id = st.eventDeck.pop();
+    const ev = (R.events || []).find(e => e.id === id);
+    if (!ev) return;
+    const op = ev.effect?.op;
+    const fn = op && R.rules?.events?.ops?.[op];
+    if (!fn) return;
+    const vars = fn(st, ev.effect, R);
+    if (!vars) return;
+    const text = ev.text.replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m);
+    st.event = { id: ev.id, title: ev.title, text };
+    if (typeof logFn === 'function') logFn(st, `Event \u2014 ${ev.title}: ${text}`);
+    return;
+  }
   if (rnd(st.rng) > R.config.eventChance) return;
   const sum = R.events.reduce((s, e) => s + e.weight, 0);
   let r = rnd(st.rng) * sum;

@@ -14,7 +14,7 @@ import { createCursor, usesCustomMapFlow } from './engine/flowCursor.js';
 export const createGame = config => {
   const R = rulesFor(config?.pack);
   const state = R.rules.turn.createGame(config, R);
-  if (usesCustomMapFlow(R)) state.cursor = createCursor(R, state, 'mapTurn');
+  if (state.phase !== 'setup' && usesCustomMapFlow(R)) state.cursor = createCursor(R, state, 'mapTurn');
   return state;
 };
 export const controllerOf = st => { const R = rulesFor(st); return R.rules.turn.controllerOf(st, R); };

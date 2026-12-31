@@ -145,6 +145,8 @@ function handle(st, a) {
       return applyPlaceTile(st, a);
     case 'BUILD':
       return doBuild(st, a);
+    case 'TRADE_BANK':
+      return doTradeBank(st, a);
     default: return 'Unknown action.';
   }
 }
@@ -245,5 +247,31 @@ function doMove(st, a, isAttack) {
   st.pending = { from: a.from, to: a.to, attacker: me, units: u, queue, defHpMult: 1, attHpMult: 1, instant: false };
   log(st, `${p.name} attacks ${tn(st, a.to)} (${pn(st, T.owner)}) from ${tn(st, a.from)} with ${fmtUnits(u, R)}.`);
   advanceAttack(st);
+  return null;
+}
+
+function doTradeBank(st, a) {
+  if (st.phase !== 'main') return 'Not available right now.';
+  const R = rulesFor(st);
+  const co = R.flow?.classicOptions || {};
+  const ratio = co.bankTradeRatio || 0;
+  if (!ratio) return 'Bank trading is not available.';
+  const p = st.players[st.current];
+  const give = a.give;
+  const receive = a.receive;
+  if (!give || !receive || give === receive) return 'Invalid trade.';
+  const amt = Math.floor(a.amount ?? ratio);
+  if (amt < ratio) return 'Invalid amount.';
+  const recvAmt = Math.floor(amt / ratio);
+  if (recvAmt < 1) return 'Invalid amount.';
+  const getValue = (res) => res === 'gold' ? p.gold : (p.resources?.[res] || 0);
+  const setValue = (res, val) => {
+    if (res === 'gold') p.gold = val;
+    else { p.resources = p.resources || {}; p.resources[res] = val; }
+  };
+  if (getValue(give) < amt) return 'Not enough to trade.';
+  setValue(give, getValue(give) - amt);
+  setValue(receive, getValue(receive) + recvAmt);
+  log(st, `${p.name} trades ${amt} ${give} for ${recvAmt} ${receive} with the bank.`);
   return null;
 }
