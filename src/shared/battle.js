@@ -403,8 +403,16 @@ function performWithFlow(b, a) {
   }
   if (err || b.result) return err;
   b.cursor = recordAction(b.cursor, pack, { type: actionType }, b.cursor.activeSeat);
+  const movePhase = phase.allowedActions.includes('BATTLE_MOVE') && !phase.allowedActions.includes('BATTLE_ATTACK');
+  const stillUnmoved = live(b).some(s => !s.moved && !s.attacked);
   if (Number.isInteger(phase.actionBudget) && b.cursor.actionsUsed >= phase.actionBudget) {
-    advanceBattleFlow(b);
+    if (movePhase && stillUnmoved) {
+      const nextSeat = b.cursor.activeSeat === 0 ? 1 : 0;
+      b.cursor = { ...b.cursor, activeSeat: nextSeat, seatOrderIndex: b.cursor.seats.indexOf(nextSeat), actedSeats: [] };
+      b.turn = nextSeat === 0 ? 'A' : 'D';
+    } else {
+      advanceBattleFlow(b);
+    }
   } else {
     const mine = live(b, b.turn);
     if (mine.length && mine.every(s => s.attacked)) advanceBattleFlow(b, true);
