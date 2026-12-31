@@ -443,7 +443,7 @@ function renderTurn(st) {
     ? st.cursor.seats.filter(id => st.cursor.alive[id] !== false && st.cursor.readySeats.includes(id)).map(id => st.players[id].name)
     : [];
   $('#turnBox').innerHTML = `
-    <div class="turn-title"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}\u2019s turn</div>
+    <div class="turn-title"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}\u2019s turn <span class="muted">(${esc(rulesFor(st).name)})</span></div>
     <div class="sub">Round ${st.round} of ${st.settings.maxRounds} \u2022 ${p.gold} gold \u2022 income ${inc}/turn \u2022 win at ${Math.ceil(rulesFor(st).territories.length * st.settings.winPct)} territories</div>
     ${flowPhase ? `<div class="sub"><b>${esc(flowPhase.label || flowPhase.id)}</b> • ${esc(flowBudget)} actions${waiting.length ? `<br>Ready: ${esc(waiting.join(', '))}` : ''}</div>` : ''}
     <div class="selected-summary">${esc(selectedName)}</div>
