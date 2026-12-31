@@ -64,6 +64,7 @@ const ui = {
   selected: null, hover: null, aiTimer: null, aiFails: 0,
   promptKey: null, miniBusy: false, over: false, speed: 'normal',
   setupRotation: 0,
+  setupChoice: null,
 };
 let session = null;
 let online = null;      // { seat, isHost, leave } while playing over the network
@@ -442,7 +443,24 @@ function renderTurn(st) {
     const totalHexes = step?.id === 'build_map' ? Object.values(st.setupPool || {}).reduce((a, b) => a + b, 0) + placed : placed;
     const remaining = step?.id === 'place_units' ? Object.values(st.setupUnits?.[st.cursor.activeSeat] || {}).reduce((a, b) => a + b, 0) : 0;
     const progress = step?.id === 'build_map' ? `${placed} / ${totalHexes} hexes placed` : `${remaining} units remaining`;
-    $('#turnBox').innerHTML = `<div class="turn-title">Setup: ${esc(step?.id || '')}</div><div class="sub">Seat ${st.cursor.activeSeat} \u2022 ${esc(progress)}</div>`;
+    const pool = step?.id === 'build_map' ? (st.setupPool || {}) : (st.setupUnits?.[st.cursor.activeSeat] || {});
+    const keys = Object.keys(pool);
+    if (ui.setupChoice === null || !(ui.setupChoice in pool) || (pool[ui.setupChoice] || 0) <= 0) {
+      ui.setupChoice = keys.find(k => (pool[k] || 0) > 0) || keys[0];
+    }
+    const canAct = online?.seat == null || online.seat === st.cursor.activeSeat;
+    let tray = '<div id="setupTray">';
+    for (const [k, v] of Object.entries(pool)) {
+      const name = rulesFor(st).units?.[k]?.name || k;
+      tray += `<button class="tray-item" data-tray="${esc(k)}" ${(v || 0) <= 0 || !canAct ? 'disabled' : ''}>${esc(name)} ${v || 0}</button>`;
+    }
+    if (step?.id === 'build_map') {
+      tray += `<button id="rotateBtn" ${!canAct ? 'disabled' : ''}>Rotate ${ui.setupRotation * 60} deg</button>`;
+    }
+    tray += '</div>';
+    $('#turnBox').innerHTML = `<div class="turn-title">Setup: ${esc(step?.id || '')}</div><div class="sub">Seat ${st.cursor.activeSeat} • ${esc(progress)}</div>` + tray;
+    const rb = document.getElementById('rotateBtn');
+    if (rb) rb.onclick = () => { ui.setupRotation = (ui.setupRotation + 1) % 6; renderMap(); };
     return;
   }
   const p = st.players[st.current];

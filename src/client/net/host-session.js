@@ -240,31 +240,30 @@ export class HostSession {
   projectState(state, viewerSeat) {
     const st = state ? structuredClone(state) : null;
     if (!st) return st;
-    const R = (this.game && typeof this.game.rulesFor === 'function') ? this.game.rulesFor(st) : null;
-    const co = R?.flow?.classicOptions || R?.data?.flow?.classicOptions || {};
-    const fog = co.fogOfWar || 'none';
+    const R = packFor(st);
+    const co = R?.data?.flow?.classicOptions || R?.flow?.classicOptions || {};
+    const fog = co?.fogOfWar || 'none';
     if (fog === 'none') return st;
-    const owned = new Set();
+    const adj = st.adj || {};
+    const isVisible = (id, t) => {
+      if (t?.owner === viewerSeat) return true;
+      const neighbors = (adj[id] || []);
+      return neighbors.some(nid => st.territories?.[nid]?.owner === viewerSeat);
+    };
     for (const [id, t] of Object.entries(st.territories || {})) {
-      if (t.owner === viewerSeat) owned.add(id);
-    }
-    const adjacentOwned = new Set();
-    for (const id of owned) {
-      adjacentOwned.add(id);
-      for (const nid of (st.adj?.[id] || [])) adjacentOwned.add(nid);
-    }
-    for (const [id, t] of Object.entries(st.territories || {})) {
-      if (t.owner === viewerSeat) continue;
-      if (adjacentOwned.has(id)) continue;
-      if (fog === 'counts_hidden' || fog === 'unexplored') {
-        // mask exact enemy stacks
-        if (t.units && typeof t.units === 'object') {
-          for (const k of Object.keys(t.units)) t.units[k] = 0;
-        }
-        if (Array.isArray(t.buildings)) t.buildings = [];
-      }
-      if (fog === 'unexplored') {
-        t._hidden = true;
+      if (!t) continue;
+      if (isVisible(id, t)) continue;
+      if (fog === 'counts_hidden') {
+        for (const k of ['i','c','a']) if (t.units) t.units[k] = null;
+        t.fogMasked = 'counts';
+      } else if (fog === 'unexplored') {
+        for (const k of ['i','c','a']) if (t.units) t.units[k] = null;
+        t.owner = null;
+        t.terrain = 'unknown';
+        t.name = '?';
+        t.fortress = false;
+        t.railway = false;
+        t.fogMasked = 'unexplored';
       }
     }
     return st;
