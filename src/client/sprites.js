@@ -5,7 +5,7 @@ const DEFAULT_FALLBACK_COLOR = '#8c7a5b';
 const RASTER_SIZE = 128;
 const SVG_NS = ['http:', '', 'www.w3.org', '2000', 'svg'].join('/');
 
-const INFANTRY_BASE = (crest) => `<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 64 64">
+const INFANTRY_BASE = (crest) => `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64">
   <path d="M32 5 L53 13 V30 C53 45 42 54 32 60 C22 54 11 45 11 30 V13 Z"
         fill="{{COLOR}}" stroke="#1b1f24" stroke-width="3.4" stroke-linejoin="round"/>
   <path d="M32 10 L48 16 V30 C48 41 40 49 32 54 C24 49 16 41 16 30 V16 Z"
@@ -13,7 +13,7 @@ const INFANTRY_BASE = (crest) => `<svg xmlns="http://w3.org" width="128" height=
   ${crest}
 </svg>`;
 
-const CAVALRY_BASE = (crest) => `<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 64 64">
+const CAVALRY_BASE = (crest) => `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64">
   <circle cx="32" cy="32" r="27" fill="{{COLOR}}" stroke="#1b1f24" stroke-width="3.4"/>
   <path d="M18 48 L21 31 L16 25 L26 15 L31 9 L35 16 L46 23 L48 31 L40 34 L35 29 L33 36 L43 48 Z"
         fill="#f2ecd8" stroke="#1b1f24" stroke-width="2.8" stroke-linejoin="round"/>
@@ -22,7 +22,7 @@ const CAVALRY_BASE = (crest) => `<svg xmlns="http://w3.org" width="128" height="
   ${crest}
 </svg>`;
 
-const ARTILLERY_BASE = (crest) => `<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 64 64">
+const ARTILLERY_BASE = (crest) => `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64">
   <circle cx="32" cy="32" r="27" fill="{{COLOR}}" stroke="#1b1f24" stroke-width="3.4"/>
   <path d="M14 33 L46 19 L50 28 L19 41 Z"
         fill="#d7dde2" stroke="#1b1f24" stroke-width="2.8" stroke-linejoin="round"/>
@@ -55,7 +55,7 @@ export const DEFAULT_SPRITE_MANIFEST = {
   artillery_def: ARTILLERY_BASE(DEF_CREST),
 
 // src/client/sprites.js — heroic-fantasy terrain & map landmark SVGs inside DEFAULT_SPRITE_MANIFEST
-  meadow: `<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 64 64">
+  meadow: `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64">
     <path d="M12 24 Q10 17 7 14 M12 24 Q13 15 14 11 M12 24 Q16 17 19 15"
           fill="none" stroke="rgba(34,58,28,0.4)" stroke-width="2.1" stroke-linecap="round"/>
     <path d="M44 21 Q42 15 39 12 M44 21 Q45 13 46 10 M44 21 Q48 15 51 13"
@@ -70,7 +70,7 @@ export const DEFAULT_SPRITE_MANIFEST = {
           fill="none" stroke="rgba(168,204,118,0.32)" stroke-width="1.3" stroke-linecap="round"/>
   </svg>`,
 
-  forest: `<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 64 64">
+  forest: `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64">
     <rect x="19" y="45" width="5" height="10" fill="#462e1c" stroke="#1b1f24" stroke-width="2.2"/>
     <polygon points="21.5,14 9,34 34,34" fill="#23482b" stroke="#1b1f24" stroke-width="2.5" stroke-linejoin="round"/>
     <polygon points="21.5,24 7,46 36,46" fill="#2f5e38" stroke="#1b1f24" stroke-width="2.5" stroke-linejoin="round"/>
@@ -80,7 +80,7 @@ export const DEFAULT_SPRITE_MANIFEST = {
     <path d="M41 11 L33 28 M41 22 L31 42" stroke="rgba(235,245,210,0.22)" stroke-width="1.8"/>
   </svg>`,
 
-  hill: `<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 64 64">
+  hill: `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64">
     <path d="M4 52 L22 18 L36 39 L46 25 L60 52 Z"
           fill="#8c8066" stroke="#1b1f24" stroke-width="2.8" stroke-linejoin="round"/>
     <path d="M22 18 L28 31 L23 36 L27 52 L36 39 Z" fill="#6f644d" opacity="0.65"/>
@@ -89,7 +89,7 @@ export const DEFAULT_SPRITE_MANIFEST = {
     <path d="M12 44 L17 39 M44 45 L51 40" stroke="#d9ccb0" stroke-width="1.8" stroke-linecap="round" opacity="0.65"/>
   </svg>`,
 
-  water: `<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 64 64">
+  water: `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64">
     <path d="M6 21 Q19 11 32 21 T58 21" fill="none" stroke="#8fd0ec" stroke-width="4.2" stroke-linecap="round"/>
     <path d="M8 35 Q20 26 32 35 T56 35" fill="none" stroke="#d4f1fc" stroke-width="4.2" stroke-linecap="round"/>
     <path d="M12 49 Q22 42 32 49 T52 49" fill="none" stroke="#6db6d9" stroke-width="3.6" stroke-linecap="round"/>
@@ -97,7 +97,7 @@ export const DEFAULT_SPRITE_MANIFEST = {
     <ellipse cx="42" cy="28" rx="4" ry="2" fill="#b7ae99" stroke="#1b1f24" stroke-width="1.5"/>
   </svg>`,
 
-  fortress: `<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 64 64">
+  fortress: `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64">
     <line x1="32" y1="5" x2="32" y2="18" stroke="#1b1f24" stroke-width="2.4"/>
     <polygon points="32,6 45,10 32,14" fill="#d9534f" stroke="#1b1f24" stroke-width="1.6" stroke-linejoin="round"/>
     <path d="M11 55 V18 H19 V24 H25 V17 H39 V24 H45 V18 H53 V55 Z"
@@ -106,7 +106,7 @@ export const DEFAULT_SPRITE_MANIFEST = {
     <path d="M29 40 V54 M35 40 V54 M25 46 H39" stroke="#6c655c" stroke-width="1.4"/>
   </svg>`,
 
-  caravan: `<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 64 64">
+  caravan: `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64">
     <path d="M6 53 H58" stroke="#6c5d45" stroke-width="3.2" stroke-dasharray="7 5" stroke-linecap="round"/>
     <path d="M12 37 C12 20 52 20 52 37 Z" fill="#f3ebd6" stroke="#1b1f24" stroke-width="2.8" stroke-linejoin="round"/>
     <path d="M24 23 V36 M40 23 V36" stroke="#c8bc9e" stroke-width="1.8"/>
@@ -115,14 +115,14 @@ export const DEFAULT_SPRITE_MANIFEST = {
     <circle cx="44" cy="47" r="6" fill="#e5b43c" stroke="#1b1f24" stroke-width="2.6"/>
   </svg>`,
 
-  runner: `<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 64 64">
+  runner: `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64">
     <path d="M28 24 L10 38 L22 44 L34 32 Z" fill="{{COLOR}}" stroke="#1b1f24" stroke-width="3" stroke-linejoin="round"/>
     <circle cx="36" cy="18" r="8" fill="#d7dde2" stroke="#1b1f24" stroke-width="3"/>
     <path d="M26 28 H44 L40 48 H28 Z" fill="{{COLOR}}" stroke="#1b1f24" stroke-width="3" stroke-linejoin="round"/>
     <path d="M42 32 L56 20" stroke="#f2ecd8" stroke-width="4" stroke-linecap="round"/>
   </svg>`,
 
-   hexTile: `<svg xmlns="http://w3.org" width="160" height="160" viewBox="0 0 120 120">
+   hexTile: `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 120 120">
     <defs>
       <linearGradient id="hexBevel" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="#ffffff" stop-opacity="0.24"/>
@@ -138,22 +138,22 @@ export const DEFAULT_SPRITE_MANIFEST = {
              fill="none" stroke="rgba(248,240,216,0.34)" stroke-width="1.6" stroke-linejoin="round"/>
   </svg>`,
 
-  hexRingSelect: `<svg xmlns="http://w3.org" width="160" height="160" viewBox="0 0 120 120">
+  hexRingSelect: `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 120 120">
     <polygon points="60,4 109,32 109,88 60,116 11,88 11,32"
              fill="rgba(255,248,220,0.16)" stroke="#f6cf63" stroke-width="5.5" stroke-linejoin="round"/>
   </svg>`,
 
-  hexRingAttack: `<svg xmlns="http://w3.org" width="160" height="160" viewBox="0 0 120 120">
+  hexRingAttack: `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 120 120">
     <polygon points="60,4 109,32 109,88 60,116 11,88 11,32"
              fill="rgba(255,120,70,0.2)" stroke="#ff6a45" stroke-width="5" stroke-dasharray="10 6" stroke-linejoin="round"/>
   </svg>`,
 
-  hexRingMove: `<svg xmlns="http://w3.org" width="160" height="160" viewBox="0 0 120 120">
+  hexRingMove: `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 120 120">
     <polygon points="60,4 109,32 109,88 60,116 11,88 11,32"
              fill="rgba(130,220,255,0.18)" stroke="#7fd8ff" stroke-width="4.5" stroke-linejoin="round"/>
   </svg>`,
 
-  compassRose: `<svg xmlns="http://w3.org" width="160" height="160" viewBox="0 0 120 120">
+  compassRose: `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 120 120">
     <circle cx="60" cy="60" r="42" fill="none" stroke="rgba(226,208,162,0.38)" stroke-width="1.8"/>
     <circle cx="60" cy="60" r="35" fill="none" stroke="rgba(226,208,162,0.25)" stroke-width="1.2" stroke-dasharray="3 4"/>
     <polygon points="60,10 68,52 60,60 52,52" fill="#e6cf95" stroke="#1b1f24" stroke-width="1.8"/>
@@ -327,20 +327,58 @@ export const DEFAULT_SPRITE_MANIFEST = {
     <circle cx="60" cy="60" r="5" fill="#f6cf63" stroke="#1b1f24" stroke-width="1.8"/>
   </svg>`,
 
-  hexLake: `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64">
-    <ellipse cx="32" cy="34" rx="18" ry="12" fill="#6db6d9" stroke="#1b1f24" stroke-width="2.5"/>
-    <path d="M18 34 Q32 28 46 34" fill="none" stroke="#d4f1fc" stroke-width="2"/>
+  hexLake: `<?xml version="1.0" encoding="UTF-8"?>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="-105 -105 210 210" width="210" height="210">
+    <polygon points="0,-100 86.6,-50 86.6,50 0,100 -86.6,50 -86.6,-50" fill="#d9c69e" stroke="#2c536e" stroke-width="4" stroke-linejoin="round"/>
+    <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="#9bc777"/>
+    <polygon points="-79.67,28 79.67,28 79.67,46 0,92 -79.67,46" fill="#82b060"/>
+    <path d="M-46,-2 C-52,-22 -24,-38 6,-34 C36,-30 56,-12 50,12 C44,34 22,50 -8,50 C-38,50 -56,30 -50,10 C-48,4 -44,4 -46,-2 Z" fill="#e6d2a2" stroke="#8a7a52" stroke-width="2"/>
+    <path d="M-38,-1 C-43,-17 -20,-30 5,-27 C29,-24 46,-9 41,10 C36,28 18,41 -7,41 C-31,41 -46,25 -41,9 C-39,4 -36,4 -38,-1 Z" fill="#3b8ec2" stroke="#1e4057" stroke-width="2"/>
+    <ellipse cx="-2" cy="4" rx="22" ry="13" fill="#68b6d9" opacity="0.55"/>
+    <path d="M-24,2 Q-8,-5 8,2 M-6,18 Q10,12 24,18" fill="none" stroke="#c7ecfa" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="-48" cy="-22" r="9" fill="#3a7332" stroke="#1e361a" stroke-width="2"/>
+    <circle cx="48" cy="34" r="10" fill="#2d5a27" stroke="#1e361a" stroke-width="2"/>
+    <text x="0" y="-56" text-anchor="middle" font-family="Georgia, serif" font-size="11" font-weight="bold" letter-spacing="1.5" fill="#1e4057">LAKE</text>
+    <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="none" stroke="{{COLOR}}" stroke-width="2.5" stroke-linejoin="round"/>
   </svg>`,
 
-  hexFarmland: `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64">
-    <rect x="10" y="14" width="44" height="36" fill="#d9a64a" stroke="#1b1f24" stroke-width="2.5"/>
-    <path d="M10 22 H54 M10 30 H54 M10 38 H54" stroke="#b8862f" stroke-width="2"/>
+    hexFarmland: `<?xml version="1.0" encoding="UTF-8"?>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="-105 -105 210 210" width="210" height="210">
+    <polygon points="0,-100 86.6,-50 86.6,50 0,100 -86.6,50 -86.6,-50" fill="#d9c69e" stroke="#6b5626" stroke-width="4" stroke-linejoin="round"/>
+    <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="#c7bf74"/>
+    <polygon points="-79.67,26 79.67,26 79.67,46 0,92 -79.67,46" fill="#b0a95f"/>
+    <polygon points="-58,-12 -8,-24 -4,8 -54,18" fill="#e6c45c" stroke="#7d6020" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M-49,-6 L-15,-14 M-47,2 L-13,-6 M-45,10 L-11,2" stroke="#b8902e" stroke-width="2.4" stroke-linecap="round"/>
+    <polygon points="6,-24 56,-12 52,18 2,8" fill="#a8c264" stroke="#53662b" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M16,-14 L13,4 M29,-11 L26,7 M42,-8 L39,10" stroke="#78943c" stroke-width="2.4" stroke-linecap="round"/>
+    <polygon points="-48,26 4,16 14,48 -36,56" fill="#d49e46" stroke="#75501c" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M-38,32 L-2,25 M-34,40 L2,33 M-30,48 L6,41" stroke="#9e6d22" stroke-width="2.4" stroke-linecap="round"/>
+    <g stroke="#2d1b14" stroke-width="2.2" stroke-linejoin="round">
+      <polygon points="-14,-4 14,-4 14,15 -14,15" fill="#a64f38"/>
+      <polygon points="-19,-4 0,-19 19,-4" fill="#7d3624"/>
+    </g>
+    <text x="0" y="-56" text-anchor="middle" font-family="Georgia, serif" font-size="11" font-weight="bold" letter-spacing="1.2" fill="#4f3b14">FARMLAND</text>
+    <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="none" stroke="{{COLOR}}" stroke-width="2.5" stroke-linejoin="round"/>
   </svg>`,
 
-  hexRuins: `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64">
-    <path d="M14 50 V20 H22 V28 H30 V18 H42 V28 H50 V50 Z" fill="#b7ae99" stroke="#1b1f24" stroke-width="2.5"/>
-    <path d="M26 50 V34 A6 6 0 0 1 38 34 V50 Z" fill="#2a2421" stroke="#1b1f24" stroke-width="2"/>
+    hexRuins: `<?xml version="1.0" encoding="UTF-8"?>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="-105 -105 210 210" width="210" height="210">
+    <polygon points="0,-100 86.6,-50 86.6,50 0,100 -86.6,50 -86.6,-50" fill="#d9c69e" stroke="#474a3e" stroke-width="4" stroke-linejoin="round"/>
+    <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="#9ca382"/>
+    <polygon points="-79.67,28 79.67,28 79.67,46 0,92 -79.67,46" fill="#7d8566"/>
+    <g stroke="#2b2822" stroke-width="2.2" stroke-linejoin="round">
+      <path d="M-44,28 V-24 H-28 V-10 H-10 V-24 H6 V28 H-8 V8 A11,11 0 0,0 -30,8 V28 Z" fill="#c7c2b3"/>
+      <polygon points="18,-12 33,-12 33,28 18,28" fill="#aba697"/>
+      <polygon points="15,-12 33,-21 36,-12" fill="#d9d4c7"/>
+      <polygon points="39,6 52,6 52,28 39,28" fill="#9c9789"/>
+      <polygon points="-56,32 -40,22 -30,34" fill="#aba697"/>
+    </g>
+    <circle cx="-38" cy="-24" r="7" fill="#3a7332" stroke="#1e361a" stroke-width="1.8"/>
+    <circle cx="4" cy="-19" r="6" fill="#2d5a27" stroke="#1e361a" stroke-width="1.8"/>
+    <text x="0" y="-56" text-anchor="middle" font-family="Georgia, serif" font-size="11" font-weight="bold" letter-spacing="1.5" fill="#2b2d24">RUINS</text>
+    <polygon points="0,-92 79.67,-46 79.67,46 0,92 -79.67,46 -79.67,-46" fill="none" stroke="{{COLOR}}" stroke-width="2.5" stroke-linejoin="round"/>
   </svg>`,
+
 };
 
 export function buildSvgDataUrl(template, colour) {
