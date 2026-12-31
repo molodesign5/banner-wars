@@ -1,6 +1,8 @@
 // Setup (pre-game) action handlers for PLACE_HEX and PLACE_INITIAL_UNIT.
 
 import { rulesFor } from '../packs/index.js';
+import { usesCustomMapFlow } from '../engine/flowCursor.js';
+import { shuffle } from '../rng.js';
 import { zero } from './helpers.js';
 
 function snakeAdvance(cursor, playerCount) {
@@ -25,7 +27,7 @@ export function handleSetup(st, a, R) {
   if (cursor?.stage !== 'setup') return 'Not in setup stage.';
   const step = stepDef(st, R);
   if (!step) return 'No setup step.';
-  if (a.seat !== cursor.activeSeat) return 'Not your turn.';
+  if (a.by !== cursor.activeSeat) return 'Not your turn.';
   if (!step.allowedActions.includes(a.type)) return 'Action not allowed in this step.';
 
   if (a.type === 'PLACE_HEX') {
@@ -89,9 +91,20 @@ export function handleSetup(st, a, R) {
         cursor.activeSeat = 0;
         cursor.actionsUsed = 0;
         st.phase = 'main';
-        st.cursor = cursor;
+        if (usesCustomMapFlow(R)) {
+          st.cursor = cursor;
+        } else {
+          st.cursor = null;
+        }
         const turnMod = rulesFor(st).rules.turn;
-        if (turnMod?.onGameStart) turnMod.onGameStart(st, rulesFor(st));
+        if (!usesCustomMapFlow(R)) {
+          st.order = shuffle(st.rng, st.players.map(p => p.id));
+          st.orderIdx = 0;
+          st.current = st.order[0];
+          turnMod.beginTurn(st, rulesFor(st));
+        } else if (turnMod?.onGameStart) {
+          turnMod.onGameStart(st, rulesFor(st));
+        }
       }
     }
     return null;
@@ -143,11 +156,18 @@ export function handleSetup(st, a, R) {
       cursor.activeSeat = 0;
       cursor.actionsUsed = 0;
       st.phase = 'main';
-      st.cursor = cursor;
-      const turnMod = rulesFor(st).rules.turn;
-      if (turnMod?.onGameStart) turnMod.onGameStart(st, rulesFor(st));
-      else {
-        st.current = 0;
+      if (usesCustomMapFlow(R)) {
+        st.cursor = cursor;
+        const turnMod = rulesFor(st).rules.turn;
+        if (turnMod?.onGameStart) turnMod.onGameStart(st, rulesFor(st));
+        else { st.current = 0; }
+      } else {
+        st.cursor = null;
+        const turnMod = rulesFor(st).rules.turn;
+        st.order = shuffle(st.rng, st.players.map(p => p.id));
+        st.orderIdx = 0;
+        st.current = st.order[0];
+        turnMod.beginTurn(st, rulesFor(st));
       }
     }
     return null;

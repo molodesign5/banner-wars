@@ -3,6 +3,7 @@
 import { rulesFor, hasTrait } from '../packs/index.js';
 import { applyPlaceTile } from '../tiles.js';
 import { checkEndGame } from '../packs/base/rules/turn.js';
+import { rollEvent } from '../events.js';
 import { handleSetup } from './setupHandlers.js';
 import { createCombatFlow } from '../combatFlow.js';
 import { canRunAction, recordAction, advanceCursor } from '../engine/flowCursor.js';
@@ -24,6 +25,7 @@ export function applyAction(state, action) {
     const err = handleSetup(st, action || {}, R);
     if (err) return { ok: false, error: err };
     if (R.flow?.endGame) checkEndGame(st, R);
+    refreshCursorAlive(st);
     st.actionCount++;
     return { ok: true, state: st };
   }
@@ -31,8 +33,9 @@ export function applyAction(state, action) {
     let flowResult;
     try { flowResult = applyFlowAction(st, action || {}); }
     catch (e) { return { ok: false, error: 'Internal flow error: ' + e.message }; }
-    if (flowResult) return flowResult;
+    if (flowResult) { refreshCursorAlive(st); return flowResult; }
     if (rulesFor(st).flow?.endGame) checkEndGame(st, rulesFor(st));
+    refreshCursorAlive(st);
     st.actionCount++;
     return { ok: true, state: st };
   }
@@ -41,6 +44,7 @@ export function applyAction(state, action) {
   if (err) return { ok: false, error: err };
   const R = rulesFor(st);
   if (R.flow?.endGame) checkEndGame(st, R);
+  refreshCursorAlive(st);
   st.actionCount++;
   return { ok: true, state: st };
 }
@@ -58,11 +62,15 @@ function applyFlowAction(st, a) {
 
   if (isEnd) {
     const submittedCursor = cursor;
+    const beforeRound = cursor.round;
+    const beforeSeat = cursor.activeSeat;
     const next = advanceCursor(cursor, R, { seatId: a.by });
     const completedBarrier = simultaneous && eligibleAllReady(cursor, a.by);
     st.cursor = next;
     if (completedBarrier) flushPendingOrders(st, R, submittedCursor, next);
+    syncFlowTurn(st, R, beforeSeat, beforeRound);
     syncCursorSeat(st);
+    refreshCursorAlive(st);
     return { ok: true, state: st };
   }
 
@@ -88,7 +96,10 @@ function applyFlowAction(st, a) {
   if (err) return { ok: false, error: err };
   st.cursor = recordAction(cursor, R, a, a.by);
   if (Number.isInteger(phase.actionBudget) && st.cursor.actionsUsed >= phase.actionBudget) {
+    const beforeRound = st.cursor.round;
+    const beforeSeat = st.cursor.activeSeat;
     st.cursor = advanceCursor(st.cursor, R, { seatId: a.by });
+    syncFlowTurn(st, R, beforeSeat, beforeRound);
     syncCursorSeat(st);
   }
   return { ok: true, state: st };
@@ -115,6 +126,35 @@ function flushPendingOrders(st, R, submittedCursor, nextCursor) {
     if (err) throw new Error(`Staged ${action.type} became invalid: ${err}`);
   }
   st.cursor = nextCursor;
+}
+
+function syncFlowTurn(st, R, beforeSeat, beforeRound) {
+  if (!st.cursor) return;
+  const roundChanged = st.cursor.round !== beforeRound;
+  const seatChanged = st.cursor.activeSeat !== beforeSeat;
+  if (roundChanged) {
+    st.round = st.cursor.round;
+    st.modifiers = { storm: false, discount: 0, incomeDelta: {} };
+    try { rollEvent(st, log); } catch (e) {}
+    if (st.round > (st.settings?.maxRounds || Infinity)) {
+      const { endByCap } = R.rules.turn;
+      if (typeof endByCap === 'function') endByCap(st);
+    }
+    // grant income to all alive players at round start
+    const prevCurrent = st.current;
+    for (const p of st.players) {
+      if (!p.alive) continue;
+      st.current = p.id;
+      try { R.rules.turn.beginTurn(st, R); } catch (e) {}
+    }
+    st.current = st.cursor.activeSeat;
+  }
+  st.current = st.cursor.activeSeat;
+}
+
+function refreshCursorAlive(st) {
+  if (!st.cursor?.alive) return;
+  for (const p of st.players) st.cursor.alive[p.id] = p.alive !== false;
 }
 
 function handle(st, a) {

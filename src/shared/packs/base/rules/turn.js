@@ -132,7 +132,7 @@ function newRound(st) {
   return true;
 }
 
-function endByCap(st) {
+export function endByCap(st) {
   const counts = st.players.map(p =>
     Object.values(st.territories).filter(t => t.owner === p.id).length);
   let best = 0;
@@ -336,7 +336,7 @@ export function computeScore(st, seat, R) {
   const owned = Object.values(st.territories).filter(t => t.owner === seat);
   for (const s of scoring) {
     if (s.metric === 'territories') score += owned.length * (s.weight || 1);
-    else if (s.metric === 'fortresses') score += owned.filter(t => t.terrain === 'fortress' || t.fortress).length * (s.weight || 1);
+    else if (s.metric === 'fortresses') score += owned.filter(t => t.fortress || t.terrain === 'fortress' || t.hex === 'fortress').length * (s.weight || 1);
     else if (s.metric === 'buildings') score += owned.reduce((a, t) => a + (t.buildings?.length || 0), 0) * (s.weight || 1);
     else if (s.metric === 'gold_per') score += Math.floor((st.players[seat]?.gold || 0) / (s.divisor || 1)) * (s.weight || 1);
   }
@@ -353,39 +353,57 @@ export function checkEndGame(st, R) {
   const scores = st.players.map((_, i) => computeScore(st, i, R));
   for (const cond of eg.conditions) {
     let match = false;
+    let winnerSeat = null;
+    const ratio = st.settings?.winPct ?? cond.ratio ?? 0.6;
     if (cond.type === 'territory_ratio') {
-      match = st.players.some((_, i) => Object.values(st.territories).filter(t => t.owner === i).length >= Math.ceil(totalTerr * (cond.ratio || 1)));
+      const need = Math.ceil(totalTerr * ratio);
+      const idx = st.players.findIndex((_, i) => Object.values(st.territories).filter(t => t.owner === i).length >= need);
+      if (idx >= 0) { match = true; winnerSeat = idx; }
     } else if (cond.type === 'last_standing') {
       if (st.phase !== 'setup') {
-        const owners = new Set(Object.values(st.territories).filter(t => t.owner != null && t.owner >= 0).map(t => t.owner));
-        // seats with >=1 territory
         const aliveSeats = st.players.map((_, i) => Object.values(st.territories).some(t => t.owner === i)).filter(Boolean).length;
-        match = aliveSeats === 1;
+        if (aliveSeats === 1) {
+          match = true;
+          winnerSeat = st.players.findIndex((_, i) => Object.values(st.territories).some(t => t.owner === i));
+        }
       }
     } else if (cond.type === 'max_rounds') {
-      match = (st.cursor?.round || st.round || 1) > (cond.rounds || 0);
+      const currentRound = st.cursor?.round || st.round || 1;
+      if (currentRound > (cond.rounds || 0)) {
+        match = true;
+        // winner by territory counts
+        const counts = st.players.map((_, i) => Object.values(st.territories).filter(t => t.owner === i).length);
+        let best = 0;
+        st.players.forEach((_, i) => { if (counts[i] > counts[best]) best = i; });
+        winnerSeat = best;
+      }
     } else if (cond.type === 'victory_points') {
-      if ((cond.target || 0) > 0) match = scores.some(s => s >= cond.target);
+      if ((cond.target || 0) > 0) {
+        const idx = scores.findIndex(s => s >= cond.target);
+        if (idx >= 0) { match = true; winnerSeat = idx; }
+      }
     } else if (cond.type === 'custom') {
       match = R.rules?.turn?.checkEndGame?.(st) === true;
     }
     if (match) {
-      // determine winner by standings
-      const tieBreakers = eg.tieBreakers || [];
-      const standings = st.players.map((_, i) => ({ seat: i, score: scores[i] }));
-      standings.sort((a, b) => {
-        for (const tb of tieBreakers) {
-          let va, vb;
-          if (tb === 'victory_points') { va = scores[a.seat]; vb = scores[b.seat]; }
-          else if (tb === 'territories') { va = Object.values(st.territories).filter(t=>t.owner===a.seat).length; vb = Object.values(st.territories).filter(t=>t.owner===b.seat).length; }
-          else if (tb === 'total_units') { va = Object.values(st.territories).filter(t=>t.owner===a.seat).reduce((x,t)=>x+Object.values(t.units||{}).reduce((y,z)=>y+z,0),0); vb = Object.values(st.territories).filter(t=>t.owner===b.seat).reduce((x,t)=>x+Object.values(t.units||{}).reduce((y,z)=>y+z,0),0); }
-          else if (tb === 'gold') { va = st.players[a.seat]?.gold || 0; vb = st.players[b.seat]?.gold || 0; }
-          else { va = 0; vb = 0; }
-          if (vb !== va) return vb - va;
-        }
-        return a.seat - b.seat;
-      });
-      st.winner = standings[0].seat;
+      if (winnerSeat === null) {
+        const tieBreakers = eg.tieBreakers || [];
+        const standings = st.players.map((_, i) => ({ seat: i, score: scores[i] }));
+        standings.sort((a, b) => {
+          for (const tb of tieBreakers) {
+            let va, vb;
+            if (tb === 'victory_points') { va = scores[a.seat]; vb = scores[b.seat]; }
+            else if (tb === 'territories') { va = Object.values(st.territories).filter(t=>t.owner===a.seat).length; vb = Object.values(st.territories).filter(t=>t.owner===b.seat).length; }
+            else if (tb === 'total_units') { va = Object.values(st.territories).filter(t=>t.owner===a.seat).reduce((x,t)=>x+Object.values(t.units||{}).reduce((y,z)=>y+z,0),0); vb = Object.values(st.territories).filter(t=>t.owner===b.seat).reduce((x,t)=>x+Object.values(t.units||{}).reduce((y,z)=>y+z,0),0); }
+            else if (tb === 'gold') { va = st.players[a.seat]?.gold || 0; vb = st.players[b.seat]?.gold || 0; }
+            else { va = 0; vb = 0; }
+            if (vb !== va) return vb - va;
+          }
+          return a.seat - b.seat;
+        });
+        winnerSeat = standings[0].seat;
+      }
+      st.winner = winnerSeat;
       st.phase = 'gameover';
       if (st.cursor) st.cursor.stage = 'gameover';
       st.outcome = { reason: cond.type };

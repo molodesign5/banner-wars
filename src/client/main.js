@@ -366,17 +366,17 @@ function onMapClick(id, slot = null, action = null) {
     const step = (rulesFor(st).flow?.setupSteps || [])[st.cursor.stepIndex];
     if (step?.id === 'build_map' && slot) {
       const terr = Object.keys(st.setupPool || {}).find(t => st.setupPool[t] > 0);
-      const r = doDispatch({ type: 'PLACE_HEX', seat: st.cursor.activeSeat, q: slot.q, r: slot.r, terrain: terr, rotation: ui.setupRotation });
+      const r = doDispatch({ type: 'PLACE_HEX', by: st.cursor.activeSeat, q: slot.q, r: slot.r, terrain: terr, rotation: ui.setupRotation });
       if (r.ok) { ui.setupRotation = 0; }
       return;
     }
     if (step?.id === 'place_units' && id) {
       const terr = st.territories[id];
-      const unownedExists = Object.values(st.territories).some(t => t.owner == null);
-      const legal = unownedExists ? (terr.owner == null) : (terr.owner === st.cursor.activeSeat);
+      const unownedExists = Object.values(st.territories).some(t => t.owner == null || t.owner < 0);
+      const legal = unownedExists ? (terr.owner == null || terr.owner < 0) : (terr.owner === st.cursor.activeSeat);
       if (!legal) return;
       const unitType = Object.keys(st.setupUnits?.[st.cursor.activeSeat] || {}).find(u => st.setupUnits[st.cursor.activeSeat][u] > 0);
-      const r = doDispatch({ type: 'PLACE_INITIAL_UNIT', seat: st.cursor.activeSeat, territoryId: id, unitType, count: 1 });
+      const r = doDispatch({ type: 'PLACE_INITIAL_UNIT', by: st.cursor.activeSeat, territoryId: id, unitType, count: 1 });
       return;
     }
     return;
