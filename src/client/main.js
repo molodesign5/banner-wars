@@ -288,6 +288,7 @@ function renderMap() {
 
 function onMapHover(id, ev, slot = null, action = null) {
   const tip = $('#tooltip');
+  if (session?.state?.cursor?.stage === 'setup') { tip.hidden = true; return; }
   const prevSlot = map.hoverSlot;
   const slotChanged =
     (prevSlot?.q ?? null) !== (slot?.q ?? null) ||
