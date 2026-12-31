@@ -196,3 +196,17 @@ export function checkEdgeMatch(territoriesById, q, r, edges, rot = 0) {
 
   return { ok: touching > 0 && conflicts.length === 0, touching, conflicts };
 }
+
+export function buildHexTerritoryFields(pack, key) {
+  const hexagones = pack?.hexagones || pack?.data?.hexagones || {};
+  const def = hexagones[key] ?? hexagones.plain ?? {};
+  return {
+    name: def.name,
+    terrain: def.terrain,
+    fortress: Boolean(def.fortress),
+    railway: Boolean(def.railway),
+    income: def.income,
+    sprite: def.sprite,
+    hexSprite: def.sprite,
+  };
+}

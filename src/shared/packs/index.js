@@ -204,3 +204,5 @@ export function packRef(id) {
  * @returns {boolean}
  */
 export const hasTrait = (rules, key, trait) => !!rules.units[key]?.traits?.includes(trait);
+
+export { buildHexTerritoryFields } from '../hex.js';

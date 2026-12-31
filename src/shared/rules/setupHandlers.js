@@ -1,6 +1,7 @@
 // Setup (pre-game) action handlers for PLACE_HEX and PLACE_INITIAL_UNIT.
 
 import { rulesFor } from '../packs/index.js';
+import { buildHexTerritoryFields } from '../hex.js';
 import { usesCustomMapFlow } from '../engine/flowCursor.js';
 import { zero } from './helpers.js';
 import { deriveHexAdjacency } from '../hex.js';
@@ -59,15 +60,16 @@ export function handleSetup(st, a, R) {
     }
 
     const def = (R.hexagones || R.data?.hexagones || {})[terrain] || {};
+    const fields = buildHexTerritoryFields(R, terrain);
     st.territories[id] = {
       owner: null, units: zero(R), locked: zero(R), q, r, rotation,
-      name: def.name ?? terrain,
-      terrain: def.terrain ?? terrain,
-      fortress: Boolean(def.fortress),
-      railway: Boolean(def.railway),
-      income: def.income ?? 1,
-      sprite: def.sprite,
-      hexSprite: def.sprite,
+      name: fields.name ?? terrain,
+      terrain: fields.terrain ?? terrain,
+      fortress: fields.fortress,
+      railway: fields.railway,
+      income: fields.income ?? 1,
+      sprite: fields.sprite,
+      hexSprite: fields.hexSprite,
     };
     st.setupPool[terrain] -= 1;
     st.adj = deriveHexAdjacency(st.territories);

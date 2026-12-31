@@ -31,7 +31,16 @@ sprites.preload();
 const tileMeta = (st, id) => {
   const t = st?.territories?.[id];
   if (t && (t.name || t.terrain || t.q != null)) {
-    return t.name ? t : { ...t, name: id };
+    const R = rulesFor(st);
+    const tb = R.tb?.[id] ?? {};
+    const hexDefs = R.hexagones || R.data?.hexagones || {};
+    const hexDef = hexDefs[t.fortress ? 'fortress' : t.railway ? 'railway' : t.terrain] ?? {};
+    const merged = { ...tb, ...t, id };
+    if (!merged.name) merged.name = tb.name ?? hexDef.name ?? id;
+    if (merged.income == null) merged.income = tb.income ?? hexDef.income ?? 1;
+    if (!merged.sprite) merged.sprite = tb.sprite ?? hexDef.sprite ?? 'hexTile';
+    if (!merged.hexSprite) merged.hexSprite = tb.hexSprite ?? hexDef.sprite ?? 'hexTile';
+    return merged;
   }
   return rulesFor(st).tb[id];
 };
