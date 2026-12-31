@@ -491,7 +491,9 @@ function renderTurn(st) {
     let tray = '<div id="setupTray">';
     for (const [k, v] of Object.entries(pool)) {
       const name = step?.id === 'build_map' ? (TERRAIN_LABELS[k] || k) : (rulesFor(st).units?.[k]?.name || k);
-      tray += `<button class="tray-item" data-tray="${esc(k)}" ${(v || 0) <= 0 || !canAct ? 'disabled' : ''}>${esc(name)} ${v || 0}</button>`;
+      const selected = ui.setupChoice === k;
+      const style = selected ? ' style="outline:2px solid var(--brass);font-weight:700;"' : '';
+      tray += `<button class="tray-item${selected ? ' active' : ''}" data-tray="${esc(k)}" ${(v || 0) <= 0 || !canAct ? 'disabled' : ''}${style}>${esc(name)} ${v || 0}</button>`;
     }
     if (step?.id === 'build_map') {
       tray += `<button id="rotateBtn" ${!canAct ? 'disabled' : ''}>Rotate ${ui.setupRotation * 60} deg</button>`;
