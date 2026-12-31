@@ -211,8 +211,11 @@ export function createHome({ onLocal, onOnlineGame, onRules, toast }) {
       if (session.started && session.state) {
         playing = true;
         off();
-        hide();
-        onOnlineGame(session, { seat: session.seat, isHost: false, leave: c.leave });
+        const packId = (typeof session.state.settings?.pack === 'string') ? session.state.settings.pack : (session.state.settings?.pack?.id || 'base');
+        withPackSpinner(packId, () => loadPack(packId)).then(() => {
+          hide();
+          onOnlineGame(session, { seat: session.seat, isHost: false, leave: c.leave });
+        }).catch(err => { toast(err?.message || String(err)); show('lobby'); });
       } else if (meta?.lobby) renderRoom(session.seats, false);
       else if (meta?.error || meta?.fault) { c.leave(); show('lobby'); toast(meta.error || meta.fault); }
     };

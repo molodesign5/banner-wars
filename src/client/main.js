@@ -396,7 +396,9 @@ function onMapClick(id, slot = null, action = null) {
     if (!canAct) return;
     const step = activeSetupStep(st, rulesFor(st).flow);
     if (step?.id === 'build_map' && slot) {
-      const terr = Object.keys(st.setupPool || {}).find(t => st.setupPool[t] > 0);
+      const pool = st.setupPool || {};
+      let terr = (ui.setupChoice && (pool[ui.setupChoice] || 0) > 0) ? ui.setupChoice : null;
+      if (!terr) terr = Object.keys(pool).find(t => (pool[t] || 0) > 0);
       const r = doDispatch({ type: 'PLACE_HEX', by: st.cursor.activeSeat, q: slot.q, r: slot.r, terrain: terr, rotation: ui.setupRotation });
       if (r.ok) { ui.setupRotation = 0; }
       return;
@@ -528,7 +530,7 @@ function renderTurn(st) {
     : [];
   const flowSection = rulesFor(st).data?.flow?.mapTurn;
   const ab = flowPhase && (flowPhase.actionBudget === 'all' || flowPhase.actionBudget == null) ? null : flowPhase?.actionBudget;
-  const localViewerSeat = online ? online.seat : (st.cursor?.stage === 'setup' ? null : (st.cursor?.section === 'mapTurn' && st.cursor?.phaseIndex === 0 ? 0 : st.current));
+  const localViewerSeat = online ? online.seat : (st.cursor?.stage === 'setup' ? null : humanSeat(st));
   const simReady = flowPhase?.cadence === 'simultaneous' && localViewerSeat != null && (st.cursor?.readySeats || []).includes(localViewerSeat);
   const actionButtons = (st.cursor?.stage === 'main') ? ['RECRUIT','BUILD','TRADE_BANK','MOVE','ATTACK'].map(type => {
     const info = describePhaseAction(flowSection, st.cursor, type);
@@ -644,7 +646,7 @@ function renderOverlays(st) {
 }
 
 function renderAll() {
-  const localViewerSeat = online ? online.seat : (session.state?.cursor?.stage === 'setup' ? null : (session.state?.cursor?.section === 'mapTurn' && session.state?.cursor?.phaseIndex === 0 ? 0 : session.state?.current));
+  const localViewerSeat = online ? online.seat : (session.state?.cursor?.stage === 'setup' ? null : humanSeat(session.state));
   const st = projectPending(session.state, localViewerSeat);
   ui.viewState = st;
   activePack = rulesFor(st);
@@ -831,7 +833,11 @@ $('#side').addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
   if (!b || !session) return;
   const st = session.state;
-  if (b.dataset.act === 'end') {
+  const act = b.dataset.act;
+  if (act === 'recruit' && !b.dataset.unit) { document.querySelector('#selBox')?.scrollIntoView?.({ block: 'nearest' }); return; }
+  if (act === 'build' && !b.dataset.building) { document.querySelector('#selBox')?.scrollIntoView?.({ block: 'nearest' }); return; }
+  if (act === 'move' || act === 'attack' || act === 'trade_bank') { return; }
+  if (act === 'end') {
     if (humanMain(st)) doDispatch({ type: st.cursor ? 'END_PHASE' : 'END_TURN', by: humanSeat(st) });
   } else if (b.dataset.act === 'recruit' && ui.selected && humanMain(st)) {
     doDispatch({ type: 'RECRUIT', by: st.current, territory: ui.selected, unit: b.dataset.unit, count: Number(b.dataset.n) });
