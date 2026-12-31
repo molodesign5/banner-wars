@@ -94,6 +94,7 @@ export function createBattle(o) {
   battle.cursor = createCursor(flowPack, { round: 1, current: 0, players: [{ id: 0 }, { id: 1 }] }, 'battleTurn');
   battle.battleFlow = battleFlow;
   battle.flowManaged = usesCustomBattleFlow(flowPack);
+  if (battleFlow?.phases?.some(p => p.actionBudget === 1 || p.actionBudget === '1')) battle.activatedStacks = [];
   return battle;
 }
 
@@ -292,7 +293,9 @@ export function hold(b, id) {
   if (b.result) return 'The battle is over.';
   const s = getStack(b, id);
   if (!s || s.hp <= 0 || s.side !== b.turn) return 'Invalid unit.';
+  if (Array.isArray(b.activatedStacks) && b.activatedStacks.includes(id)) return 'Stack already activated this round.';
   s.attacked = true; s.moved = true;
+  if (Array.isArray(b.activatedStacks)) b.activatedStacks.push(id);
   autoEnd(b);
   return null;
 }
@@ -350,7 +353,7 @@ export function perform(b, a) {
   switch (a.type) {
     case 'move': return move(b, a.stack, a.x, a.y);
     case 'attack': return attack(b, a.stack, a.target);
-    case 'hold': return hold(b, a.stack);
+    case 'hold': return hold(b, a.stackId ?? a.stack);
     case 'end': return endTurn(b);
     case 'retreat': return retreat(b);
     default: return 'Unknown battle action.';
@@ -373,6 +376,7 @@ function syncBattleFlow(b, beforeRound) {
       return;
     }
     for (const s of live(b)) { s.moved = false; s.attacked = false; s.moveDist = 0; }
+    if (Array.isArray(b.activatedStacks)) b.activatedStacks = [];
   }
 }
 
@@ -397,7 +401,7 @@ function performWithFlow(b, a) {
   switch (a.type) {
     case 'move': err = move(b, a.stack, a.x, a.y); break;
     case 'attack': err = attack(b, a.stack, a.target); break;
-    case 'hold': err = hold(b, a.stack); break;
+    case 'hold': err = hold(b, a.stackId ?? a.stack); break;
     case 'retreat': err = retreat(b); break;
     default: return 'Unknown battle action.';
   }
@@ -407,18 +411,34 @@ function performWithFlow(b, a) {
   const hasLegalMove = live(b).some(s => !s.moved && !s.attacked && reachable(b, s).size > 0);
   const stillUnmoved = live(b).some(s => !s.moved && !s.attacked);
   const canStillMove = stillUnmoved && hasLegalMove;
+  const legalLeft = (b, ph) => {
+    const allowed = ph.allowedActions || [];
+    const moveAllowed = allowed.includes('BATTLE_MOVE');
+    const attackAllowed = allowed.includes('BATTLE_ATTACK');
+    const holdAllowed = allowed.includes('BATTLE_HOLD');
+    for (const s of live(b, b.turn)) {
+      if (s.attacked) continue;
+      if (moveAllowed && !s.moved && reachable(b, s).size > 0) return true;
+      if (attackAllowed && targetsFrom(b, s, s.x, s.y).length > 0) return true;
+      if (holdAllowed) return true;
+    }
+    return false;
+  };
   if (Number.isInteger(phase.actionBudget) && b.cursor.actionsUsed >= phase.actionBudget) {
     if (movePhase && canStillMove) {
       const nextSeat = b.cursor.activeSeat === 0 ? 1 : 0;
       b.cursor = { ...b.cursor, activeSeat: nextSeat, seatOrderIndex: b.cursor.seats.indexOf(nextSeat), actedSeats: [], actionsUsed: 0 };
       b.turn = nextSeat === 0 ? 'A' : 'D';
+      if (Array.isArray(b.activatedStacks)) b.activatedStacks = b.activatedStacks; // keep
     } else {
       advanceBattleFlow(b);
     }
   } else {
     const mine = live(b, b.turn);
     if (mine.length && mine.every(s => s.attacked)) advanceBattleFlow(b, true);
+    else if (!legalLeft(b, phase)) advanceBattleFlow(b, true);
   }
+  if (!Number.isInteger(phase.actionBudget) && !legalLeft(b, phase)) advanceBattleFlow(b, true);
   return null;
 }
 
@@ -498,4 +518,17 @@ export function autoResolve(b) {
     if (err) { endTurn(b); }
   }
   if (!b.result) b.result = { outcome: 'timeout' };
+}
+
+
+export function battleMoveAllowed(b) {
+  if (!b?.flowManaged) return true;
+  const phase = b?.battleFlow?.phases?.[b?.cursor?.phaseIndex];
+  return !!(phase?.allowedActions || []).includes('BATTLE_MOVE');
+}
+
+export function movePhaseLabel(b) {
+  const phases = b?.battleFlow?.phases || [];
+  const p = phases.find(ph => (ph.allowedActions || []).includes('BATTLE_MOVE'));
+  return p?.label || p?.id || 'Positioning';
 }

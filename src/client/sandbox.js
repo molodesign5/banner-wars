@@ -173,7 +173,7 @@ function applyBattleAction(a) {
   switch (a.type) {
     case 'BATTLE_MOVE': err = B.perform(b, { type: 'move', stack: a.stack, x: a.x, y: a.y }); break;
     case 'BATTLE_ATTACK': err = B.perform(b, { type: 'attack', stack: a.stack, target: a.target }); break;
-    case 'BATTLE_HOLD': err = B.perform(b, { type: 'hold', stack: a.stack }); break;
+    case 'BATTLE_HOLD': err = B.perform(b, { type: 'hold', stack: a.stackId ?? a.stack }); break;
     case 'BATTLE_END_TURN': err = B.perform(b, { type: 'end' }); break;
     case 'BATTLE_RETREAT': err = B.perform(b, { type: 'retreat' }); break;
     case 'BATTLE_AUTO': B.autoResolve(b); break;
