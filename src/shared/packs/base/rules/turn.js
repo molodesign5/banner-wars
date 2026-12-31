@@ -276,6 +276,7 @@ export function onGameStart(st, R) {
  * @returns {number | null}
  */
 export function controllerOf(st, R) {
+  if (st.cursor?.stage === 'setup') return st.cursor.activeSeat;
   if (st.cursor?.section === 'mapTurn' && st.phase === 'main') {
     const phase = R?.flow?.mapTurn?.phases?.[st.cursor.phaseIndex];
     if (phase?.cadence === 'simultaneous') {
