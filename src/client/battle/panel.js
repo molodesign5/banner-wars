@@ -82,8 +82,10 @@ export function renderBattlePanel(root, b, vm, selId, units, preview = null) {
 
   const turnName = b.turn === 'A' ? b.names.A : b.names.D;
   const flowPhase = b.cursor && b.battleFlow?.phases?.[b.cursor.phaseIndex];
+  const isStrike = flowPhase && ((flowPhase.id === 'battle_strike') || ((flowPhase.allowedActions || []).includes('BATTLE_ATTACK') && !(flowPhase.allowedActions || []).includes('BATTLE_MOVE')));
+  const remainingStacks = isStrike ? (b.stacks || []).filter(s => s.hp > 0 && !(b.activatedStacks || []).includes(s.id)).length : null;
   const flowBudget = flowPhase
-    ? (flowPhase.actionBudget === 'all' || flowPhase.actionBudget == null ? 'Unlimited' : `${Math.max(0, flowPhase.actionBudget - b.cursor.actionsUsed)} / ${flowPhase.actionBudget}`)
+    ? (isStrike ? `${remainingStacks} stacks left` : (flowPhase.actionBudget === 'all' || flowPhase.actionBudget == null ? 'Unlimited' : `${Math.max(0, flowPhase.actionBudget - b.cursor.actionsUsed)} / ${flowPhase.actionBudget}`))
     : null;
   const extras = [b.terrain, b.fortress ? 'fortress' : ''].filter(Boolean).join(', ');
   root.querySelector('#bInfo').innerHTML =
@@ -91,7 +93,7 @@ export function renderBattlePanel(root, b, vm, selId, units, preview = null) {
      ${battleLevelChips(b)}
      <div>Round <b>${Math.min(b.round, b.maxRounds)}</b> of ${b.maxRounds}</div>
      <div class="turnline"><span class="dot" style="background:${color(b.turn)}"></span><b>${esc(turnName)}</b>\u2019s turn${vm.human || vm.waiting ? '' : ' (computer)'}</div>
-     ${flowPhase ? `<div class="turnline"><b>${esc(flowPhase.label || flowPhase.id)}</b> • ${esc(flowBudget)} actions</div>` : ''}
+     ${flowPhase ? `<div class="turnline"><b>${esc(flowPhase.label || flowPhase.id)}</b> • ${isStrike ? '1 strike / turn' : esc(flowBudget) + ' actions'} • ${esc(flowBudget)}</div>` : ''}
      ${previewSummaryHtml(preview)}`;
 
   const card = s => {

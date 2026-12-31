@@ -382,10 +382,31 @@ function syncBattleFlow(b, beforeRound) {
 
 function advanceBattleFlow(b, force = false) {
   const beforeRound = b.cursor.round;
+  const beforePhase = b.cursor.phaseIndex;
   b.cursor = advanceCursor(b.cursor, flowPack(b), { seatId: b.turn === 'A' ? 0 : 1, force });
+  if (b.cursor.phaseIndex !== beforePhase && Array.isArray(b.activatedStacks)) b.activatedStacks = [];
   syncBattleFlow(b, beforeRound);
 }
 
+
+export function eligibleStrikeStacks(b, seat, phase) {
+  const side = seat === 0 ? 'A' : 'D';
+  const allowed = phase?.allowedActions || [];
+  const attackAllowed = allowed.includes('BATTLE_ATTACK');
+  const abilityAllowed = allowed.includes('BATTLE_ABILITY');
+  const holdAllowed = allowed.includes('BATTLE_HOLD');
+  const out = [];
+  for (const s of live(b, side)) {
+    if (s.hp <= 0 || s.attacked) continue;
+    if (Array.isArray(b.activatedStacks) && b.activatedStacks.includes(s.id)) continue;
+    let legal = false;
+    if (holdAllowed) legal = true;
+    if (attackAllowed && targetsFrom(b, s, s.x, s.y).length > 0) legal = true;
+    if (abilityAllowed) legal = true;
+    if (legal) out.push(s);
+  }
+  return out;
+}
 function performWithFlow(b, a) {
   if (b.result) return 'The battle is over.';
   const names = { move: 'BATTLE_MOVE', attack: 'BATTLE_ATTACK', hold: 'BATTLE_HOLD', end: 'BATTLE_PASS', retreat: 'BATTLE_RETREAT' };
@@ -407,6 +428,12 @@ function performWithFlow(b, a) {
   }
   if (err || b.result) return err;
   b.cursor = recordAction(b.cursor, pack, { type: actionType }, b.cursor.activeSeat);
+  const strikePhase = (phase.id === 'battle_strike') || ((phase.allowedActions || []).includes('BATTLE_ATTACK') && !(phase.allowedActions || []).includes('BATTLE_MOVE'));
+  // track activated stacks for strike phase
+  if (strikePhase && (a.type === 'attack' || a.type === 'hold')) {
+    const sid = a.type === 'hold' ? (a.stackId ?? a.stack) : a.stack;
+    if (Array.isArray(b.activatedStacks) && !b.activatedStacks.includes(sid)) b.activatedStacks.push(sid);
+  }
   const movePhase = phase.allowedActions.includes('BATTLE_MOVE') && !phase.allowedActions.includes('BATTLE_ATTACK');
   const hasLegalMove = live(b).some(s => !s.moved && !s.attacked && reachable(b, s).size > 0);
   const stillUnmoved = live(b).some(s => !s.moved && !s.attacked);
@@ -437,6 +464,23 @@ function performWithFlow(b, a) {
     const mine = live(b, b.turn);
     if (mine.length && mine.every(s => s.attacked)) advanceBattleFlow(b, true);
     else if (!legalLeft(b, phase)) advanceBattleFlow(b, true);
+  }
+  if (strikePhase) {
+    const curSeat = b.cursor.activeSeat;
+    const oppSeat = curSeat === 0 ? 1 : 0;
+    const eligOpp = eligibleStrikeStacks(b, oppSeat, phase).length > 0;
+    const eligCur = eligibleStrikeStacks(b, curSeat, phase).length > 0;
+    if (eligOpp) {
+      b.cursor = { ...b.cursor, activeSeat: oppSeat, seatOrderIndex: b.cursor.seats.indexOf(oppSeat), actionsUsed: 0 };
+      b.turn = oppSeat === 0 ? 'A' : 'D';
+    } else if (eligCur) {
+      b.cursor = { ...b.cursor, actionsUsed: 0 };
+    } else {
+      if (Array.isArray(b.activatedStacks)) b.activatedStacks = [];
+      advanceBattleFlow(b, true);
+    }
+    if (b.result) return null;
+    return null;
   }
   if (!Number.isInteger(phase.actionBudget) && !legalLeft(b, phase)) advanceBattleFlow(b, true);
   return null;
