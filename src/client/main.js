@@ -332,7 +332,7 @@ function renderMap() {
   const st = ui.viewState || session.state;
   const setup = st.cursor?.stage === 'setup';
   if (setup) {
-    const canAct = online?.seat == null || online.seat === st.cursor.activeSeat;
+    const canAct = isMine(st, st.cursor.activeSeat);
     map.placingTile = false;
     map.hoverSlot = null;
     map.pendingSlot = null;
@@ -392,7 +392,7 @@ function onMapHover(id, ev, slot = null, action = null) {
 function onMapClick(id, slot = null, action = null) {
   const st = session && session.state;
   if (st?.cursor?.stage === 'setup') {
-    const canAct = online?.seat == null || online.seat === st.cursor.activeSeat;
+    const canAct = isMine(st, st.cursor.activeSeat);
     if (!canAct) return;
     const step = activeSetupStep(st, rulesFor(st).flow);
     if (step?.id === 'build_map' && slot) {
@@ -485,7 +485,7 @@ function renderTurn(st) {
     if (ui.setupChoice === null || !(ui.setupChoice in pool) || (pool[ui.setupChoice] || 0) <= 0) {
       ui.setupChoice = keys.find(k => (pool[k] || 0) > 0) || keys[0];
     }
-    const canAct = online?.seat == null || online.seat === st.cursor.activeSeat;
+    const canAct = isMine(st, st.cursor.activeSeat);
     let tray = '<div id="setupTray">';
     for (const [k, v] of Object.entries(pool)) {
       const name = step?.id === 'build_map' ? (TERRAIN_LABELS[k] || k) : (rulesFor(st).units?.[k]?.name || k);

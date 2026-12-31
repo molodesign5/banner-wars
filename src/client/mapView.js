@@ -153,8 +153,26 @@ export class MapView {
 
   fitToMap(st = this.lastState) {
     if (st) this.syncHexes(st);
+    const canvasRect = this.canvas.getBoundingClientRect();
+    const wrap = this.canvas.parentElement;
+    const wrapRect = wrap?.getBoundingClientRect?.();
+    const viewWidth = wrapRect && canvasRect.width > 0
+      ? Math.min(this.canvas.width, wrap.clientWidth * this.canvas.width / canvasRect.width)
+      : this.canvas.width;
+    const viewHeight = wrapRect && canvasRect.height > 0
+      ? Math.min(this.canvas.height, wrap.clientHeight * this.canvas.height / canvasRect.height)
+      : this.canvas.height;
+    const centerX = wrapRect && canvasRect.width > 0
+      ? (wrapRect.left + wrap.clientWidth / 2 - canvasRect.left) * this.canvas.width / canvasRect.width
+      : this.canvas.width / 2;
+    const centerY = wrapRect && canvasRect.height > 0
+      ? (wrapRect.top + wrap.clientHeight / 2 - canvasRect.top) * this.canvas.height / canvasRect.height
+      : this.canvas.height / 2;
     if (!this.hexes.length) {
-      this.camera.reset();
+      this.camera.state.zoom = 1;
+      this.camera.state.x = centerX - this.mapWidth / 2;
+      this.camera.state.y = centerY - this.mapHeight / 2;
+      if (this.lastState && this.lastUi) this.render(this.lastState, this.lastUi);
       return;
     }
     const pad = HEX_R * 1.18;
@@ -167,12 +185,12 @@ export class MapView {
     }
     const w = Math.max(1, maxX - minX);
     const h = Math.max(1, maxY - minY);
-    const zoom = Math.min(this.canvas.width / w, this.canvas.height / h);
+    const zoom = Math.min(viewWidth / w, viewHeight / h);
     const cx = (minX + maxX) / 2;
     const cy = (minY + maxY) / 2;
     this.camera.state.zoom = Math.min(2.5, Math.max(0.1, zoom));
-    this.camera.state.x = this.canvas.width / 2 - cx * this.camera.state.zoom;
-    this.camera.state.y = this.canvas.height / 2 - cy * this.camera.state.zoom;
+    this.camera.state.x = centerX - cx * this.camera.state.zoom;
+    this.camera.state.y = centerY - cy * this.camera.state.zoom;
     if (this.lastState && this.lastUi) this.render(this.lastState, this.lastUi);
   }
 
