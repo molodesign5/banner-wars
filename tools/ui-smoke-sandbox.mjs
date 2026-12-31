@@ -36,7 +36,7 @@ $('#battleForm').dispatchEvent(new window.Event('submit', { cancelable: true, bu
 ok(!$('#bAuto').disabled && !$('#bRetreat').disabled, 'a human-controlled side gets the battle controls');
 click($('#bCanvas')); // clicking the board must not throw
 click($('#bAuto'));
-ok(await until(() => $('#battleOverlay').hidden, 'human battle auto-resolved'), 'the human can auto-resolve from the battle view');
+ok(await until(() => /Battle result/.test($('#battleOut').textContent), 'human battle auto-resolved'), 'the human can auto-resolve from the battle view');
 click($('#b-swap'));
 ok($('#a-i').value === '8', 'swap sides keeps the form valid');
 // load invalid JSON
