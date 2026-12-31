@@ -1,5 +1,8 @@
 // Battle rules for the base pack: damage modifiers, abilities, and battle AI hooks.
 
+import * as B from '../../../battle.js';
+import { rulesFor } from '../../index.js';
+
 /**
  * @typedef {{
  *   id: string,
@@ -85,6 +88,41 @@ export const damageModifiers = [
 
 /** @type {Record<string, any>} */
 export const abilities = {};
+
+/**
+ * Pure read-only preview of an attack between two stacks.
+ * Does not mutate b or touch b.rng.
+ * @param {any} b
+ * @param {string} attackerStackId
+ * @param {string} defenderStackId
+ */
+export function previewBattleAttack(b, attackerStackId, defenderStackId) {
+  const att = B.getStack(b, attackerStackId);
+  const def = B.getStack(b, defenderStackId);
+  if (!att || !def || att.hp <= 0 || def.hp <= 0) {
+    return { minDamage: 0, maxDamage: 0, modifiers: [], willCounter: false, counterMin: 0, counterMax: 0 };
+  }
+  const rules = rulesFor(b);
+  const spread = rules?.combat?.modifiers?.damageVariance ?? 0;
+  const ex = B.explainDamage(b, att, att.x, att.y, def, false);
+  const total = ex.total;
+  const minDamage = Math.round(total * (1 - spread / 2) * 10) / 10;
+  const maxDamage = Math.round(total * (1 + spread / 2) * 10) / 10;
+  const modifiers = (ex.factors || []).map(f => f.label || f.id || f.short);
+  const dist = B.hexDist(def.x, def.y, att.x, att.y);
+  const range = rules?.units?.[def.type]?.range ?? 0;
+  const canRetaliate = dist <= range;
+  const survives = def.hp > minDamage;
+  const willCounter = canRetaliate && survives;
+  let counterMin = 0, counterMax = 0;
+  if (willCounter) {
+    const cex = B.explainDamage(b, def, def.x, def.y, att, true);
+    const ctotal = cex.total;
+    counterMin = Math.round(ctotal * (1 - spread / 2) * 10) / 10;
+    counterMax = Math.round(ctotal * (1 + spread / 2) * 10) / 10;
+  }
+  return { minDamage, maxDamage, modifiers, willCounter, counterMin, counterMax };
+}
 
 /**
  * @param {any} battle

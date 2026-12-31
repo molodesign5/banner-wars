@@ -33,6 +33,8 @@ export class BattleView {
     this.hover = null;
     this.queued = null;
     this.b = null;
+    this.hoverPreview = null;
+    this.mouse = { x: 0, y: 0 };
     this.vm = null;
     this.sprites = sprites;
     this.animator = new BattleAnimator(now => this.draw(now));
@@ -91,6 +93,8 @@ export class BattleView {
     this.infoStack = null;
     this.terrainInfo = null;
     this.pendingAction = null;
+    this.hoverPreview = null;
+    this.hoverPreviewEnemy = null;
     this.draw();
     this.panel();
     this.flushQueuedAttack(b);
@@ -107,6 +111,8 @@ export class BattleView {
     this.infoStack = null;
     this.terrainInfo = null;
     this.pendingAction = null;
+    this.hoverPreview = null;
+    this.hoverPreviewEnemy = null;
     this.root.hidden = true;
     this.sel = null;
     this.infoStack = null;
@@ -186,8 +192,54 @@ export class BattleView {
       units: rulesFor(this.b).units,
       infoCard: this.infoCardData(),
     });
+    this.drawHoverPreview(this.ctx);
     this.ctx.restore();
     this.animator.draw(this.ctx, now);
+  }
+
+  drawHoverPreview(ctx) {
+    const d = this.hoverPreview;
+    if (!d || !this.b) return;
+    const allowed = (this.b.flowManaged ? (this.b.battleFlow?.phases?.[this.b.cursor?.phaseIndex]?.allowedActions || []) : ['BATTLE_ATTACK']);
+    const attackAllowed = allowed.includes('BATTLE_ATTACK');
+    const mx = this.mouse?.x ?? 0;
+    const my = this.mouse?.y ?? 0;
+    ctx.save();
+    ctx.font = '600 11px system-ui, sans-serif';
+    const lines = [];
+    const dmg = d.minDamage === d.maxDamage ? `${d.minDamage}` : `${d.minDamage}–${d.maxDamage}`;
+    lines.push({ text: `Damage: ${dmg}`, bold: true, color: '#ffe39a' });
+    if (d.modifiers?.length) lines.push({ text: d.modifiers.join(', '), bold: false, color: '#9fd0ff' });
+    if (d.willCounter) {
+      const cd = d.counterMin === d.counterMax ? `${d.counterMin}` : `${d.counterMin}–${d.counterMax}`;
+      lines.push({ text: `Counter: ${cd}`, bold: false, color: '#ffb780' });
+    } else {
+      lines.push({ text: 'No counter', bold: false, color: '#aaa' });
+    }
+    if (!attackAllowed) lines.unshift({ text: 'Preview (Engagement)', bold: false, color: '#aaa' });
+    let maxW = 0;
+    for (const l of lines) maxW = Math.max(maxW, ctx.measureText(l.text).width || l.text.length * 6);
+    const pad = 8, lh = 14;
+    const bw = maxW + pad * 2;
+    const bh = lines.length * lh + pad * 2;
+    let bx = mx + 12, by = my + 12;
+    if (bx + bw > this.canvas.width) bx = this.canvas.width - bw - 4;
+    if (by + bh > this.canvas.height) by = this.canvas.height - bh - 4;
+    if (bx < 4) bx = 4; if (by < 4) by = 4;
+    ctx.fillStyle = 'rgba(14,18,24,0.92)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.lineWidth = 1;
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.strokeRect(bx, by, bw, bh);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    lines.forEach((l, i) => {
+      ctx.font = `${l.bold ? '800' : '600'} 11px system-ui, sans-serif`;
+      ctx.fillStyle = l.color;
+      ctx.fillText(l.text, bx + pad, by + pad + lh * (i + 0.5));
+    });
+    if (!attackAllowed) ctx.globalAlpha = 0.6;
+    ctx.restore();
   }
 
   panel() {
@@ -281,13 +333,26 @@ export class BattleView {
 
   onMove(ev) {
     if (!this.b) return;
+    const rect = this.canvas.getBoundingClientRect();
+    this.mouse = { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
     const { x, y } = this.tileFromEvent(ev);
     const inside = x >= 0 && y >= 0 && x < this.b.w && y < this.b.h;
     const next = inside ? { x, y } : null;
-    if (this.hover?.x === next?.x && this.hover?.y === next?.y) return;
+    if (this.hover?.x === next?.x && this.hover?.y === next?.y) {
+      // update preview data even if same tile
+    }
     this.hover = next;
-    // Hover popup: describe the hovered tile even while a unit is selected,
-    // so moving troops never hides the information about the target tile.
+    this.hoverPreview = null;
+    const sel = this.sel ? B.getStack(this.b, this.sel) : null;
+    const here = inside ? B.stackAt(this.b, x, y) : null;
+    if (sel && here && here.side !== sel.side && sel.side === this.b.turn && !sel.attacked) {
+      const R = rulesFor(this.b);
+      const fn = R?.rules?.battle?.previewBattleAttack;
+      if (fn) this.hoverPreview = fn(this.b, sel.id, here.id);
+      this.hoverPreviewEnemy = here.id;
+    } else {
+      this.hoverPreviewEnemy = null;
+    }
     this.canvas.title = '';
     this.draw();
     this.panel();
@@ -386,7 +451,12 @@ export class BattleView {
     if (!sel) return;
 
     // Project (do not execute) a move or attack on first click.
+    const allowed = (b.flowManaged ? (b.battleFlow?.phases?.[b.cursor?.phaseIndex]?.allowedActions || []) : ['BATTLE_MOVE', 'BATTLE_ATTACK']);
     if (here && here.side !== b.turn) {
+      if (!allowed.includes('BATTLE_ATTACK')) {
+        this.canvas.title = `Attack unavailable in ${b.battleFlow?.phases?.[b.cursor?.phaseIndex]?.label || 'this phase'}`;
+        return;
+      }
       const range = rulesFor(b).units[sel.type].range;
       const spot = B.hexDist(sel.x, sel.y, here.x, here.y) <= range ? [sel.x, sel.y] : findBestAttackSpot(b, sel, here, range);
       if (spot) {
@@ -397,6 +467,10 @@ export class BattleView {
       }
     }
     if (!here && B.reachable(b, sel).has(`${x},${y}`)) {
+      if (!allowed.includes('BATTLE_MOVE')) {
+        this.canvas.title = `Move unavailable in ${b.battleFlow?.phases?.[b.cursor?.phaseIndex]?.label || 'this phase'}`;
+        return;
+      }
       this.pendingAction = { type: 'move', stack: sel.id, x, y };
       this.draw();
       this.panel();

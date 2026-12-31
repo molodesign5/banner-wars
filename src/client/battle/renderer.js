@@ -38,6 +38,9 @@ export function drawBattleBoard(ctx, b, { selId, hover, hex, tileBadges, preview
 
   for (const s of b.stacks) {
     if (s.hp <= 0) continue;
+    let status = 'ready';
+    if (Array.isArray(b.activatedStacks) && b.activatedStacks.includes(s.id)) status = 'spent';
+    else if (s.id === selId) status = 'selected';
     drawStack(ctx, s, m, {
       selected: s.id === selId,
       hitNow: canNow.has(s.id),
@@ -46,6 +49,7 @@ export function drawBattleBoard(ctx, b, { selId, hover, hex, tileBadges, preview
       colour: vm.colors[s.side],
       sprites,
       units,
+      status,
     });
   }
 
@@ -213,12 +217,27 @@ function drawReadyHighlights(ctx, b, m) {
 function drawSelectionOverlays(ctx, b, m, sel, units) {
   const canNow = new Set();
   const canMove = new Set();
+  const moveAllowed = B.battleMoveAllowed ? B.battleMoveAllowed(b) : true;
 
   for (const k of B.reachable(b, sel).keys()) {
     const [x, y] = k.split(',').map(Number);
     traceHex(ctx, x, y, m, 2);
-    ctx.fillStyle = 'rgba(80,170,255,0.38)';
-    ctx.fill();
+    if (moveAllowed) {
+      ctx.fillStyle = 'rgba(80,170,255,0.38)';
+      ctx.fill();
+    } else {
+      ctx.save();
+      ctx.globalAlpha = 0.25;
+      ctx.fillStyle = 'rgba(100,116,139,0.6)';
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = 'rgba(148,163,184,0.8)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
     if (!sel.attacked) {
       for (const t of B.targetsFrom(b, sel, x, y)) canMove.add(t.id);
     }
@@ -245,14 +264,15 @@ function drawSelectionOverlays(ctx, b, m, sel, units) {
   return { canNow, canMove };
 }
 
-function drawStack(ctx, s, m, { selected, hitNow, hitMove, active, colour, sprites, units }) {
+function drawStack(ctx, s, m, { selected, hitNow, hitMove, active, colour, sprites, units, status = 'ready' }) {
   const { px: cx, py } = hexCenter(s.x, s.y, m);
   const scale = Math.min(1, m.R / 44);
   const cy = py - 5 * scale;
   const radius = Math.round(27 * scale);
 
   ctx.save();
-  ctx.globalAlpha = active && s.attacked ? 0.55 : 1;
+  if (status === 'spent') ctx.globalAlpha = 0.65;
+  else ctx.globalAlpha = active && s.attacked ? 0.55 : 1;
 
   if (hitNow || hitMove) {
     ctx.lineWidth = hitNow ? 4.5 : 3;
@@ -309,6 +329,35 @@ function drawStack(ctx, s, m, { selected, hitNow, hitMove, active, colour, sprit
   const frac = Math.max(0, Math.min(1, s.hp / max));
   ctx.fillStyle = frac > 0.5 ? '#58c27d' : frac > 0.25 ? '#e5b43c' : '#dc5a4b';
   ctx.fillRect(cx - w / 2, barY, w * frac, h);
+
+  // Stack status badge
+  if (status === 'ready') {
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius + 3 * scale, 0, Math.PI * 2);
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  } else if (status === 'selected') {
+    for (const off of [2, 6]) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius + off * scale, 0, Math.PI * 2);
+      ctx.strokeStyle = '#f6cf63';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+  } else if (status === 'spent') {
+    const pillX = cx + radius - 6 * scale;
+    const pillY = cy - radius + 6 * scale;
+    ctx.fillStyle = 'rgba(14,18,24,0.9)';
+    ctx.beginPath();
+    ctx.arc(pillX, pillY, 7 * scale, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#9fd0ff';
+    ctx.font = `700 ${Math.round(10 * scale)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('✓', pillX, pillY + 0.5);
+  }
 
   ctx.restore();
 }
