@@ -104,8 +104,12 @@ const humanMain = st => {
   if (st.cursor?.section === 'mapTurn') {
     const phase = rulesFor(st).flow.mapTurn.phases[st.cursor.phaseIndex];
     if (phase?.cadence === 'simultaneous') {
-      const mySeat = online?.seat ?? st.current;
-      return !st.cursor.readySeats?.includes(mySeat) && isMine(st, mySeat);
+      let mySeat = online?.seat;
+      if (mySeat == null) {
+        const seats = (st.cursor.seats || []).filter(id => !st.cursor.readySeats?.includes(id));
+        mySeat = seats.find(id => !isAi(st, id)) ?? seats[0];
+      }
+      return mySeat != null && !st.cursor.readySeats?.includes(mySeat) && isMine(st, mySeat);
     }
   }
   return isMine(st, st.current);
