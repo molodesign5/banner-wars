@@ -1,5 +1,5 @@
 export function createCamera(canvas, onChange, {
-  minZoom = 0.45,
+  minZoom = 0.1,
   maxZoom = 2.5,
   zoomStep = 1.12,
   dragThreshold = 5,

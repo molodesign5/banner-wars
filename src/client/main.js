@@ -160,6 +160,11 @@ const battleView = new BattleView($('#battleOverlay'), { dispatch: doDispatch },
 $('#zoomIn').addEventListener('click', () => map.camera.zoomIn());
 $('#zoomOut').addEventListener('click', () => map.camera.zoomOut());
 $('#zoomReset').addEventListener('click', () => map.fitToMap());
+const refitMapForFullscreen = () => {
+  if (document.fullscreenElement || document.webkitFullscreenElement) map.fitToMap(session?.state);
+};
+document.addEventListener('fullscreenchange', refitMapForFullscreen);
+document.addEventListener('webkitfullscreenchange', refitMapForFullscreen);
 $('#mapFullscreen').addEventListener('click', () => $('#btnFullscreen')?.click());
 $('#rotateTile').addEventListener('click', () => {
   if (!map.pendingSlot || !map.placingTile) return;
@@ -191,7 +196,7 @@ const setSideExpanded = expanded => {
   side.classList.remove('dragging');
   side.style.transform = '';
   $('#sideToggle').setAttribute('aria-expanded', String(expanded));
-  $('#sideToggle').textContent = expanded ? 'Hide game details' : 'Game details';
+  $('#sideToggle').textContent = 'Game details';
 };
 
 $('#sideToggle').addEventListener('click', () => {
@@ -199,18 +204,16 @@ $('#sideToggle').addEventListener('click', () => {
 });
 $('#sideClose').addEventListener('click', () => setSideExpanded(false));
 
-// Close mobile game details drawer when clicking on the map.
-$('#map').addEventListener('pointerdown', () => {
-  if ($('#side').classList.contains('expanded')) setSideExpanded(false);
-});
-
-// Allow sliding the mobile drawer open (up) and closed (down) from its header.
+// Allow sliding the mobile details panel vertically in portrait and
+// horizontally in landscape.
 (() => {
   const side = $('#side');
   const header = side.querySelector('.side-header');
   if (!header) return;
   let startY = null;
+  let startX = null;
   let deltaY = 0;
+  let deltaX = 0;
   let didDrag = false;
   let startExpanded = false;
   let activePointerId = null;
@@ -218,7 +221,9 @@ $('#map').addEventListener('pointerdown', () => {
   header.addEventListener('pointerdown', e => {
     if (e.target.closest('#sideClose')) return;
     startY = e.clientY;
+    startX = e.clientX;
     deltaY = 0;
+    deltaX = 0;
     didDrag = false;
     startExpanded = side.classList.contains('expanded');
     activePointerId = e.pointerId;
@@ -227,13 +232,20 @@ $('#map').addEventListener('pointerdown', () => {
   header.addEventListener('pointermove', e => {
     if (startY === null || e.pointerId !== activePointerId) return;
     deltaY = e.clientY - startY;
-    if (!didDrag && Math.abs(deltaY) > 8) {
+    deltaX = e.clientX - startX;
+    const horizontal = window.matchMedia('(orientation: landscape) and (max-width: 980px)').matches;
+    const delta = horizontal ? deltaX : deltaY;
+    if (!didDrag && Math.abs(delta) > 8) {
       didDrag = true;
       side.classList.add('dragging');
       header.setPointerCapture?.(e.pointerId);
     }
     if (!didDrag) return;
-    if (startExpanded) {
+    if (horizontal && startExpanded) {
+      side.style.transform = `translateX(${Math.max(0, deltaX)}px)`;
+    } else if (horizontal) {
+      side.style.transform = `translateX(${Math.min(0, deltaX)}px)`;
+    } else if (startExpanded) {
       side.style.transform = `translateY(${Math.max(0, deltaY)}px)`;
     } else {
       side.style.transform = `translateY(${Math.min(0, deltaY)}px)`;
@@ -243,16 +255,22 @@ $('#map').addEventListener('pointerdown', () => {
   const finishDrag = e => {
     if (startY === null || (e && e.pointerId !== activePointerId)) return;
     const moved = deltaY;
+    const movedX = deltaX;
     const wasDrag = didDrag;
     const wasExpanded = startExpanded;
     startY = null;
+    startX = null;
     deltaY = 0;
+    deltaX = 0;
     activePointerId = null;
     side.classList.remove('dragging');
     side.style.transform = '';
     if (wasDrag) {
-      if (wasExpanded && moved > 40) setSideExpanded(false);
-      else if (!wasExpanded && moved < -36) setSideExpanded(true);
+      const horizontal = window.matchMedia('(orientation: landscape) and (max-width: 980px)').matches;
+      if (horizontal && wasExpanded && movedX > 40) setSideExpanded(false);
+      else if (horizontal && !wasExpanded && movedX < -36) setSideExpanded(true);
+      else if (!horizontal && wasExpanded && moved > 40) setSideExpanded(false);
+      else if (!horizontal && !wasExpanded && moved < -36) setSideExpanded(true);
       // Reset flag on the next tick so it only suppresses the trailing click from this drag.
       setTimeout(() => { didDrag = false; }, 0);
     }
@@ -456,6 +474,7 @@ function renderPlayers(st) {
 function renderTurn(st) {
   if (st.cursor?.stage === 'setup') {
     const step = activeSetupStep(st, rulesFor(st).flow);
+    $('#sidePhase').textContent = `Setup: ${step?.label || step?.id || st.cursor.stepIndex + 1}`;
     const placed = Object.keys(st.territories).length;
     const poolTotal = step?.id === 'build_map' ? Object.values(st.setupPool || {}).reduce((a, b) => a + b, 0) : 0;
     const totalHexes = step?.id === 'build_map' ? Object.values(st.setupPool || {}).reduce((a, b) => a + b, 0) + placed : placed;
@@ -499,6 +518,8 @@ function renderTurn(st) {
     ? `${tileMeta(st, ui.selected).name} \u2022 ${selected.owner >= 0 ? st.players[selected.owner].name : 'Neutral'} \u2022 ${fmtUnits(selected.units, rulesFor(st))}`
     : 'No tile selected';
   const flowPhase = st.cursor?.section === 'mapTurn' ? rulesFor(st).flow.mapTurn.phases[st.cursor.phaseIndex] : null;
+  const phaseName = flowPhase?.label || flowPhase?.id || (st.phase === 'gameover' ? 'Game over' : st.phase);
+  $('#sidePhase').textContent = phaseName;
   const flowBudget = flowPhase
     ? (flowPhase.actionBudget === 'all' || flowPhase.actionBudget == null ? 'Unlimited' : `${Math.max(0, flowPhase.actionBudget - st.cursor.actionsUsed)} / ${flowPhase.actionBudget}`)
     : null;

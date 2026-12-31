@@ -170,7 +170,7 @@ export class MapView {
     const zoom = Math.min(this.canvas.width / w, this.canvas.height / h);
     const cx = (minX + maxX) / 2;
     const cy = (minY + maxY) / 2;
-    this.camera.state.zoom = Math.min(2.5, Math.max(0.45, zoom));
+    this.camera.state.zoom = Math.min(2.5, Math.max(0.1, zoom));
     this.camera.state.x = this.canvas.width / 2 - cx * this.camera.state.zoom;
     this.camera.state.y = this.canvas.height / 2 - cy * this.camera.state.zoom;
     if (this.lastState && this.lastUi) this.render(this.lastState, this.lastUi);

@@ -55,6 +55,7 @@ button, select, input { font: inherit; color: inherit; }
 #side { display: flex; flex-direction: column; gap: 12px; }
 .side-header { display: none; }
 .side-toggle { display: none; }
+.side-phase { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #side > div:not(.side-header), .logbox { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
 #players { padding: 8px; display: grid; gap: 6px; }
 #turnBox .turn-title { font-family: Georgia, serif; font-size: 17px; margin-bottom: 4px; }
@@ -157,6 +158,23 @@ table.final th, table.final td { text-align: left; padding: 4px 6px; border-bott
   #layout { grid-template-columns: 1fr; }
   .battle-wrap { grid-template-columns: 1fr; }
 }
+
+/* In fullscreen, let the map use the largest 8:5 rectangle that fits the
+   viewport. The details bar stays small and can be expanded on demand. */
+:fullscreen #app, :-webkit-full-screen #app { width: 100%; max-width: none; height: 100dvh; padding: 0; display: flex; flex-direction: column; }
+:fullscreen #topbar, :-webkit-full-screen #topbar { display: none; }
+:fullscreen #layout, :-webkit-full-screen #layout { flex: 1 1 auto; min-height: 0; display: flex; justify-content: center; align-items: center; gap: 0; }
+:fullscreen #mapWrap, :-webkit-full-screen #mapWrap { width: 100%; height: 100%; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+:fullscreen #map, :-webkit-full-screen #map { width: min(100vw, 160dvh); height: auto; max-width: none; max-height: 100dvh; aspect-ratio: 8 / 5; object-fit: contain; border-radius: 0; flex: 0 0 auto; }
+:fullscreen #hint, :-webkit-full-screen #hint { display: none; }
+:fullscreen #side, :-webkit-full-screen #side { position: fixed; z-index: 20; left: 50%; bottom: max(8px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(380px, calc(100vw - 16px)); max-height: min(68dvh, 620px); padding: 5px 8px; gap: 5px; overflow-y: auto; background: #101f28e8; border: 1px solid var(--line); border-radius: 12px; }
+:fullscreen #side .side-header, :-webkit-full-screen #side .side-header { display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 2; background: #101f28f2; }
+:fullscreen #sideToggle, :-webkit-full-screen #sideToggle { display: block; flex: 0 0 auto; padding: 3px 10px; font-size: 12px; }
+:fullscreen #sidePhase, :-webkit-full-screen #sidePhase { flex: 1 1 auto; }
+:fullscreen #sideClose, :-webkit-full-screen #sideClose { display: none; }
+:fullscreen #side:not(.expanded) > #turnBox, :fullscreen #side:not(.expanded) > #players, :fullscreen #side:not(.expanded) > #selBox, :fullscreen #side:not(.expanded) > .logbox,
+:-webkit-full-screen #side:not(.expanded) > #turnBox, :-webkit-full-screen #side:not(.expanded) > #players, :-webkit-full-screen #side:not(.expanded) > #selBox, :-webkit-full-screen #side:not(.expanded) > .logbox { display: none; }
+:fullscreen #side.expanded #sideClose, :-webkit-full-screen #side.expanded #sideClose { display: inline-flex; align-items: center; justify-content: center; }
 @media (max-width: 980px) {
   html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
   #app { height: 100dvh; max-width: none; padding: 0; display: flex; flex-direction: column; }
@@ -168,22 +186,23 @@ table.final th, table.final td { text-align: left; padding: 4px 6px; border-bott
   #topbar.menu-open .top-actions { display: flex; }
   .top-actions .btn { padding: 8px 12px; text-align: left; }
   .speed { display: none; }
-  #layout { flex: 1 1 auto; min-height: 0; display: block; position: relative; }
-  #mapWrap { height: 100%; min-height: 0; padding: max(52px, calc(env(safe-area-inset-top) + 44px)) 0 0; border: 0; border-radius: 0; overflow: hidden; display: flex; align-items: flex-start; justify-content: center; }
-  /* Keep the 8:5 canvas inside the usable screen area; height:100% made it
-     wider than portrait screens and pushed the map behind the bottom drawer. */
-  #map { width: min(100vw, 120dvh); height: auto; max-width: none; max-height: 75dvh; aspect-ratio: 8 / 5; object-fit: contain; border-radius: 0; flex: 0 0 auto; }
+  #layout { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; position: relative; }
+  #mapWrap { flex: 1 1 0; width: 100%; height: auto; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; overflow: auto; display: flex; align-items: center; justify-content: flex-start; }
+  /* Fill the wrapper vertically. The canvas keeps its native 8:5 ratio and
+     scrolls horizontally when that makes it wider than a portrait viewport. */
+  #map { width: auto; height: 100%; max-width: none; max-height: none; aspect-ratio: 8 / 5; object-fit: contain; border-radius: 0; flex: 0 0 auto; }
   #hint { display: none; }
   .map-tools { top: max(8px, env(safe-area-inset-top)); right: 54px; flex-direction: row; gap: 4px; }
   .map-tools .btn { min-width: 34px; min-height: 34px; padding: 3px 7px; font-size: 13px; }
   .placement-tools { bottom: calc(52px + env(safe-area-inset-bottom)); max-width: calc(100vw - 20px); justify-content: center; flex-wrap: wrap; }
-  #side { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; max-height: min(68dvh, 620px); padding: 4px 8px calc(6px + env(safe-area-inset-bottom)); gap: 5px; overflow-y: auto; background: #101f28f2; border-top: 1px solid var(--line); border-radius: 12px 12px 0 0; touch-action: pan-y; transition: transform 0.22s ease, max-height 0.22s ease; }
+  #side { position: relative; z-index: 20; inset: auto; width: 100%; flex: 0 0 auto; max-height: min(68dvh, 620px); padding: 4px 8px calc(6px + env(safe-area-inset-bottom)); gap: 5px; overflow-y: auto; background: #101f28f2; border-top: 1px solid var(--line); border-radius: 12px 12px 0 0; touch-action: pan-y; transition: max-height 0.22s ease; }
   #side.dragging { transition: none; }
   #side > div, .logbox { flex: 0 0 auto; }
-  #side:not(.expanded) > #players, #side:not(.expanded) > #selBox, #side:not(.expanded) > .logbox { display: none; }
-  #side:not(.expanded) { max-height: 148px; padding: 4px 8px calc(4px + env(safe-area-inset-bottom)); gap: 4px; }
+  #side:not(.expanded) > #turnBox, #side:not(.expanded) > #players, #side:not(.expanded) > #selBox, #side:not(.expanded) > .logbox { display: none; }
+  #side:not(.expanded) { max-height: 42px; padding: 4px 8px calc(4px + env(safe-area-inset-bottom)); gap: 4px; }
   .side-header { display: flex; align-items: center; gap: 6px; position: sticky; top: 0; z-index: 2; background: #101f28f2; padding-bottom: 0; touch-action: none; }
-  #sideToggle { display: block; flex: 1 1 auto; min-height: 28px; padding: 2px 10px; font-size: 12px; border-radius: 6px; }
+  .side-phase { flex: 1 1 auto; min-width: 0; font-size: 12px; }
+  #sideToggle { display: block; flex: 0 0 auto; min-height: 28px; padding: 2px 10px; font-size: 12px; border-radius: 6px; }
   #sideClose { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; min-height: 28px; padding: 0 6px; font-size: 17px; line-height: 1; border-radius: 6px; }
   #side:not(.expanded) #sideClose { display: none; }
   #turnBox { padding: 5px 8px !important; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1px 8px; border-radius: 8px; }
@@ -224,6 +243,37 @@ table.final th, table.final td { text-align: left; padding: 4px 6px; border-bott
   #miniOverlay { justify-content: center; }
   #miniOverlay .mini-wrap { max-height: 100%; }
   #miniCanvas { width: auto; height: min(66dvh, 50vw); max-width: 100%; margin: 0 auto; }
+}
+@media (max-width: 980px) and (max-height: 520px) and (orientation: landscape) {
+  #layout { flex-direction: row; }
+  #mapWrap { flex: 1 1 auto; height: 100%; }
+  #map { height: 100%; width: auto; }
+  #side { flex: 0 0 48px; width: 48px; height: 100%; max-height: 100%; padding: 6px; border-top: 0; border-left: 1px solid var(--line); border-radius: 10px 0 0 10px; transition: width 0.22s ease, max-height 0.22s ease; }
+  #side.expanded { flex-basis: min(300px, 42vw); width: min(300px, 42vw); }
+  #side:not(.expanded) { max-height: 100%; padding: 6px; }
+  #side .side-header { flex-direction: column; align-items: stretch; }
+  #sideToggle { width: 34px; min-width: 34px; height: 42px; min-height: 42px; padding: 0; overflow: hidden; font-size: 0; }
+  #sideToggle::after { content: '‹'; font-size: 22px; }
+  #side:not(.expanded) .side-phase, #side:not(.expanded) #sideClose { display: none; }
+  #side:not(.expanded) > #turnBox, #side:not(.expanded) > #players, #side:not(.expanded) > #selBox, #side:not(.expanded) > .logbox { display: none; }
+  #side.expanded #sideToggle { width: 100%; font-size: 12px; }
+  #side.expanded #sideToggle::after { content: none; }
+  #side.expanded .side-header { flex-direction: row; }
+  #side.expanded #sideClose { display: inline-flex; }
+  #side.expanded .side-phase { min-width: 0; }
+  #side.expanded > #turnBox, #side.expanded > #players, #side.expanded > #selBox, #side.expanded > .logbox { display: block; }
+  #side.expanded { overflow-y: auto; }
+}
+@media (min-width: 760px) and (max-width: 980px) and (max-height: 520px) and (orientation: landscape) {
+  /* Keep the details visible when the landscape viewport can fit both panels. */
+  #side { flex-basis: 260px; width: 260px; overflow-y: auto; }
+  #side:not(.expanded) { max-height: 100%; }
+  #side:not(.expanded) #sideToggle { width: auto; height: auto; min-height: 28px; font-size: 12px; }
+  #side:not(.expanded) #sideToggle::after { content: none; }
+  #side:not(.expanded) .side-header { flex-direction: row; }
+  #side:not(.expanded) .side-phase { display: block; }
+  #side:not(.expanded) > #turnBox, #side:not(.expanded) > #players, #side:not(.expanded) > #selBox, #side:not(.expanded) > .logbox { display: block; }
+  #side:not(.expanded) #sideClose { display: none; }
 }
 @media (max-width: 980px) and (max-height: 520px) and (orientation: landscape) {
   .battle-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(190px, 0.75fr); gap: 8px; }
