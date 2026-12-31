@@ -137,7 +137,7 @@ table.final th, table.final td { text-align: left; padding: 4px 6px; border-bott
 .icard { flex: 0 0 auto; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel-2); color: var(--muted); font-size: 10px; line-height: 1; cursor: pointer; padding: 0; }
 .icard[aria-expanded='true'] { background: var(--brass); border-color: var(--brass-dark); color: #1b1305; }
 .bcard-body { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); }
-'.bcard .b-mods { margin-top: 4px; }
+.bcard .b-mods { margin-top: 4px; }
 .unit-info-popup { position: fixed; z-index: 70; max-width: 320px; min-width: 220px; background: #101f28f5; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 26px #0009; padding: 10px 12px; font-size: 12px; line-height: 1.45; pointer-events: auto; }
 .unit-info-popup .uip-title { font-weight: 700; margin-bottom: 6px; color: var(--brass); }
 .unit-info-popup .uip-row { padding: 1px 0; }

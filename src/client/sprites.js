@@ -121,47 +121,6 @@ export const DEFAULT_SPRITE_MANIFEST = {
     <path d="M26 28 H44 L40 48 H28 Z" fill="{{COLOR}}" stroke="#1b1f24" stroke-width="3" stroke-linejoin="round"/>
     <path d="M42 32 L56 20" stroke="#f2ecd8" stroke-width="4" stroke-linecap="round"/>
   </svg>`,
-
-   hexTile: `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 120 120">
-    <defs>
-      <linearGradient id="hexBevel" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.24"/>
-        <stop offset="55%" stop-color="#ffffff" stop-opacity="0"/>
-        <stop offset="100%" stop-color="#14181e" stop-opacity="0.34"/>
-      </linearGradient>
-    </defs>
-    <polygon points="60,4 109,32 109,88 60,116 11,88 11,32"
-             fill="{{COLOR}}" stroke="#1d1a14" stroke-width="4" stroke-linejoin="round"/>
-    <polygon points="60,4 109,32 109,88 60,116 11,88 11,32"
-             fill="url(#hexBevel)"/>
-    <polygon points="60,11 103,35.5 103,84.5 60,109 17,84.5 17,35.5"
-             fill="none" stroke="rgba(248,240,216,0.34)" stroke-width="1.6" stroke-linejoin="round"/>
-  </svg>`,
-
-  hexRingSelect: `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 120 120">
-    <polygon points="60,4 109,32 109,88 60,116 11,88 11,32"
-             fill="rgba(255,248,220,0.16)" stroke="#f6cf63" stroke-width="5.5" stroke-linejoin="round"/>
-  </svg>`,
-
-  hexRingAttack: `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 120 120">
-    <polygon points="60,4 109,32 109,88 60,116 11,88 11,32"
-             fill="rgba(255,120,70,0.2)" stroke="#ff6a45" stroke-width="5" stroke-dasharray="10 6" stroke-linejoin="round"/>
-  </svg>`,
-
-  hexRingMove: `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 120 120">
-    <polygon points="60,4 109,32 109,88 60,116 11,88 11,32"
-             fill="rgba(130,220,255,0.18)" stroke="#7fd8ff" stroke-width="4.5" stroke-linejoin="round"/>
-  </svg>`,
-
-  compassRose: `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 120 120">
-    <circle cx="60" cy="60" r="42" fill="none" stroke="rgba(226,208,162,0.38)" stroke-width="1.8"/>
-    <circle cx="60" cy="60" r="35" fill="none" stroke="rgba(226,208,162,0.25)" stroke-width="1.2" stroke-dasharray="3 4"/>
-    <polygon points="60,10 68,52 60,60 52,52" fill="#e6cf95" stroke="#1b1f24" stroke-width="1.8"/>
-    <polygon points="60,110 68,68 60,60 52,68" fill="#8f7e58" stroke="#1b1f24" stroke-width="1.8"/>
-    <polygon points="10,60 52,52 60,60 52,68" fill="#8f7e58" stroke="#1b1f24" stroke-width="1.8"/>
-    <polygon points="110,60 68,52 60,60 68,68" fill="#c7b280" stroke="#1b1f24" stroke-width="1.8"/>
-    <circle cx="60" cy="60" r="5" fill="#f6cf63" stroke="#1b1f24" stroke-width="1.8"/>
-  </svg>`,
   hexForest: `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-105 -105 210 210" width="210" height="210">
   <defs>

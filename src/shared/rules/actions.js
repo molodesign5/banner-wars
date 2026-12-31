@@ -135,7 +135,7 @@ function syncFlowTurn(st, R, beforeSeat, beforeRound) {
   if (roundChanged) {
     st.round = st.cursor.round;
     st.modifiers = { storm: false, discount: 0, incomeDelta: {} };
-    try { rollEvent(st, log); } catch (e) {}
+    try { rollEvent(st, log); } catch (e) { console.error('round event failed:', e); }
     if (st.round > (st.settings?.maxRounds || Infinity)) {
       const { endByCap } = R.rules.turn;
       if (typeof endByCap === 'function') endByCap(st);
@@ -145,7 +145,7 @@ function syncFlowTurn(st, R, beforeSeat, beforeRound) {
     for (const p of st.players) {
       if (!p.alive) continue;
       st.current = p.id;
-      try { R.rules.turn.beginTurn(st, R); } catch (e) {}
+      try { R.rules.turn.beginTurn(st, R); } catch (e) { console.error('beginTurn failed:', e); }
     }
     st.current = st.cursor.activeSeat;
   }
