@@ -3,6 +3,7 @@ import { nextAiAction } from '../shared/ai.js';
 import { LocalSession } from './session.js';
 import { MapView } from './mapView.js';
 import { BattleView } from './battleView.js';
+import { describePhaseAction } from '../shared/engine/flowCursor.js';
 import { playMinigame } from './minigameView.js';
 import { mountOverlays } from './overlays.js';
 import { createSpriteStore, DEFAULT_SPRITE_MANIFEST } from './sprites.js';
@@ -387,6 +388,8 @@ function onMapClick(id, slot = null, action = null) {
     return;
   }
   if (action) {
+    const info = describePhaseAction(rulesFor(st).data?.flow?.mapTurn, st.cursor, action.type === 'ATTACK' ? 'ATTACK' : 'MOVE');
+    if (!info.allowed) return;
     openMoveDialog(action.from, action.to, action);
     return;
   }
@@ -484,13 +487,28 @@ function renderTurn(st) {
   const waiting = flowPhase?.cadence === 'simultaneous'
     ? st.cursor.seats.filter(id => st.cursor.alive[id] !== false && st.cursor.readySeats.includes(id)).map(id => st.players[id].name)
     : [];
+  const flowSection = rulesFor(st).data?.flow?.mapTurn;
+  const ab = flowPhase && (flowPhase.actionBudget === 'all' || flowPhase.actionBudget == null) ? null : flowPhase?.actionBudget;
+  const localViewerSeat = online ? online.seat : (st.cursor?.stage === 'setup' ? null : (st.cursor?.section === 'mapTurn' && st.cursor?.phaseIndex === 0 ? 0 : st.current));
+  const simReady = flowPhase?.cadence === 'simultaneous' && localViewerSeat != null && (st.cursor?.readySeats || []).includes(localViewerSeat);
+  const actionButtons = (st.cursor?.stage === 'main') ? ['RECRUIT','BUILD','TRADE_BANK','MOVE','ATTACK'].map(type => {
+    const info = describePhaseAction(flowSection, st.cursor, type);
+    if (!info.allowed && info.unlockLabel === null) return '';
+    const budgetDisabled = Number.isInteger(ab) && (st.cursor?.actionsUsed || 0) >= ab;
+    const disabled = !info.allowed || budgetDisabled || simReady;
+    const style = (!info.allowed && info.unlockLabel) ? 'opacity:0.45;cursor:not-allowed;' : '';
+    const title = info.unlockLabel ? info.unlockLabel : '';
+    const caption = (!info.allowed && info.unlockLabel) ? `<div class="muted" style="font-size:10px;">${esc(info.unlockLabel)}</div>` : '';
+    return `<button class="btn small" data-act="${type.toLowerCase()}" ${disabled ? 'disabled' : ''} style="${style}" title="${esc(title)}">${type}${caption}</button>`;
+  }).join('') : '';
   $('#turnBox').innerHTML = `
-    <div class="turn-title"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}\u2019s turn <span class="muted">(${esc(rulesFor(st).name)})</span></div>
+    <div class="turn-title"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}\u2019s turn <span class="muted">(${esc(rulesFor(st).name)})</span></div>`
     <div class="sub">Round ${st.round} of ${st.settings.maxRounds} \u2022 ${p.gold} gold \u2022 income ${inc}/turn \u2022 win at ${Math.ceil(rulesFor(st).territories.length * st.settings.winPct)} territories</div>
     ${flowPhase ? `<div class="sub"><b>${esc(flowPhase.label || flowPhase.id)}</b> • ${esc(flowBudget)} actions${waiting.length ? `<br>Ready: ${esc(waiting.join(', '))}` : ''}</div>` : ''}
     <div class="selected-summary">${esc(selectedName)}</div>
     <div class="chips">${chips.join('')}</div>
-    <button class="btn primary" data-act="end" ${mine ? '' : 'disabled'}>${flowPhase ? 'End phase' : 'End turn'}</button>`;
+    <div class="action-buttons" style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;">${actionButtons}</div>
+    <button class="btn primary" data-act="end" ${mine && !simReady ? '' : 'disabled'}>${simReady ? 'Waiting for others…' : (flowPhase ? 'End phase' : 'End turn')}</button>`;
 }
 
 function renderSel(st) {
