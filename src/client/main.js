@@ -14,6 +14,7 @@ import { unitDetails, unitSummary } from './unitInfo.js';
 import { projectPending } from '../shared/rules/actions.js';
 
 import { rulesFor, listPacks, loadPack } from '../shared/packs/index.js';
+import { withPackSpinner } from './packSpinner.js';
 let activePack = rulesFor();
 let UNITS = activePack.units;
 let UNIT_KEYS = activePack.unitKeys;
@@ -962,18 +963,27 @@ function showSetup() {
     body.querySelectorAll('[data-ai]').forEach(el => el.addEventListener('change', () => { ai[el.dataset.ai] = el.value === '1'; }));
     const cancel = body.querySelector('#cancelBtn');
     cancel.addEventListener('click', () => { m.close(); if (!session) home.show(); });
-    body.querySelector('#startBtn').addEventListener('click', () => {
-      m.close();
+    body.querySelector('#startBtn').addEventListener('click', async () => {
+      const btn = body.querySelector('#startBtn');
+      btn.disabled = true;
       pendingRot = 0;
       map.pendingRot = 0;
-      startGame({
+      const opts = {
         battleMode,
         mapMode,
         buildMap,
         placeUnits,
         pack: packId,
         players: Array.from({ length: count }, (_, i) => ({ name: names[i].trim() || `Player ${i + 1}`, ai: ai[i] })),
-      });
+      };
+      try {
+        await withPackSpinner(opts.pack, () => loadPack(opts.pack));
+        m.close();
+        startGame(opts);
+      } catch (e) {
+        toast('Could not load rules pack. Please try again.');
+        btn.disabled = false;
+      }
     });
   };
   draw();

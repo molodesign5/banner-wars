@@ -5,6 +5,7 @@ import { createIdentity } from '../shared/crypto.js';
 import { cleanName } from '../shared/protocol.js';
 import { createApi } from './net/api.js';
 import { listPacks, loadPack } from '../shared/packs/index.js';
+import { withPackSpinner } from './packSpinner.js';
 import { joinRoom, RelayClientTransport, RelayHostHub } from './net/relay.js';
 import { FallbackClientTransport } from './net/fallback.js';
 import { HostSession } from './net/host-session.js';
@@ -139,7 +140,7 @@ export function createHome({ onLocal, onOnlineGame, onRules, toast }) {
     const battleMode = $('#netBattle').value, mapMode = $('#netMap').value, pack = $('#netPack').value;
     const buildMap = $('#netBuildMap')?.value || 'auto';
     const placeUnits = $('#netPlaceUnits')?.value || 'auto';
-    await loadPack(pack);
+    await withPackSpinner(pack, () => loadPack(pack));
     const code = await api.createRoom(humans);
     const session = new HostSession({
       identity, name: myName(),
