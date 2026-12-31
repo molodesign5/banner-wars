@@ -13,7 +13,7 @@ import { initPwa } from './pwa.js';
 import { unitDetails, unitSummary } from './unitInfo.js';
 import { projectPending } from '../shared/rules/actions.js';
 
-import { rulesFor, listPacks } from '../shared/packs/index.js';
+import { rulesFor, listPacks, loadPack } from '../shared/packs/index.js';
 let activePack = rulesFor();
 let UNITS = activePack.units;
 let UNIT_KEYS = activePack.unitKeys;
@@ -860,7 +860,7 @@ function startSession(next, net = null) {
   map.fitToMap(session.state);
 }
 
-const startGame = opts => startSession(new LocalSession(createGame(opts)));
+const startGame = async opts => { await loadPack(opts?.pack); startSession(new LocalSession(createGame(opts))); };
 
 initPwa();
 

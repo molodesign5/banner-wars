@@ -20,12 +20,26 @@ import * as buildings from './base/rules/buildings.js';
 import { digest } from '../hash.js';
 import { DEFAULT_HEX_POOL } from '../tileKeys.js';
 import { checkPack } from './validate.js';
-import frontier from './frontier/index.js';
-import setupTest from './setupTest/index.js';
 
 export const DEFAULT_PACK = 'base';
 const packs = new Map();
 const rulesMap = new Map();
+
+export const PACK_META = [
+  { id: 'base', name: 'Banner Wars', description: 'Base game' },
+  { id: 'frontier', name: 'Frontier', description: 'Frontier variant' },
+  { id: 'setupTest', name: 'Setup Test', description: 'Setup test variant' },
+];
+
+const PACK_LOADERS = {
+  frontier: () => import('./frontier/index.js'),
+  setupTest: () => import('./setupTest/index.js'),
+};
+
+export const loadedPacks = new Map();
+export const inflightPacks = new Map();
+if (typeof packs.get('base') !== 'undefined') loadedPacks.set('base', packs.get('base'));
+
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 /**
@@ -163,20 +177,39 @@ registerPack({ manifest, units, combat, config, map, terrain, tiles, sprites, he
     ]
   },
 } }, { battle, turn, movement, events, miniGames, buildings, ai: { fortressFactor: 1.35 } });
+const basePack = packs.get('base');
+loadedPacks.set('base', basePack);
 
-registerPack(frontier.data, frontier.rules);
-registerPack(setupTest.data, setupTest.rules);
+
+
+export async function loadPack(packId) {
+  const id = typeof packId === 'string' ? packId : (packId?.pack || packId?.settings?.pack || 'base');
+  if (loadedPacks.has(id)) return loadedPacks.get(id);
+  if (inflightPacks.has(id)) return inflightPacks.get(id);
+  const loader = PACK_LOADERS[id];
+  if (!loader) throw new Error(`Unknown rules pack "${id}".`);
+  const promise = (async () => {
+    const mod = await loader();
+    const packData = mod?.default ?? mod;
+    const registered = registerPack(packData.data, packData.rules);
+    loadedPacks.set(id, registered);
+    return registered;
+  })();
+  inflightPacks.set(id, promise);
+  try { return await promise; }
+  finally { inflightPacks.delete(id); }
+}
 
 /** @returns {{ id: string, name: string }[]} */
-export const listPacks = () => [...packs.values()].map(({ id, name }) => ({ id, name }));
+export const listPacks = () => PACK_META.map(({ id, name }) => ({ id, name }));
 
 /**
  * @param {any} [id]
  * @returns {any}
  */
 export function getPack(id = DEFAULT_PACK) {
-  const p = packs.get(id);
-  if (!p) throw new Error(`Unknown rules pack "${id}".`);
+  const p = loadedPacks.get(id) || packs.get(id);
+  if (!p) throw new Error(`Rules pack "${id}" is not loaded. Call await loadPack("${id}") first.`);
   return p;
 }
 
