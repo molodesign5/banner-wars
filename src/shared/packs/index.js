@@ -2,23 +2,9 @@
 // or map data directly; it asks for the pack named by the state: rulesFor(st).
 // A pack may `extends` another one: objects merge key by key, arrays are replaced whole.
 
-import manifest from './base/manifest.json' with { type: 'json' };
-import units from './base/units.json' with { type: 'json' };
-import combat from './base/combat.json' with { type: 'json' };
-import config from './base/config.json' with { type: 'json' };
-import map from './base/map.json' with { type: 'json' };
-import terrain from './base/terrain.json' with { type: 'json' };
-import tiles from './base/tiles.json' with { type: 'json' };
-import sprites from './base/sprites.json' with { type: 'json' };
+import baseModule from './base/index.js';
 import hexagones from './base/hexagones.json' with { type: 'json' };
-import * as battle from './base/rules/battle.js';
-import * as turn from './base/rules/turn.js';
-import * as movement from './base/rules/movement.js';
-import * as events from './base/rules/events.js';
-import * as miniGames from './base/rules/minigames.js';
-import * as buildings from './base/rules/buildings.js';
 import { digest } from '../hash.js';
-import { DEFAULT_HEX_POOL } from '../tileKeys.js';
 import { checkPack } from './validate.js';
 
 export const DEFAULT_PACK = 'base';
@@ -138,45 +124,7 @@ export function registerPack(data, rules) {
   return pack;
 }
 
-registerPack({ manifest, units, combat, config, map, terrain, tiles, sprites, hexagones, flow: {
-  setupSteps: [
-    { id: 'build_map', view: 'map', order: 'snake', allowedActions: ['PLACE_HEX'], quotaPerTurn: 1, pool: { ...DEFAULT_HEX_POOL } },
-    { id: 'place_units', view: 'map', order: 'snake', allowedActions: ['PLACE_INITIAL_UNIT'], quotaPerTurn: 1, unitsPerPlayer: { i: 4, c: 1 } }
-  ],
-  mapTurn: {
-    seatOrder: 'round_robin',
-    phases: [
-      { id: 'buy', label: 'Recruitment', cadence: 'simultaneous', actionBudget: null, allowedActions: ['RECRUIT', 'BUILD'] },
-      { id: 'move', label: 'Maneuver', cadence: 'round_robin', actionBudget: 1, allowedActions: ['MOVE'] },
-      { id: 'combat', label: 'Assault', cadence: 'round_robin', actionBudget: 'all', allowedActions: ['ATTACK', 'MINIGAME_RESULT', 'MINIGAME_SKIP'] }
-    ]
-  },
-  battleTurn: {
-    seatOrder: 'alternating',
-    maxRounds: 8,
-    phases: [
-      { id: 'battle_move', label: 'Positioning', cadence: 'alternating', actionBudget: 1, allowedActions: ['BATTLE_MOVE', 'BATTLE_PASS', 'BATTLE_RETREAT'] },
-      { id: 'battle_strike', label: 'Engagement', cadence: 'alternating', actionBudget: 'all', allowedActions: ['BATTLE_ATTACK', 'BATTLE_HOLD', 'BATTLE_PASS', 'BATTLE_RETREAT'] }
-    ]
-  },
-  classicOptions: {
-    turnOrderBid: false,
-    upkeepPerUnit: { infantry: 0, cavalry: 0, artillery: 0 },
-    bankTradeRatio: 0,
-    playerTrading: false,
-    fogOfWar: 'none',
-    eventCardsDeck: true,
-    reinforceBonusMode: 'region_majority'
-  },
-  endGame: {
-    conditions: [
-      { type: 'territory_ratio', ratio: 0.6 },
-      { type: 'last_standing' },
-      { type: 'max_rounds', rounds: 80 },
-      { type: 'victory_points', target: 18 }
-    ]
-  },
-} }, { battle, turn, movement, events, miniGames, buildings, ai: { fortressFactor: 1.35 } });
+registerPack(baseModule.data, baseModule.rules);
 const basePack = packs.get('base');
 loadedPacks.set('base', basePack);
 

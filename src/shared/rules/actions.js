@@ -264,8 +264,8 @@ function doMove(st, a, isAttack) {
   }
   if (sum < 1) return 'Select at least one unit.';
   if (sum >= total(F.units)) return 'Leave at least one unit behind.';
-  const sendsMounted = u => R.unitKeys.some(k => u[k] > 0 && hasTrait(R, k, 'mounted'));
-  const stormErr = movement.checkMove({ st, adjacent: true, sendsTrait: sendsMounted });
+  const sendsMounted = u => R.unitKeys.some(k => (u?.[k] ?? 0) > 0 && hasTrait(R, k, 'mounted'));
+  const stormErr = movement.checkMove({ st, adjacent: true, sendsTrait: sendsMounted, units: u });
   if (stormErr) return stormErr;
   if (!isAttack && total(T.units) + sum > R.maxGarrison) return `A territory can hold at most ${R.maxGarrison} units.`;
 

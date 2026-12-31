@@ -44,6 +44,12 @@ const ok = (c, m) => { if (!c) { failed++; console.error('FAIL:', m); } else con
   const plain = win({ attacker: { i: 8 }, defender: { i: 8 } });
   const fort = win({ attacker: { i: 8 }, defender: { i: 8 }, fortress: true });
   ok(fort < plain, `a fortress helps the defenders (${(plain * 100) | 0}% -> ${(fort * 100) | 0}% attacker wins)`);
+  const plain500 = battleStats(battleConfig({ attacker: { i: 8 }, defender: { i: 8 } }), 500).attackerWins;
+  const fort500 = battleStats(battleConfig({ attacker: { i: 8 }, defender: { i: 8 }, fortress: true }), 500).attackerWins;
+  const small500 = battleStats(battleConfig({ attacker: { i: 8 }, defender: { i: 12 } }), 500).attackerWins;
+  ok(plain500 >= 0.9 && plain500 <= 1.0, `8v8 plain attacker win rate in band (${(plain500 * 100) | 0}%)`);
+  ok(fort500 >= 0.7 && fort500 <= 0.9, `8v8 fortress attacker win rate in band (${(fort500 * 100) | 0}%)`);
+  ok(small500 < 0.05, `8v12 infantry stays near 0% (${(small500 * 100) | 0}%)`);
   const good = win({ attacker: { i: 8 }, defender: { i: 8 }, defHpMult: 0.7 });
   const failRun = win({ attacker: { i: 8 }, defender: { i: 8 }, attHpMult: 0.85 });
   ok(good > plain && failRun < plain, `Citadel Raid modifiers move the odds the right way (good ${(good * 100) | 0}%, fail ${(failRun * 100) | 0}%, none ${(plain * 100) | 0}%)`);
