@@ -107,7 +107,7 @@ const humanMain = st => {
       let mySeat = online?.seat;
       if (mySeat == null) {
         const seats = (st.cursor.seats || []).filter(id => !st.cursor.readySeats?.includes(id));
-        mySeat = seats.find(id => !isAi(st, id)) ?? seats[0];
+        mySeat = seats.find(id => !isAi(st, id));
       }
       return mySeat != null && !st.cursor.readySeats?.includes(mySeat) && isMine(st, mySeat);
     }
