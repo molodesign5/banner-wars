@@ -57,6 +57,7 @@ mountOverlays();
 const ui = {
   selected: null, hover: null, aiTimer: null, aiFails: 0,
   promptKey: null, miniBusy: false, over: false, speed: 'normal',
+  setupRotation: 0,
 };
 let session = null;
 let online = null;      // { seat, isHost, leave } while playing over the network
@@ -267,6 +268,15 @@ function mapUi() {
 function renderMap() {
   if (!session) return;
   const st = session.state;
+  const setup = st.cursor?.stage === 'setup';
+  if (setup) {
+    const canAct = online?.seat == null || online.seat === st.cursor.activeSeat;
+    map.placingTile = false;
+    map.hoverSlot = null;
+    map.pendingSlot = null;
+    map.render(st, { ...mapUi(), setupCanAct: canAct });
+    return;
+  }
   const canPlaceHex = humanMain(st) && st.settings?.mapMode === 'hex' && !st.tilePlacedThisTurn;
   map.placingTile = Boolean(canPlaceHex);
   map.pendingRot = pendingRot;
@@ -318,6 +328,27 @@ function onMapHover(id, ev, slot = null, action = null) {
 
 function onMapClick(id, slot = null, action = null) {
   const st = session && session.state;
+  if (st?.cursor?.stage === 'setup') {
+    const canAct = online?.seat == null || online.seat === st.cursor.activeSeat;
+    if (!canAct) return;
+    const step = (rulesFor(st).flow?.setupSteps || [])[st.cursor.stepIndex];
+    if (step?.id === 'build_map' && slot) {
+      const terr = Object.keys(st.setupPool || {}).find(t => st.setupPool[t] > 0);
+      const r = doDispatch({ type: 'PLACE_HEX', seat: st.cursor.activeSeat, q: slot.q, r: slot.r, terrain: terr, rotation: ui.setupRotation });
+      if (r.ok) { ui.setupRotation = 0; }
+      return;
+    }
+    if (step?.id === 'place_units' && id) {
+      const terr = st.territories[id];
+      const unownedExists = Object.values(st.territories).some(t => t.owner == null);
+      const legal = unownedExists ? (terr.owner == null) : (terr.owner === st.cursor.activeSeat);
+      if (!legal) return;
+      const unitType = Object.keys(st.setupUnits?.[st.cursor.activeSeat] || {}).find(u => st.setupUnits[st.cursor.activeSeat][u] > 0);
+      const r = doDispatch({ type: 'PLACE_INITIAL_UNIT', seat: st.cursor.activeSeat, territoryId: id, unitType, count: 1 });
+      return;
+    }
+    return;
+  }
   if (!humanMain(st)) {
     if (online) { ui.selected = id; renderAll(); } // inspect while others play
     return;
@@ -372,6 +403,16 @@ function renderPlayers(st) {
 }
 
 function renderTurn(st) {
+  if (st.cursor?.stage === 'setup') {
+    const step = (rulesFor(st).flow?.setupSteps || [])[st.cursor.stepIndex];
+    const placed = Object.keys(st.territories).length;
+    const poolTotal = step?.id === 'build_map' ? Object.values(st.setupPool || {}).reduce((a, b) => a + b, 0) : 0;
+    const totalHexes = step?.id === 'build_map' ? Object.values(st.setupPool || {}).reduce((a, b) => a + b, 0) + placed : placed;
+    const remaining = step?.id === 'place_units' ? Object.values(st.setupUnits?.[st.cursor.activeSeat] || {}).reduce((a, b) => a + b, 0) : 0;
+    const progress = step?.id === 'build_map' ? `${placed} / ${totalHexes} hexes placed` : `${remaining} units remaining`;
+    $('#turnBox').innerHTML = `<div class="turn-title">Setup: ${esc(step?.id || '')}</div><div class="sub">Seat ${st.cursor.activeSeat} \u2022 ${esc(progress)}</div>`;
+    return;
+  }
   const p = st.players[st.current];
   const chips = [];
   if (st.settings.battleMode === 'auto') chips.push('<span class="chip">Battles auto-resolved</span>');
@@ -693,6 +734,9 @@ window.addEventListener('keydown', e => {
   if (e.code === 'Escape' && session && !document.querySelector('.modal-back')) {
     ui.selected = null;
     renderAll();
+  } else if ((e.key === 'r' || e.key === 'R') && session?.state?.cursor?.stage === 'setup' && session.state.cursor.stepIndex === 0 && !document.querySelector('input:focus,textarea:focus')) {
+    ui.setupRotation = (ui.setupRotation + 1) % 6;
+    renderMap();
   } else if ((e.key === 'r' || e.key === 'R') && map.placingTile && !document.querySelector('.modal-back')) {
     pendingRot = (pendingRot + 1) % 6;
     map.pendingRot = pendingRot;

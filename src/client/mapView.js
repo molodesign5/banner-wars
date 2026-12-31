@@ -93,7 +93,15 @@ export class MapView {
       const { q, r } = this.hexAtEvent(ev);
       const hit = this.hexes.find((h) => h.q === q && h.r === r) ?? null;
       const id = hit ? hit.id : null;
-      const slot = !hit && this.placingTile && this.isOpenSlot(q, r) ? { q, r } : null;
+      let slot = !hit && this.placingTile && this.isOpenSlot(q, r) ? { q, r } : null;
+      if (!id && !slot && this.lastState?.cursor?.stage === 'setup') {
+        const step = (rulesFor(this.lastState).flow?.setupSteps || [])[this.lastState.cursor.stepIndex];
+        if (step?.id === 'build_map') {
+          const R = rulesFor(this.lastState);
+          const slots = R.rules?.movement?.validHexSlots ? R.rules.movement.validHexSlots(this.lastState) : [];
+          if (slots.some(s => s.q === q && s.r === r)) slot = { q, r };
+        }
+      }
       return { id, slot, action: null };
     };
 
@@ -198,6 +206,38 @@ export class MapView {
 
     ctx.save();
     this.camera.apply(ctx);
+
+    const setup = st?.cursor?.stage === 'setup';
+    if (setup) {
+      for (const h of this.hexes) this.drawTerritory(ctx, st, h, ui);
+      const step = (rulesFor(st).flow?.setupSteps || [])[st.cursor.stepIndex];
+      const canAct = !!ui.setupCanAct;
+      if (step?.id === 'build_map' && canAct) {
+        const R = rulesFor(st);
+        const slots = (R.rules?.movement?.validHexSlots ? R.rules.movement.validHexSlots(st) : []);
+        for (const s of slots) {
+          const { x, y } = axialToPixel(s.q, s.r, HEX_R, this.mapWidth / 2, this.mapHeight / 2);
+          ctx.save();
+          traceHexPath(ctx, x, y, HEX_R);
+          ctx.setLineDash([6, 5]);
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = 'rgba(242,236,216,0.35)';
+          ctx.stroke();
+          ctx.restore();
+        }
+        if (this.hoverSlot) {
+          const { x, y } = axialToPixel(this.hoverSlot.q, this.hoverSlot.r, HEX_R, this.mapWidth / 2, this.mapHeight / 2);
+          ctx.save();
+          traceHexPath(ctx, x, y, HEX_R);
+          ctx.fillStyle = 'rgba(246,207,99,0.22)';
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+      this.actionBadges = [];
+      ctx.restore();
+      return;
+    }
 
     if (this.placingTile) {
       drawPlacementSlots(ctx, this.hexes, this.hoverSlot, this.mapWidth, this.mapHeight);
