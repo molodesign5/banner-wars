@@ -10,9 +10,9 @@ export default {
     mapTurn: {
       seatOrder: 'round_robin',
       phases: [
-        { id: 'buy', label: 'Recruitment', cadence: 'simultaneous', actionBudget: null, allowedActions: ['RECRUIT', 'BUILD', 'TRADE_BANK'] },
+        { id: 'buy', label: 'Recruitment', cadence: 'simultaneous', actionBudget: null, allowedActions: ['RECRUIT', 'BUILD'] },
         { id: 'move', label: 'Maneuver', cadence: 'round_robin', actionBudget: 1, allowedActions: ['MOVE'] },
-        { id: 'combat', label: 'Assault', cadence: 'round_robin', actionBudget: 'all', allowedActions: ['ATTACK', 'PLAY_MINIGAME', 'SKIP_MINIGAME'] }
+        { id: 'combat', label: 'Assault', cadence: 'round_robin', actionBudget: 'all', allowedActions: ['ATTACK', 'MINIGAME_RESULT', 'MINIGAME_SKIP'] }
       ]
     },
     battleTurn: {
@@ -20,13 +20,13 @@ export default {
       maxRounds: 8,
       phases: [
         { id: 'battle_move', label: 'Positioning', cadence: 'alternating', actionBudget: 1, allowedActions: ['BATTLE_MOVE', 'BATTLE_PASS', 'BATTLE_RETREAT'] },
-        { id: 'battle_strike', label: 'Engagement', cadence: 'alternating', actionBudget: 'all', allowedActions: ['BATTLE_ATTACK', 'BATTLE_PASS', 'BATTLE_RETREAT'] }
+        { id: 'battle_strike', label: 'Engagement', cadence: 'alternating', actionBudget: 'all', allowedActions: ['BATTLE_ATTACK', 'BATTLE_HOLD', 'BATTLE_PASS', 'BATTLE_RETREAT'] }
       ]
     },
     classicOptions: {
       turnOrderBid: false,
       upkeepPerUnit: { infantry: 0, cavalry: 0, artillery: 0 },
-      bankTradeRatio: 4,
+      bankTradeRatio: 0,
       playerTrading: false,
       fogOfWar: 'none',
       eventCardsDeck: true,
@@ -37,7 +37,7 @@ export default {
         { type: 'territory_ratio', ratio: 0.6 },
         { type: 'last_standing' },
         { type: 'max_rounds', rounds: 80 },
-        { type: 'victory_points', target: 10 }
+        { type: 'victory_points', target: 18 }
       ],
       scoring: [
         { metric: 'territories', weight: 1 },

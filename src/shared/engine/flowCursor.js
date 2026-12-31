@@ -68,7 +68,7 @@ export function projectFlowState(state, viewerSeat, pack) {
 export function canRunAction(cursor, pack, action) {
   const phase = phaseFor(pack, cursor);
   const meta = cursor.section === 'battleTurn'
-    ? ['END_PHASE', 'BATTLE_PASS', 'BATTLE_END_TURN', 'BATTLE_RETREAT']
+    ? ['END_PHASE', 'BATTLE_PASS', 'BATTLE_END_TURN', 'BATTLE_RETREAT', 'BATTLE_HOLD']
     : ['END_PHASE'];
   if (meta.includes(action.type)) return { ok: true };
   if (!(phase.allowedActions || []).includes(action.type)) return { ok: false, error: `Action "${action.type}" is not allowed in phase "${phase.id || ''}".` };

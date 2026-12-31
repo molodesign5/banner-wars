@@ -23,6 +23,16 @@ function enemyAdj(st, id, me) {
   return sum;
 }
 
+
+function phaseAllowedActions(st) {
+  const R = rulesFor(st);
+  if (st?.cursor?.section === 'mapTurn' && st?.phase === 'main') {
+    const phase = R.flow?.mapTurn?.phases?.[st.cursor.phaseIndex];
+    return phase?.allowedActions || [];
+  }
+  return ['RECRUIT','BUILD','MOVE','ATTACK','END_TURN','END_PHASE'];
+}
+
 export function nextAiAction(st) {
   const by = controllerOf(st);
   if (by === null) return null;
@@ -66,7 +76,13 @@ export function nextAiAction(st) {
 
   const me = by !== null ? by : st.current, p = st.players[me];
   const R = rulesFor(st);
+  const allowed = phaseAllowedActions(st);
   const basic = R.roles.basic;
+  let projectedGold = p.gold;
+  for (const o of (st.cursor?.pendingOrders?.[me] || [])) {
+    if (o.type === 'RECRUIT') projectedGold -= unitCost(st, o.unit) * (o.count || 1);
+    if (o.type === 'BUILD') { const def = (R.buildings || {})[o.building]; projectedGold -= (def?.cost?.gold || 0); }
+  }
   const grounded = k => st.modifiers.storm && hasTrait(R, k, 'mounted');
   const owned = territoryIds(st).filter(id => st.territories[id].owner === me);
   if (!owned.length) return { type: 'END_TURN', by };
@@ -88,11 +104,11 @@ export function nextAiAction(st) {
         if (!choice || score > choice.score) choice = { id, building, score };
       }
     }
-    if (choice) return { type: 'BUILD', by, territory: choice.id, building: choice.building };
+    if (choice && allowed.includes('BUILD')) return { type: 'BUILD', by, territory: choice.id, building: choice.building };
   }
 
   // 1. Recruit on the most threatened border territory.
-  if (p.gold >= unitCost(st, basic)) {
+  if (projectedGold >= unitCost(st, basic)) {
     let target = owned[0], bestThreat = -Infinity;
     for (const id of owned) {
       const threat = enemyAdj(st, id, me) - total(st.territories[id].units);
@@ -102,8 +118,9 @@ export function nextAiAction(st) {
     // Specialists, smallest ratio first: keep about one for every `aiRatio` basic units.
     const ratio = k => R.units[k].aiRatio ?? 4;
     const unit = R.unitKeys.filter(k => k !== basic).sort((x, y) => ratio(x) - ratio(y))
-      .find(k => p.gold >= unitCost(st, k) && sum(k) * ratio(k) < sum(basic) && !grounded(k)) ?? basic;
+      .find(k => projectedGold >= unitCost(st, k) && sum(k) * ratio(k) < sum(basic) && !grounded(k)) ?? basic;
     if (total(st.territories[target].units) < R.maxGarrison - 2) {
+      if (!allowed.includes('RECRUIT')) return { type: st.cursor?.section === 'mapTurn' ? 'END_PHASE' : 'END_TURN', by };
       return { type: 'RECRUIT', by, territory: target, unit, count: 1 };
     }
   }
@@ -131,7 +148,7 @@ export function nextAiAction(st) {
       }
     }
   }
-  if (best) return { type: 'ATTACK', by, from: best.from, to: best.to, units: best.units };
+  if (best && allowed.includes('ATTACK')) return { type: 'ATTACK', by, from: best.from, to: best.to, units: best.units };
 
   // 3. Shift spare troops from quiet interior territories towards the front.
   for (const id of owned) {
@@ -149,7 +166,8 @@ export function nextAiAction(st) {
       const s = enemyAdj(st, nb, me);
       if (s > ds && total(st.territories[nb].units) + total(send) <= R.maxGarrison) { ds = s; dest = nb; }
     }
-    if (dest) return { type: 'MOVE', by, from: id, to: dest, units: send };
+    if (dest && allowed.includes('MOVE')) return { type: 'MOVE', by, from: id, to: dest, units: send };
   }
+  if (st.cursor?.section === 'mapTurn') return { type: 'END_PHASE', by };
   return { type: 'END_TURN', by };
 }

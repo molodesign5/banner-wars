@@ -235,7 +235,8 @@ export class HostSession {
 
   outcome() { return this.state ? this.game.outcome(this.state) : null; }
 
-  /** Project authoritative state for a viewer seat, applying fogOfWar without mutating st. */
+  /** Project authoritative state for a viewer seat, applying fogOfWar without mutating st.
+   *  Note: simultaneous orders are redacted in projection only; this is not commit-reveal secrecy. */
   projectState(state, viewerSeat) {
     const st = state ? structuredClone(state) : null;
     if (!st) return st;
