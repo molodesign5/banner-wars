@@ -197,6 +197,29 @@ export function createGame({
     actionCount: 0,
   };
 
+  const setupSteps = R.flow?.setupSteps || [];
+  const isSetup = Array.isArray(setupSteps) && setupSteps.length > 0;
+
+  if (isSetup) {
+    st.territories = {};
+    st.adj = {};
+    st.phase = 'setup';
+    st.stage = 'setup';
+    st.setupPool = structuredClone(setupSteps[0].pool || {});
+    const unitsPerPlayer = setupSteps[1]?.unitsPerPlayer || {};
+    st.setupUnits = st.players.map(() => ({ ...unitsPerPlayer }));
+    st.cursor = {
+      section: 'setup', stage: 'setup', stepIndex: 0, phaseIndex: 0,
+      round: 1, activeSeat: 0, snakeDir: 1, actionsUsed: 0,
+      seats: st.players.map(p => p.id),
+      alive: Object.fromEntries(st.players.map(p => [p.id, p.alive !== false])),
+      seatOrder: st.players.map(p => p.id), seatOrderIndex: 0,
+      actedSeats: [], readySeats: [], pendingOrders: {},
+    };
+    log(st, 'Setup begins.');
+    return st;
+  }
+
   if (resolvedMapMode === 'hex') {
     generateHexMap(st, CAMPAIGN.hexTiles, seed);
   } else {
@@ -205,6 +228,8 @@ export function createGame({
     });
     st.adj = deriveHexAdjacency(st.territories);
   }
+
+  if (st.phase === 'setup') return st;
 
   const ids = shuffle(st.rng, Object.keys(st.territories));
   const P = st.players.length;
@@ -234,6 +259,13 @@ export function createGame({
   log(st, `A new war begins with ${P} banners. Control ${Math.ceil(ids.length * winPct)} territories to win.`);
   beginTurn(st, R);
   return st;
+}
+
+export function onGameStart(st, R) {
+  if (!st.order || !st.order.length) st.order = st.players.map(p => p.id);
+  st.orderIdx = 0;
+  st.current = st.order[0];
+  beginTurn(st, R);
 }
 
 /**

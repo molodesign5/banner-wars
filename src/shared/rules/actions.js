@@ -2,6 +2,7 @@
 
 import { rulesFor, hasTrait } from '../packs/index.js';
 import { applyPlaceTile } from '../tiles.js';
+import { handleSetup } from './setupHandlers.js';
 import { createCombatFlow } from '../combatFlow.js';
 import { canRunAction, recordAction, advanceCursor } from '../engine/flowCursor.js';
 import {
@@ -17,6 +18,13 @@ const { advanceAttack, doMinigame, doBattle } = createCombatFlow({
 export function applyAction(state, action) {
   if (state.phase === 'gameover') return { ok: false, error: 'The game is over.' };
   const st = structuredClone(state);
+  if (st.phase === 'setup') {
+    const R = rulesFor(st);
+    const err = handleSetup(st, action || {}, R);
+    if (err) return { ok: false, error: err };
+    st.actionCount++;
+    return { ok: true, state: st };
+  }
   if (st.cursor?.section === 'mapTurn' && st.phase === 'main') {
     let flowResult;
     try { flowResult = applyFlowAction(st, action || {}); }

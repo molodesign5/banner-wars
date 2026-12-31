@@ -32,6 +32,36 @@ export function nextAiAction(st) {
     return { ...BATTLE_MAP[a.type](a), by };
   }
   if (st.phase === 'battleResult') return { type: 'BATTLE_RESULT_CLOSE', by };
+  if (st.phase === 'setup') {
+    const step = (rulesFor(st).flow?.setupSteps || [])[st.cursor.stepIndex];
+    if (!step) return null;
+    if (step.allowedActions.includes('PLACE_HEX')) {
+      const terr = Object.keys(st.setupPool).find(t => st.setupPool[t] > 0);
+      const placed = Object.keys(st.territories);
+      let q = 0, r = 0;
+      if (placed.length > 0) {
+        outer: for (let dq = -3; dq <= 3; dq++) for (let dr = -3; dr <= 3; dr++) {
+          const qq = dq, rr = dr;
+          const id = `hex_${qq}_${rr}`;
+          if (st.territories[id]) continue;
+          if (Math.max(Math.abs(qq), Math.abs(rr), Math.abs(qq + rr)) > 3) continue;
+          if (Math.max(Math.abs(qq), Math.abs(rr), Math.abs(qq + rr)) === 0) continue;
+          let adj = false;
+          for (const pid of placed) { const t = st.territories[pid]; if (Math.max(Math.abs(t.q - qq), Math.abs(t.r - rr), Math.abs((t.q + t.r) - (qq + rr))) === 1) { adj = true; break; } }
+          if (!adj) continue;
+          q = qq; r = rr; break outer;
+        }
+      }
+      return { type: 'PLACE_HEX', seat: by, q, r, terrain: terr, rotation: 0, by };
+    }
+    if (step.allowedActions.includes('PLACE_INITIAL_UNIT')) {
+      const unitType = Object.keys(st.setupUnits[by]).find(u => st.setupUnits[by][u] > 0);
+      const unowned = Object.keys(st.territories).find(id => st.territories[id].owner == null);
+      const target = unowned || Object.keys(st.territories).find(id => st.territories[id].owner === by);
+      return { type: 'PLACE_INITIAL_UNIT', seat: by, territoryId: target, unitType, count: 1, by };
+    }
+    return null;
+  }
   if (st.phase !== 'main') return null;
 
   const me = st.current, p = st.players[me];
