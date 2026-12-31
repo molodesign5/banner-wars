@@ -297,7 +297,7 @@ export class MapView {
     const rotRad = (((rotStep % 6) + 6) % 6) * (Math.PI / 3);
 
     const neutralColor = rulesFor(st).config.neutralColor;
-    const color = s.owner >= 0 ? st.players[s.owner].color : neutralColor;
+    const color = (s.owner != null && s.owner >= 0) ? (st.players[s.owner]?.color ?? neutralColor) : neutralColor;
     const hexTint = s.owner >= 0
       ? `rgb(${mix(hexRgb(color), PARCHMENT, 0.24).map(Math.round).join(',')})`
       : neutralColor;

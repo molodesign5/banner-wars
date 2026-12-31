@@ -313,7 +313,7 @@ function onMapHover(id, ev, slot = null, action = null) {
   const st = session.state;
   const t = tileMeta(st, id);
   const s = st.territories[id];
-  const owner = s.owner >= 0 ? st.players[s.owner].name : 'Neutral';
+  const owner = (s.owner != null && s.owner >= 0) ? (st.players[s.owner]?.name ?? 'Neutral') : 'Neutral';
   const labels = rulesFor(st).config.terrainLabels || {};
   const terrainName = labels[t.terrain] ?? t.terrain;
   const fortLabel = t.fortress ? `, ${labels.fortress || 'fortress'}` : '';
@@ -392,7 +392,7 @@ function renderTop(st) {
 function renderPlayers(st) {
   const stats = st.players.map(() => ({ land: 0, troops: 0 }));
   for (const [, t] of Object.entries(st.territories)) {
-    if (t.owner >= 0) { stats[t.owner].land++; stats[t.owner].troops += total(t.units); }
+    if (t.owner != null && t.owner >= 0) { stats[t.owner].land++; stats[t.owner].troops += total(t.units); }
   }
   $('#players').innerHTML = st.players.map(p => `
     <div class="pcard ${p.id === st.current && st.phase !== 'gameover' ? 'cur' : ''} ${p.alive ? '' : 'dead'}">

@@ -208,6 +208,9 @@ export function createGame({
     st.setupPool = structuredClone(setupSteps[0].pool || {});
     const unitsPerPlayer = setupSteps[1]?.unitsPerPlayer || {};
     st.setupUnits = st.players.map(() => ({ ...unitsPerPlayer }));
+    st.current = 0;
+    st.order = st.players.map(p => p.id);
+    st.orderIdx = 0;
     st.cursor = {
       section: 'setup', stage: 'setup', stepIndex: 0, phaseIndex: 0,
       round: 1, activeSeat: 0, snakeDir: 1, actionsUsed: 0,
