@@ -554,7 +554,7 @@ function renderOverlays(st) {
 }
 
 function renderAll() {
-  const st = projectPending(session.state, online?.seat ?? session.state.current);
+  const st = projectPending(session.state, online ? online.seat : null);
   activePack = rulesFor(st);
   UNITS = activePack.units;
   UNIT_KEYS = activePack.unitKeys;

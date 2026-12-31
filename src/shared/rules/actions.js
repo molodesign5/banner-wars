@@ -283,13 +283,13 @@ export function projectPending(state, viewerSeat) {
   const phase = R.flow?.mapTurn?.phases?.[cursor.phaseIndex];
   if (phase?.cadence !== 'simultaneous') return state;
   const revealed = (cursor.seats || []).every(id => (cursor.readySeats || []).includes(id));
-  // Redact opponents' pending orders unless revealed.
-  const pendingOrders = revealed
+  const hotseat = viewerSeat == null;
+  const pendingOrders = (revealed || hotseat)
     ? cursor.pendingOrders
     : Object.fromEntries(Object.entries(cursor.pendingOrders).filter(([seat]) => Number(seat) === viewerSeat));
   const clone = structuredClone(state);
   clone.cursor = null;
-  const seatsToApply = revealed ? (cursor.seats || []) : [viewerSeat];
+  const seatsToApply = (revealed || hotseat) ? (cursor.seats || []) : [viewerSeat];
   for (const seat of seatsToApply) {
     for (const action of (cursor.pendingOrders?.[seat] || [])) {
       clone.current = seat;
