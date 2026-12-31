@@ -8,7 +8,6 @@ const BATTLE_HTML = `
       <h2 id="bTitle"></h2>
       <canvas id="bCanvas" width="672" height="504"></canvas>
       <button id="bFullscreen" class="b-fs-btn" aria-label="Toggle fullscreen">⛶</button>
-      <div id="bHint" class="hint"></div>
     </div>
     <div class="battle-side">
       <div id="bInfo"></div>
@@ -22,6 +21,7 @@ const BATTLE_HTML = `
         <summary>Battle log</summary>
         <div id="bLog"></div>
       </details>
+      <div id="bHint" class="hint"></div>
     </div>
   </div>
   <section id="bResult" class="battle-result" hidden aria-live="polite">

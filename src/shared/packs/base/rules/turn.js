@@ -266,7 +266,11 @@ export function createGame({
       }
     } else {
       applyClassicHexLayout(R.territories).forEach((t) => {
-        st.territories[t.id] = { owner: NEUTRAL, units: zero(R), locked: zero(R), q: t.q, r: t.r, ...(hasBuildings ? { buildings: [] } : {}) };
+        st.territories[t.id] = {
+          owner: NEUTRAL, units: zero(R), locked: zero(R), q: t.q, r: t.r,
+          hexSprite: t.fortress ? 'hexRuins' : t.railway ? 'hexFarmland' : t.terrain === 'river' ? 'hexLake' : t.hexSprite,
+          ...(hasBuildings ? { buildings: [] } : {}),
+        };
       });
       st.adj = deriveHexAdjacency(st.territories);
       for (const t of Object.values(st.territories)) {
@@ -310,7 +314,11 @@ export function createGame({
     generateHexMap(st, CAMPAIGN.hexTiles, seed);
   } else {
     applyClassicHexLayout(R.territories).forEach((t) => {
-      st.territories[t.id] = { owner: NEUTRAL, units: zero(R), locked: zero(R), q: t.q, r: t.r, ...(hasBuildings ? { buildings: [] } : {}) };
+      st.territories[t.id] = {
+        owner: NEUTRAL, units: zero(R), locked: zero(R), q: t.q, r: t.r,
+        hexSprite: t.fortress ? 'hexRuins' : t.railway ? 'hexFarmland' : t.terrain === 'river' ? 'hexLake' : t.hexSprite,
+        ...(hasBuildings ? { buildings: [] } : {}),
+      };
     });
     st.adj = deriveHexAdjacency(st.territories);
   }
