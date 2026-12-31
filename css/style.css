@@ -292,7 +292,7 @@ table.final th, table.final td { text-align: left; padding: 4px 6px; border-bott
   #setupTray button, .action-buttons button, #turnBox [data-act="end"], #battleOverlay button { min-height: 44px; min-width: 44px; touch-action: manipulation; }
   #side, .modal-back, #battleOverlay, #packLoading { height: 100vh; height: 100dvh; }
   #side, #battleOverlay { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
-  #turnBox [data-act="end"] { position: sticky; bottom: 0; z-index: 2; }
+  #turnBox [data-act="end"] { position: sticky; bottom: 0; z-index: 1; }
   .battle-action-pill.locked { opacity: 0.45; }
 }
 @media (hover: none) {
@@ -311,4 +311,46 @@ table.final th, table.final td { text-align: left; padding: 4px 6px; border-bott
 }
 #side, #turnBox, .modal-back {
   touch-action: pan-y;
+}
+
+@media (max-width: 480px) {
+  #setupTray { flex-wrap: wrap; overflow-x: visible; }
+  #setupTray > * { flex: 1 1 45%; min-width: 0; }
+}
+
+#turnBox { display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: 100%; box-sizing: border-box; }
+#turnBox > * { width: 100%; min-width: 0; box-sizing: border-box; }
+#turnBox .sub { white-space: normal; word-break: normal; }
+#setupTray { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 4px; -webkit-overflow-scrolling: touch; }
+@media (max-width: 768px) { #setupTray { flex-wrap: nowrap; overflow-x: auto; } }
+.tray-item, #rotateBtn { flex: 0 0 auto; width: auto; min-height: 40px; padding: 6px 12px; border-radius: 8px; border: 1px solid rgba(242,236,216,0.28); background: rgba(24,36,46,0.92); color: #f2ecd8; font-size: 13px; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+.tray-item.active, .tray-item[aria-pressed="true"] { border-color: #f6cf63; background: rgba(246,207,99,0.2); color: #fff6d6; }
+#topMenuToggle { z-index: 1; position: relative; }
+#side { margin-top: 0; }
+
+#setupTray {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  box-sizing: border-box;
+  padding: 2px 0 6px;
+}
+
+#setupTray > button,
+#setupTray .tray-item,
+#setupTray #rotateBtn {
+  flex: 0 0 max-content;
+  width: max-content;
+  min-width: max-content;
+  max-width: none;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: nowrap;
 }
