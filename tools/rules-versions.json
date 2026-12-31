@@ -1,19 +1,27 @@
 {
   "base": {
-    "rulesVersion": 2,
+    "rulesVersion": 3,
     "files": {
-      "src/shared/packs/base/rules/battle.js": "bdc621147b29317246ffeec489a5f113ba4f79f1430cd25d53a37d3f361c4ec5",
-      "src/shared/packs/base/rules/buildings.js": "688121e8b2263f906e2424b4def40729f8acb67ec1909ce4d84bc47f776d0ea5",
+      "src/shared/packs/base/rules/battle.js": "6b4776103a435cdf10adf36a4fc3e6887e68cc568ed19fd7c94a1c99d8d8d975",
+      "src/shared/packs/base/rules/buildings.js": "efcdd35c446881787f48623d48faa8851322e533f0ac25047580a6d4018bd811",
       "src/shared/packs/base/rules/events.js": "6b00ac5436bf561e6ca582e393769ae3f5480a495b412ab209969add85c1486b",
       "src/shared/packs/base/rules/minigames.js": "a5d1dee5c8e1e444946db005e6b2a350ec894704c46f8105486cd46edaebfec3",
-      "src/shared/packs/base/rules/movement.js": "25b11d04af5906602a1765a40decf4a29aa8801a0fe217ce46f8f87fd05e2439",
-      "src/shared/packs/base/rules/turn.js": "a0286faab7e825e890b0fae11f9782811e7fa7cacb1438cb3db5e1c468d62749"
+      "src/shared/packs/base/rules/movement.js": "1e0ee3ddc0056437ebe9a2c6fd0c8b207204ab2e9236b22c00f8466c443ecdf0",
+      "src/shared/packs/base/rules/turn.js": "1ebcf3567a86a37d3f262fa5ca9b01f110121464c1ee1feffccdb78ea36519e2"
     }
   },
   "frontier": {
-    "rulesVersion": 1,
+    "rulesVersion": 2,
     "files": {
-      "src/shared/packs/frontier/rules/buildings.js": "bfe39c187c728890497e465dc97b4b46ce196bbf00be6354dd5dbcffe06f1c02"
+      "src/shared/packs/frontier/rules/buildings.js": "695b6c92fad695bcde95ab70ced571694da4b0e7c0725f0b0bf4ed24cb312f35"
     }
+  },
+  "setupTest": {
+    "rulesVersion": 1,
+    "files": {}
+  },
+  "catanHybrid": {
+    "rulesVersion": 1,
+    "files": {}
   }
 }
