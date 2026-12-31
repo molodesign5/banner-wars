@@ -340,7 +340,7 @@ export function createGame({
 
   st.order = shuffle(st.rng, st.players.map(p => p.id));
   st.orderIdx = 0;
-  st.current = 0;
+  st.current = usesCustomMapFlow(R) ? 0 : st.order[0];
   log(st, `A new war begins with ${P} banners. Control ${Math.ceil(ids.length * winPct)} territories to win.`);
   if (usesCustomMapFlow(R)) {
     st.cursor = createCursor(R, st, 'mapTurn');
