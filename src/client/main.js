@@ -825,8 +825,8 @@ function showSetup() {
   let count = 3;
   let battleMode = 'manual';
   let mapMode = 'classic';
-  let buildMap = 'players';
-  let placeUnits = 'players';
+  let buildMap = 'auto';
+  let placeUnits = 'auto';
   let packId = listPacks()[0]?.id || 'base';
   const names = Array.from({ length: 6 }, (_, i) => `Player ${i + 1}`);
   const ai = [false, true, true, true, true, true];
