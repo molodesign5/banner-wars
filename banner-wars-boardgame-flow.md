@@ -251,12 +251,46 @@ Execute one milestone per commit. Keep `npm test` green after every milestone.
 - **Acceptance criteria:** `npm run test:bench` passes for both default `base` battles and a split `battle_move` (budget `1`) + `battle_strike` (budget `'all'`) test pack.
 
 ### Milestone 4: Pre-Game Map Building & Unit Placement
-- **Files:** `src/shared/engine/hex.js`, `src/shared/packs/base/rules/movement.js`, `src/shared/packs/base/rules/turn.js`, `src/client/mapView.js`, `src/client/sprites.js`.
-- **Tasks:**
-  1. Add `PLACE_HEX` and `PLACE_INITIAL_UNIT` action handlers and validation against `st.setupPool` and `st.setupUnits`.
-  2. Compute neighbor edge adjacency dynamically as hexes are placed and pass matching edge info to `mapView.js` / `sprites.js` so Catan-style hex tiles connect seamlessly.
-  3. Render clickable ghost hex slots during `build_map` and a compact terrain/unit tray showing remaining pieces for the active seat.
-- **Acceptance criteria:** Deterministic replay test builds a 24-hex board in `snake` order across 4 players, places all starting units one by one, and transitions cleanly into Round 1 Phase 0.
+
+Implementation contract (keep base `setupSteps: []` and all existing base digests unchanged).
+
+#### Test Pack Config (`setupTest`, extends `base`)
+```json
+{
+  "id": "setupTest",
+  "extends": "base",
+  "flow": {
+    "setupSteps": [
+      { "id": "build_map", "view": "map", "order": "snake", "allowedActions": ["PLACE_HEX"], "quotaPerTurn": 1, "pool": { "plain": 7, "forest": 5, "hill": 4, "river": 3, "railway": 3, "fortress": 2 } },
+      { "id": "place_units", "view": "map", "order": "snake", "allowedActions": ["PLACE_INITIAL_UNIT"], "quotaPerTurn": 1, "unitsPerPlayer": { "infantry": 4, "cavalry": 1 } }
+    ]
+  }
+}
+```
+
+#### Action Payloads
+- `PLACE_HEX`: `{ type, seat, q, r, terrain, rotation? }`. First hex at `(0,0)`; later hexes must be unoccupied axial neighbors of a placed hex with `max(|q|,|r|,|q+r|) <= 3`. `terrain` key in `st.setupPool` with count > 0 (decrement). `rotation` optional 0..5 (default 0). Reject without mutation if seat mismatch, wrong stage, action not allowed, slot occupied/out of range, or pool count <= 0.
+- `PLACE_INITIAL_UNIT`: `{ type, seat, territoryId, unitType, count? }`. `territoryId` = `hex_${q}_${r}`. `count` defaults 1 and must be 1 when `quotaPerTurn === 1`. While any placed hex has `owner == null`, target must be unowned (claims it for seat + places units). Once all placed hexes owned, target must already be owned by seat (reinforce). All placed hexes claimable unless pack excludes terrain. No per-hex cap beyond remaining `st.setupUnits[seat][unitType]`. Reject without mutation on seat mismatch, disallowed action, or insufficient remaining count.
+
+#### Turn & Cursor Transitions
+- Initial: stage `setup`, stepIndex 0, round 1, activeSeat 0, snakeDir 1, actionsUsed 0, sum pool 24, setupUnits for seats 0..3 (5 each).
+- build_map: 24 actions, activeSeat snake `[0,1,2,3,3,2,1,0,...]` (6 per seat).
+- After action 24: advance stepIndex 0→1, reset activeSeat 0, snakeDir 1, actionsUsed 0.
+- place_units: 20 actions, snake `[0,1,2,3,3,2,1,0,...]` (5 per seat; 20 owned hexes, 4 unowned).
+- After action 44: set setupPool/setupUnits null, cursor stage `main`, stepIndex 0, phaseIndex 0, round 1, activeSeat 0, actionsUsed 0, then call `rules.turn.onGameStart(st)`.
+
+#### Digest Tests (4e)
+1. Fixed seed + 44-action log twice → identical digest + JSON round-trip equality.
+2. Swap two legal terrain choices → different digest.
+3. 2-player mini-case: 2 hexes + 2 units/player (4 PLACE_INITIAL_UNIT) verifies actions 3&4 reinforce already-owned hexes once no unowned hexes remain.
+4. Record setupTest post-setup digest as a new named entry in `tools/baseline-test.mjs` without altering existing base digests.
+
+#### Submilestones
+- **4a:** Setup state & cursor wiring (empty setupSteps skips to main; reset on transitions).
+- **4b:** Hex placement & adjacency (first hex (0,0); slots within distance 3; rotation 0..5; deterministic IDs; canonical adj).
+- **4c:** Initial unit placement (count 1 quota; unowned→owned claim; reinforce after all owned; all hexes claimable).
+- **4d:** Map view & tray UI (auto-select first available; rotate via R/button; only show/dispatch when viewer controls activeSeat).
+- **4e:** Validation, AI & baselines (deterministic bots via st.rng; new digest tests; no base digest changes).
 
 #### Milestone 4a: Setup State & Cursor Wiring
 - **Files:** `src/shared/packs/base/rules/turn.js`, `src/shared/engine/flowCursor.js`.
