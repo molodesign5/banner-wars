@@ -285,3 +285,30 @@ table.final th, table.final td { text-align: left; padding: 4px 6px; border-bott
 #homeRoom { margin-top: 20px; }
 #roomLink { flex: 1; }
 @media (max-width: 700px) { .lobby-grid { grid-template-columns: 1fr; } }
+
+@media (max-width: 768px) {
+  .action-buttons, #setupTray, .seat-ready-row { display: flex; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; gap: 8px; padding-bottom: 4px; }
+  .action-buttons > *, #setupTray > *, .seat-ready-row > * { flex: 0 0 auto; }
+  #setupTray button, .action-buttons button, #turnBox [data-act="end"], #battleOverlay button { min-height: 44px; min-width: 44px; touch-action: manipulation; }
+  #side, .modal-back, #battleOverlay, #packLoading { height: 100vh; height: 100dvh; }
+  #side, #battleOverlay { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+  #turnBox [data-act="end"] { position: sticky; bottom: 0; z-index: 2; }
+  .battle-action-pill.locked { opacity: 0.45; }
+}
+@media (hover: none) {
+  .battle-action-pill[disabled] { pointer-events: auto; }
+}
+
+#map, #battleOverlay canvas, canvas.game-viewport {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
+.btn, .tray-item, .action-buttons button {
+  -webkit-tap-highlight-color: transparent;
+}
+#side, #turnBox, .modal-back {
+  touch-action: pan-y;
+}

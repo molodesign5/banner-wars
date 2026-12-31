@@ -68,7 +68,12 @@ export class BattleView {
     root.addEventListener('click', ev => this.onRootClick(ev));
     root.addEventListener('click', ev => {
       const btn = ev.target.closest('.battle-action-pill');
-      if (!btn || btn.disabled) return;
+      if (!btn) return;
+      if (btn.disabled) {
+        const label = btn.dataset.unlockLabel;
+        if (label && window.matchMedia('(hover: none)').matches) { if (typeof window.toast === 'function') window.toast(label); }
+        return;
+      }
       const type = btn.dataset.type;
       if (type === 'BATTLE_HOLD') {
         const stackId = this.sel;
@@ -294,7 +299,7 @@ export class BattleView {
       const title = info.unlockLabel ? info.unlockLabel : '';
       const caption = (!info.allowed && info.unlockLabel) ? `<div class="muted" style="font-size:10px;">${esc(info.unlockLabel)}</div>` : '';
       const dataAct = type.toLowerCase();
-      return `<button class="btn small battle-action-pill" data-act="${dataAct}" data-type="${type}" ${disabled ? 'disabled' : ''} style="${style}" title="${esc(title)}">${type}${caption}</button>`;
+      return `<button class="btn small battle-action-pill" data-act="${dataAct}" data-type="${type}" data-unlock-label="${esc(info.unlockLabel || '')}" ${disabled ? 'disabled' : ''} style="${style}" title="${esc(title)}" aria-label="${esc(info.unlockLabel ? info.unlockLabel : type)}">${type}${caption}</button>`;
     }).join('');
     const container = this.root.querySelector('#bInfo');
     if (container) {

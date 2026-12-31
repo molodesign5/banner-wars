@@ -1024,3 +1024,5 @@ function showGameOver(st) {
 }
 
 home.show();
+
+window.toast = (m) => { try { toast(m); } catch(e) { console.log(m); } };
