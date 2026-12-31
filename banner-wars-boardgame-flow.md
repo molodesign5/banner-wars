@@ -258,6 +258,41 @@ Execute one milestone per commit. Keep `npm test` green after every milestone.
   3. Render clickable ghost hex slots during `build_map` and a compact terrain/unit tray showing remaining pieces for the active seat.
 - **Acceptance criteria:** Deterministic replay test builds a 24-hex board in `snake` order across 4 players, places all starting units one by one, and transitions cleanly into Round 1 Phase 0.
 
+#### Milestone 4a: Setup State & Cursor Wiring
+- **Files:** `src/shared/packs/base/rules/turn.js`, `src/shared/engine/flowCursor.js`.
+- **Tasks:**
+  1. Initialize `st.setupPool`, `st.setupUnits`, and a `build_map`/`place_units` setup cursor when `flow.setupSteps` is non-empty.
+  2. Wire `createCursor(..., 'setup')` and gate `applyAction` through `canRunAction` for setup actions.
+  3. Ensure transition from last setup step into Round 1 Phase 0 resets setup state.
+
+#### Milestone 4b: Hex Placement & Adjacency
+- **Files:** `src/shared/engine/hex.js`, `src/shared/tiles.js`, `src/shared/packs/base/rules/movement.js`.
+- **Tasks:**
+  1. Implement `PLACE_HEX` handler: validate ghost slot, pool availability, edge matching, and update `st.adj`.
+  2. Derive and store edge-rotation metadata for each placed hex.
+  3. Add deterministic replay coverage for snake-order multi-player placement.
+
+#### Milestone 4c: Initial Unit Placement
+- **Files:** `src/shared/packs/base/rules/turn.js`, `src/shared/packs/base/rules/movement.js`.
+- **Tasks:**
+  1. Implement `PLACE_INITIAL_UNIT` handler with quota validation against `st.setupUnits`.
+  2. Enforce starting-territory ownership and unit caps.
+  3. Transition to `main` phase only when all starting units are placed.
+
+#### Milestone 4d: Map View & Terrain Tray UI
+- **Files:** `src/client/mapView.js`, `src/client/sprites.js`, `src/client/main.js`.
+- **Tasks:**
+  1. Render ghost hex slots and highlight valid placements during `build_map`.
+  2. Render a compact terrain/unit tray with remaining piece counts for the active seat.
+  3. Add click handlers that dispatch `PLACE_HEX` / `PLACE_INITIAL_UNIT`.
+
+#### Milestone 4e: Validation & Baseline
+- **Files:** `tools/baseline-test.mjs`, `tools/sim-test.mjs`.
+- **Tasks:**
+  1. Add seeded replay tests for full setup (24 hexes + starting units) across 4 players.
+  2. Re-record baseline digests after intended setup behavior changes.
+  3. Verify `npm test` green with setup-enabled packs.
+
 ### Milestone 5: Classic Options, End-Game Scoring & Showcase Pack
 - **Files:** `src/shared/packs/base/rules/turn.js`, `src/shared/packs/catanHybrid/` (new example pack), `src/shared/packs/index.js`, `tools/baseline-test.mjs`.
 - **Tasks:**
