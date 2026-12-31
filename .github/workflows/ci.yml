@@ -1,0 +1,24 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: node tools/flow-test.mjs
+      - run: node tools/baseline-test.mjs
+      - run: node tools/packs-test.mjs
+      - run: node tools/sim-test.mjs
+      - run: node tools/net-test.mjs
+      - run: node tools/relay-test.mjs
+      - run: node tools/rtc-test.mjs
+      - run: node tools/bench-test.mjs
+      - run: node tools/rules-version-test.mjs
+      - run: node tools/ui-smoke-game.mjs
+      - run: node tools/ui-smoke-views.mjs
+      - run: node tools/ui-smoke-sandbox.mjs
+      - run: node tools/ui-smoke-rules.mjs
