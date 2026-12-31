@@ -1,11 +1,19 @@
-// Minimal service worker to enable PWA installation while keeping content fresh.
+const SW_VERSION = '2025-09-01-1';
 
 self.addEventListener('install', () => {
-  self.skipWaiting();
+  // Do not skip waiting automatically; wait for a SKIP_WAITING message.
+});
+
+self.addEventListener('message', event => {
+  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('activate', event => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil((async () => {
+    const cacheNames = await caches.keys();
+    await Promise.all(cacheNames.map(name => (name === SW_VERSION ? null : caches.delete(name))));
+    await self.clients.claim();
+  })());
 });
 
 self.addEventListener('fetch', event => {

@@ -487,14 +487,7 @@ function performWithFlow(b, a) {
     return false;
   };
   if (Number.isInteger(phase.actionBudget) && b.cursor.actionsUsed >= phase.actionBudget) {
-    if (movePhase && canStillMove) {
-      const nextSeat = b.cursor.activeSeat === 0 ? 1 : 0;
-      b.cursor = { ...b.cursor, activeSeat: nextSeat, seatOrderIndex: b.cursor.seats.indexOf(nextSeat), actedSeats: [], actionsUsed: 0 };
-      b.turn = nextSeat === 0 ? 'A' : 'D';
-      if (Array.isArray(b.activatedStacks)) b.activatedStacks = b.activatedStacks; // keep
-    } else {
-      advanceBattleFlow(b);
-    }
+    advanceBattleFlow(b);
   } else {
     const mine = live(b, b.turn);
     if (mine.length && mine.every(s => s.attacked)) advanceBattleFlow(b, true);
