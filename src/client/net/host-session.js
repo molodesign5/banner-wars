@@ -238,8 +238,9 @@ export class HostSession {
   /** Project authoritative state for a viewer seat, applying fogOfWar without mutating st.
    *  Note: simultaneous orders are redacted in projection only; this is not commit-reveal secrecy. */
   projectState(state, viewerSeat) {
-    const st = state ? structuredClone(state) : null;
+    let st = state ? structuredClone(state) : null;
     if (!st) return st;
+    st = projectPending(st, viewerSeat);
     const R = packFor(st);
     const co = R?.data?.flow?.classicOptions || R?.flow?.classicOptions || {};
     const fog = co?.fogOfWar || 'none';
