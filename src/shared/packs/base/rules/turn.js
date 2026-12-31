@@ -255,11 +255,27 @@ export function createGame({
     // Auto-generate the map, then run unit placement setup on top of it.
     if (resolvedMapMode === 'hex') {
       generateHexMap(st, CAMPAIGN.hexTiles, seed);
+      for (const t of Object.values(st.territories)) {
+        if (t.owner == null || t.owner < 0) {
+          t.units = zero(R);
+          t.units[R.roles.basic] = CAMPAIGN.startingUnits + rndInt(st.rng, 3);
+          if (R.roles.ranged && t.fortress) t.units[R.roles.ranged] = 1;
+          t.locked = zero(R);
+        }
+      }
     } else {
       applyClassicHexLayout(R.territories).forEach((t) => {
         st.territories[t.id] = { owner: NEUTRAL, units: zero(R), locked: zero(R), q: t.q, r: t.r, ...(hasBuildings ? { buildings: [] } : {}) };
       });
       st.adj = deriveHexAdjacency(st.territories);
+      for (const t of Object.values(st.territories)) {
+        if (t.owner == null || t.owner < 0) {
+          t.units = zero(R);
+          t.units[R.roles.basic] = CAMPAIGN.startingUnits + rndInt(st.rng, 3);
+          if (R.roles.ranged && (t.fortress || t.terrain === 'fortress' || t.hex === 'fortress')) t.units[R.roles.ranged] = 1;
+          t.locked = zero(R);
+        }
+      }
     }
   }
   if (isSetup) {

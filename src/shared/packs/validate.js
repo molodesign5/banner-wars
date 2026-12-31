@@ -238,6 +238,14 @@ export function checkPack({ units = {}, combat = {}, config = {}, map = {}, terr
   for (const t of map.territories || []) if (!regions.has(t.region)) errors.push(`Territory ${t.id}: unknown region.`);
   if (!terrain.tiles?.p || !terrain.mix?.plain) errors.push('Terrain needs a "p" tile and a "plain" mix.');
   if (!tiles.pool?.length || !tiles.capital) errors.push('Tiles need a capital and a pool.');
+  // Validate setup unit keys
+  for (const step of (flow?.setupSteps || [])) {
+    if (step?.unitsPerPlayer) {
+      for (const k of Object.keys(step.unitsPerPlayer)) {
+        if (!Object.prototype.hasOwnProperty.call(units || {}, k)) errors.push(`flow.setupSteps: unknown unit key "${k}" in unitsPerPlayer.`);
+      }
+    }
+  }
   // Validate flow schema
   const flowErrors = validateFlow({ flow, ...config, ...map, ...tiles });
   errors.push(...flowErrors);

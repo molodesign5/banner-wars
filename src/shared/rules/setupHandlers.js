@@ -2,8 +2,9 @@
 
 import { rulesFor } from '../packs/index.js';
 import { usesCustomMapFlow } from '../engine/flowCursor.js';
-import { shuffle } from '../rng.js';
 import { zero } from './helpers.js';
+import { deriveHexAdjacency } from '../hex.js';
+import { rndInt, shuffle } from '../rng.js';
 
 function snakeAdvance(cursor, playerCount) {
   if (cursor.snakeDir === 1 && cursor.activeSeat === playerCount - 1) {
@@ -57,8 +58,18 @@ export function handleSetup(st, a, R) {
       if (!adjacent) return 'Not adjacent to a placed hex.';
     }
 
-    st.territories[id] = { owner: null, units: zero(R), locked: zero(R), q, r, terrain, rotation };
+    const def = (R.data?.hexagones || R.hexagones || {})[terrain] || {};
+    st.territories[id] = {
+      owner: null, units: zero(R), locked: zero(R), q, r, rotation,
+      name: def.name ?? terrain,
+      income: def.income ?? 1,
+      fortress: !!def.fortress,
+      railway: !!def.railway,
+      terrain: def.terrain ?? terrain,
+      sprite: def.sprite,
+    };
     st.setupPool[terrain] -= 1;
+    st.adj = deriveHexAdjacency(st.territories);
 
     cursor.actionsUsed = (cursor.actionsUsed || 0) + 1;
     cursor.stepActionCount = (cursor.stepActionCount || 0) + 1;
@@ -81,8 +92,28 @@ export function handleSetup(st, a, R) {
         cursor.stepActionCount = 0;
       } else {
         // transition to main
+        const hasPlaceUnits = (st.setupSteps || []).some(ss => ss.allowedActions?.includes('PLACE_INITIAL_UNIT'));
         st.setupPool = null;
         st.setupUnits = null;
+        if (!hasPlaceUnits) {
+          const CAMPAIGN = R.campaign;
+          const ids = shuffle(st.rng, Object.keys(st.territories));
+          const P = st.players.length;
+          const per = Math.floor(CAMPAIGN.startingTerritories / P);
+          const hasBuildings = !!(R.buildings && Object.keys(R.buildings).length);
+          ids.forEach((id, idx) => {
+            const owner = idx < per * P ? Math.floor(idx / per) : -1;
+            const units = zero(R);
+            const { basic, ranged } = R.roles;
+            if (owner >= 0) {
+              units[basic] = CAMPAIGN.startingUnits;
+            } else {
+              units[basic] = CAMPAIGN.startingUnits + rndInt(st.rng, 3);
+              if (ranged && (st.territories[id]?.fortress || st.territories[id]?.terrain === 'fortress' || st.territories[id]?.hex === 'fortress')) units[ranged] = 1;
+            }
+            st.territories[id] = { ...st.territories[id], owner, units, locked: zero(R), ...(hasBuildings ? { buildings: st.territories[id]?.buildings ?? [] } : {}) };
+          });
+        }
         cursor.stage = 'main';
         cursor.section = 'mapTurn';
         cursor.stepIndex = 0;
@@ -148,6 +179,17 @@ export function handleSetup(st, a, R) {
     if (allUnitsDone) {
       st.setupPool = null;
       st.setupUnits = null;
+      const CAMPAIGN = R.campaign;
+      const { basic, ranged } = R.roles;
+      for (const t of Object.values(st.territories)) {
+        if (t.owner == null || t.owner < 0) {
+          t.owner = -1;
+          t.units = zero(R);
+          t.units[basic] = CAMPAIGN.startingUnits + rndInt(st.rng, 3);
+          if (ranged && (t.fortress || t.terrain === 'fortress' || t.hex === 'fortress')) t.units[ranged] = 1;
+          t.locked = zero(R);
+        }
+      }
       cursor.stage = 'main';
       cursor.section = 'mapTurn';
       cursor.stepIndex = 0;
