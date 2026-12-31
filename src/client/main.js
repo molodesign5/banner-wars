@@ -160,6 +160,7 @@ const battleView = new BattleView($('#battleOverlay'), { dispatch: doDispatch },
 $('#zoomIn').addEventListener('click', () => map.camera.zoomIn());
 $('#zoomOut').addEventListener('click', () => map.camera.zoomOut());
 $('#zoomReset').addEventListener('click', () => map.fitToMap());
+$('#mapFullscreen').addEventListener('click', () => $('#btnFullscreen')?.click());
 $('#rotateTile').addEventListener('click', () => {
   if (!map.pendingSlot || !map.placingTile) return;
   pendingRot = (pendingRot + 1) % 6;

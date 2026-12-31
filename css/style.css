@@ -157,7 +157,7 @@ table.final th, table.final td { text-align: left; padding: 4px 6px; border-bott
   #layout { grid-template-columns: 1fr; }
   .battle-wrap { grid-template-columns: 1fr; }
 }
-@media (max-width: 860px) {
+@media (max-width: 980px) {
   html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
   #app { height: 100dvh; max-width: none; padding: 0; display: flex; flex-direction: column; }
   #topbar { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 8px; right: 8px; z-index: 26; padding: 0; gap: 6px; pointer-events: none; justify-content: flex-end; align-items: flex-start; flex-wrap: nowrap; }
@@ -169,17 +169,19 @@ table.final th, table.final td { text-align: left; padding: 4px 6px; border-bott
   .top-actions .btn { padding: 8px 12px; text-align: left; }
   .speed { display: none; }
   #layout { flex: 1 1 auto; min-height: 0; display: block; position: relative; }
-  #mapWrap { height: 100%; min-height: 0; padding: 0; border: 0; border-radius: 0; overflow: hidden; display: flex; align-items: flex-start; justify-content: center; }
-  #map { width: auto; height: 100%; max-width: none; aspect-ratio: 8 / 5; object-fit: contain; border-radius: 0; flex: 0 0 auto; }
+  #mapWrap { height: 100%; min-height: 0; padding: max(52px, calc(env(safe-area-inset-top) + 44px)) 0 0; border: 0; border-radius: 0; overflow: hidden; display: flex; align-items: flex-start; justify-content: center; }
+  /* Keep the 8:5 canvas inside the usable screen area; height:100% made it
+     wider than portrait screens and pushed the map behind the bottom drawer. */
+  #map { width: min(100vw, 120dvh); height: auto; max-width: none; max-height: 75dvh; aspect-ratio: 8 / 5; object-fit: contain; border-radius: 0; flex: 0 0 auto; }
   #hint { display: none; }
   .map-tools { top: max(8px, env(safe-area-inset-top)); right: 54px; flex-direction: row; gap: 4px; }
   .map-tools .btn { min-width: 34px; min-height: 34px; padding: 3px 7px; font-size: 13px; }
-  .placement-tools { bottom: max(14px, calc(env(safe-area-inset-bottom) + 10px)); max-width: calc(100vw - 20px); justify-content: center; flex-wrap: wrap; }
-  #side { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; max-height: min(68dvh, 620px); padding: 4px 8px calc(6px + env(safe-area-inset-bottom)); gap: 5px; overflow-y: auto; background: #101f28f2; border-top: 1px solid var(--line); border-radius: 12px 12px 0 0; touch-action: pan-y; transition: transform 0.2s ease; }
+  .placement-tools { bottom: calc(52px + env(safe-area-inset-bottom)); max-width: calc(100vw - 20px); justify-content: center; flex-wrap: wrap; }
+  #side { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; max-height: min(68dvh, 620px); padding: 4px 8px calc(6px + env(safe-area-inset-bottom)); gap: 5px; overflow-y: auto; background: #101f28f2; border-top: 1px solid var(--line); border-radius: 12px 12px 0 0; touch-action: pan-y; transition: transform 0.22s ease, max-height 0.22s ease; }
   #side.dragging { transition: none; }
   #side > div, .logbox { flex: 0 0 auto; }
   #side:not(.expanded) > #players, #side:not(.expanded) > #selBox, #side:not(.expanded) > .logbox { display: none; }
-  #side:not(.expanded) { max-height: none; padding: 4px 8px calc(4px + env(safe-area-inset-bottom)); gap: 4px; }
+  #side:not(.expanded) { max-height: 148px; padding: 4px 8px calc(4px + env(safe-area-inset-bottom)); gap: 4px; }
   .side-header { display: flex; align-items: center; gap: 6px; position: sticky; top: 0; z-index: 2; background: #101f28f2; padding-bottom: 0; touch-action: none; }
   #sideToggle { display: block; flex: 1 1 auto; min-height: 28px; padding: 2px 10px; font-size: 12px; border-radius: 6px; }
   #sideClose { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; min-height: 28px; padding: 0 6px; font-size: 17px; line-height: 1; border-radius: 6px; }
@@ -200,7 +202,7 @@ table.final th, table.final td { text-align: left; padding: 4px 6px; border-bott
   #miniOverlay .touch { left: 8px; right: 8px; bottom: 0; }
   #miniOverlay .touch .btn { flex-basis: 34vw; max-width: 136px; min-height: 42px; }
 }
-@media (max-width: 860px) {
+@media (max-width: 980px) {
   .overlay { height: 100dvh; overflow: hidden; padding: max(6px, env(safe-area-inset-top)) 8px max(6px, env(safe-area-inset-bottom)); }
   .battle-wrap { display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 4px; max-height: 100%; overflow: hidden; }
   .battle-main { width: 100%; min-height: 0; display: flex; flex-direction: column; }
@@ -223,13 +225,13 @@ table.final th, table.final td { text-align: left; padding: 4px 6px; border-bott
   #miniOverlay .mini-wrap { max-height: 100%; }
   #miniCanvas { width: auto; height: min(66dvh, 50vw); max-width: 100%; margin: 0 auto; }
 }
-@media (max-width: 860px) and (max-height: 520px) and (orientation: landscape) {
+@media (max-width: 980px) and (max-height: 520px) and (orientation: landscape) {
   .battle-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(190px, 0.75fr); gap: 8px; }
   .battle-main { min-width: 0; position: relative; }
   #bCanvas { width: min(100%, 72dvh); max-height: 54dvh; }
   .battle-side { align-self: center; }
 }
-@media (max-width: 860px) {
+@media (max-width: 980px) {
   html:has(body.sandbox-page) { height: 100%; overflow: hidden; }
   body.sandbox-page { position: fixed; inset: 0; height: auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
   body.sandbox-page #app { height: auto; min-height: 100%; display: block; overflow: visible; padding: 8px; }
@@ -290,7 +292,7 @@ table.final th, table.final td { text-align: left; padding: 4px 6px; border-bott
   .action-buttons, #setupTray, .seat-ready-row { display: flex; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; gap: 8px; padding-bottom: 4px; }
   .action-buttons > *, #setupTray > *, .seat-ready-row > * { flex: 0 0 auto; }
   #setupTray button, .action-buttons button, #turnBox [data-act="end"], #battleOverlay button { min-height: 44px; min-width: 44px; touch-action: manipulation; }
-  #side, .modal-back, #battleOverlay, #packLoading { height: 100vh; height: 100dvh; }
+  .modal-back, #battleOverlay, #packLoading { height: 100vh; height: 100dvh; }
   #side, #battleOverlay { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
   #turnBox [data-act="end"] { position: sticky; bottom: 0; z-index: 1; }
   .battle-action-pill.locked { opacity: 0.45; }

@@ -222,13 +222,18 @@ export class MapView {
       if (step?.id === 'build_map' && canAct) {
         const R = rulesFor(st);
         const slots = (R.rules?.movement?.validHexSlots ? R.rules.movement.validHexSlots(st) : []);
+        const firstTile = this.hexes.length === 0;
         for (const s of slots) {
           const { x, y } = axialToPixel(s.q, s.r, HEX_R, this.mapWidth / 2, this.mapHeight / 2);
           ctx.save();
           traceHexPath(ctx, x, y, HEX_R);
-          ctx.setLineDash([6, 5]);
-          ctx.lineWidth = 1.5;
-          ctx.strokeStyle = 'rgba(242,236,216,0.35)';
+          // With no tiles yet there is only one legal target. Give it a clear
+          // filled landing pad so the first placement is obvious on phones.
+          ctx.fillStyle = firstTile ? 'rgba(246,207,99,0.2)' : 'rgba(242,236,216,0.06)';
+          ctx.fill();
+          ctx.setLineDash(firstTile ? [] : [8, 6]);
+          ctx.lineWidth = firstTile ? 4 : 2.5;
+          ctx.strokeStyle = firstTile ? '#f6cf63' : 'rgba(242,236,216,0.65)';
           ctx.stroke();
           ctx.restore();
         }
