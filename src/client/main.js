@@ -10,7 +10,7 @@ import { createAudio } from './audio.js';
 import { createHome } from './home.js';
 import { initPwa } from './pwa.js';
 import { unitDetails, unitSummary } from './unitInfo.js';
-import { projectFlowState } from '../shared/engine/flowCursor.js';
+import { projectPending } from '../shared/rules/actions.js';
 
 import { rulesFor, listPacks } from '../shared/packs/index.js';
 let activePack = rulesFor();
@@ -545,7 +545,7 @@ function renderOverlays(st) {
 }
 
 function renderAll() {
-  const st = projectFlowState(session.state, online?.seat ?? session.state.current, rulesFor(session.state));
+  const st = projectPending(session.state, online?.seat ?? session.state.current);
   activePack = rulesFor(st);
   UNITS = activePack.units;
   UNIT_KEYS = activePack.unitKeys;

@@ -275,3 +275,28 @@ function doTradeBank(st, a) {
   log(st, `${p.name} trades ${amt} ${give} for ${recvAmt} ${receive} with the bank.`);
   return null;
 }
+
+export function projectPending(state, viewerSeat) {
+  if (!state?.cursor?.pendingOrders) return state;
+  const cursor = state.cursor;
+  const R = rulesFor(state);
+  const phase = R.flow?.mapTurn?.phases?.[cursor.phaseIndex];
+  if (phase?.cadence !== 'simultaneous') return state;
+  const revealed = (cursor.seats || []).every(id => (cursor.readySeats || []).includes(id));
+  // Redact opponents' pending orders unless revealed.
+  const pendingOrders = revealed
+    ? cursor.pendingOrders
+    : Object.fromEntries(Object.entries(cursor.pendingOrders).filter(([seat]) => Number(seat) === viewerSeat));
+  const clone = structuredClone(state);
+  clone.cursor = null;
+  const seatsToApply = revealed ? (cursor.seats || []) : [viewerSeat];
+  for (const seat of seatsToApply) {
+    for (const action of (cursor.pendingOrders?.[seat] || [])) {
+      clone.current = seat;
+      const err = handle(clone, { ...action, by: seat });
+      if (err) break;
+    }
+  }
+  clone.cursor = { ...cursor, pendingOrders };
+  return clone;
+}
