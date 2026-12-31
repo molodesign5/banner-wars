@@ -2,6 +2,7 @@
 
 import { rulesFor, hasTrait } from '../packs/index.js';
 import { applyPlaceTile } from '../tiles.js';
+import { checkEndGame } from '../packs/base/rules/turn.js';
 import { handleSetup } from './setupHandlers.js';
 import { createCombatFlow } from '../combatFlow.js';
 import { canRunAction, recordAction, advanceCursor } from '../engine/flowCursor.js';
@@ -22,6 +23,7 @@ export function applyAction(state, action) {
     const R = rulesFor(st);
     const err = handleSetup(st, action || {}, R);
     if (err) return { ok: false, error: err };
+    if (R.flow?.endGame) checkEndGame(st, R);
     st.actionCount++;
     return { ok: true, state: st };
   }
@@ -30,12 +32,15 @@ export function applyAction(state, action) {
     try { flowResult = applyFlowAction(st, action || {}); }
     catch (e) { return { ok: false, error: 'Internal flow error: ' + e.message }; }
     if (flowResult) return flowResult;
+    if (rulesFor(st).flow?.endGame) checkEndGame(st, rulesFor(st));
     st.actionCount++;
     return { ok: true, state: st };
   }
   let err;
   try { err = handle(st, action || {}); } catch (e) { err = 'Internal error: ' + e.message; }
   if (err) return { ok: false, error: err };
+  const R = rulesFor(st);
+  if (R.flow?.endGame) checkEndGame(st, R);
   st.actionCount++;
   return { ok: true, state: st };
 }

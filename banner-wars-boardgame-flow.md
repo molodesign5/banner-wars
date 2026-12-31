@@ -372,6 +372,8 @@ Implementation contract (keep base `setupSteps: []` and all existing base digest
   3. Verify `npm test` green with setup-enabled packs.
 
 ### Milestone 5: Classic Options, End-Game Scoring & Showcase Pack
+
+Implementation contract (keep all options opt-in so base/setupTest digests stay identical).
 - **Files:** `src/shared/packs/base/rules/turn.js`, `src/shared/packs/catanHybrid/` (new example pack), `src/shared/packs/index.js`, `tools/baseline-test.mjs`.
 - **Tasks:**
   1. Implement `endGame.conditions` evaluation (`territory_ratio`, `last_standing`, `max_rounds`, `victory_points`, `custom`), weighted `scoring`, and `tieBreakers`.
