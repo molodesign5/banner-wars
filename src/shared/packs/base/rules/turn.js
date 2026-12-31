@@ -191,6 +191,7 @@ export function createGame({
   maxRounds,
   battleMode = 'manual',
   mapMode = 'classic',
+  buildMap,
   pack = 'base',
 }, R) {
   if (!R) throw new Error('createGame needs the active pack data.');
@@ -239,7 +240,7 @@ export function createGame({
   };
 
   const setupSteps = R.flow?.setupSteps || [];
-  const isSetup = Array.isArray(setupSteps) && setupSteps.length > 0;
+  const isSetup = Array.isArray(setupSteps) && setupSteps.length > 0 && buildMap !== 'auto';
 
   if (isSetup) {
     st.territories = {};
