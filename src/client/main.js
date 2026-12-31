@@ -299,7 +299,7 @@ function mapUi() {
 
 function renderMap() {
   if (!session) return;
-  const st = session.state;
+  const st = ui.viewState || session.state;
   const setup = st.cursor?.stage === 'setup';
   if (setup) {
     const canAct = online?.seat == null || online.seat === st.cursor.activeSeat;
@@ -587,7 +587,9 @@ function renderOverlays(st) {
 }
 
 function renderAll() {
-  const st = projectPending(session.state, online ? online.seat : null);
+  const localViewerSeat = online ? online.seat : (session.state?.cursor?.stage === 'setup' ? null : (session.state?.cursor?.section === 'mapTurn' && session.state?.cursor?.phaseIndex === 0 ? 0 : session.state?.current));
+  const st = projectPending(session.state, localViewerSeat);
+  ui.viewState = st;
   activePack = rulesFor(st);
   UNITS = activePack.units;
   UNIT_KEYS = activePack.unitKeys;
