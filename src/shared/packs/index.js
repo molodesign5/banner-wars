@@ -105,7 +105,7 @@ export function registerPack(data, rules) {
     tiles: raw.tiles,
     buildings: raw.buildings,
     sprites: buildSprites(raw),
-    hexagones: raw.hexagones || {},
+    hexagones: { ...hexagones, ...(raw.hexagones || {}) },
     flow: raw.flow,
     rules: mergedRules,
     territories: territories.map(t => {

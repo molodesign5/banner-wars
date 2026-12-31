@@ -58,15 +58,16 @@ export function handleSetup(st, a, R) {
       if (!adjacent) return 'Not adjacent to a placed hex.';
     }
 
-    const def = (R.data?.hexagones || R.hexagones || {})[terrain] || {};
+    const def = (R.hexagones || R.data?.hexagones || {})[terrain] || {};
     st.territories[id] = {
       owner: null, units: zero(R), locked: zero(R), q, r, rotation,
       name: def.name ?? terrain,
-      income: def.income ?? 1,
-      fortress: !!def.fortress,
-      railway: !!def.railway,
       terrain: def.terrain ?? terrain,
+      fortress: Boolean(def.fortress),
+      railway: Boolean(def.railway),
+      income: def.income ?? 1,
       sprite: def.sprite,
+      hexSprite: def.sprite,
     };
     st.setupPool[terrain] -= 1;
     st.adj = deriveHexAdjacency(st.territories);

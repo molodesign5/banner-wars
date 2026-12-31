@@ -140,7 +140,16 @@ export class MapView {
     this.mapWidth = R.config.mapWidth ?? MAP_W;
     this.mapHeight = R.config.mapHeight ?? MAP_H;
     const base = new Map(R.territories.map(t => [String(t.id), t]));
-    const merged = Object.entries(st.territories).map(([id, s]) => ({ ...(base.get(id) ?? {}), ...s, id }));
+    const hexDefs = R.hexagones || R.data?.hexagones || {};
+    const merged = Object.entries(st.territories).map(([id, s]) => {
+      const m = { ...(base.get(id) ?? {}), ...s, id };
+      const key = m.fortress ? 'fortress' : (m.railway ? 'railway' : m.terrain);
+      const def = hexDefs[key] || Object.values(hexDefs).find(d => (d.terrain ?? d.id) === m.terrain && Boolean(d.fortress) === Boolean(m.fortress) && Boolean(d.railway) === Boolean(m.railway));
+      if (!m.hexSprite) m.hexSprite = m.sprite || def?.sprite || 'hexTile';
+      if (!m.sprite) m.sprite = m.hexSprite;
+      if (!m.name) m.name = def?.name || m.terrain || id;
+      return m;
+    });
     this.hexes = layoutTerritoryHexes(merged, this.mapWidth, this.mapHeight);
     this.hexById = Object.fromEntries(this.hexes.map((h) => [h.id, h]));
   }
@@ -328,8 +337,11 @@ export class MapView {
       c.stroke();
     };
 
-    // 1. Upright edge-to-edge hex plate
-    const hexSpriteKey = t.hexSprite || 'hexTile';
+    const hexDefs = rulesFor(st).hexagones || rulesFor(st).data?.hexagones || {};
+    const hexKey = t.fortress ? 'fortress' : (t.railway ? 'railway' : t.terrain);
+    const hexDef = hexDefs[hexKey] || Object.values(hexDefs).find(d => (d.terrain ?? d.id) === t.terrain && Boolean(d.fortress) === Boolean(t.fortress) && Boolean(d.railway) === Boolean(t.railway));
+    const hexSpriteKey = t.hexSprite || t.sprite || hexDef?.sprite || 'hexTile';
+    const label = t.name || hexDef?.name || t.terrain || t.id;
     drawBox(ctx, hexSpriteKey, x - HEX_BOX / 2, y - HEX_BOX / 2, HEX_BOX, HEX_BOX, this.sprites, fallbackHex, hexTint);
 
     if (t.id === ui.selected) {
@@ -374,9 +386,9 @@ export class MapView {
     ctx.textBaseline = 'middle';
     ctx.lineWidth = 3.5;
     ctx.strokeStyle = 'rgba(10,18,24,0.7)';
-    ctx.strokeText(t.name, x, y - 22);
+    ctx.strokeText(label, x, y - 22);
     ctx.fillStyle = '#f2ecd8';
-    ctx.fillText(t.name, x, y - 22);
+    ctx.fillText(label, x, y - 22);
 
     const sel = t.id === ui.selected;
     ctx.beginPath();
