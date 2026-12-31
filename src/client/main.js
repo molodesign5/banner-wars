@@ -825,7 +825,8 @@ function showSetup() {
   let count = 3;
   let battleMode = 'manual';
   let mapMode = 'classic';
-  let buildMap = 'auto';
+  let buildMap = 'players';
+  let placeUnits = 'players';
   let packId = listPacks()[0]?.id || 'base';
   const names = Array.from({ length: 6 }, (_, i) => `Player ${i + 1}`);
   const ai = [false, true, true, true, true, true];
@@ -856,6 +857,12 @@ function showSetup() {
          <option value="players" ${buildMap === 'players' ? 'selected' : ''}>By players (setup)</option>
       </select>
      </div>
+      <div class="field"><label for="pmap">Unit placement</label>
+       <select id="pmap">
+         <option value="auto" ${placeUnits === 'auto' ? 'selected' : ''}>Automatic</option>
+         <option value="players" ${placeUnits === 'players' ? 'selected' : ''}>By players (setup)</option>
+      </select>
+     </div>
       
       <div class="field"><label for="pack">Rules pack</label>
        <select id="pack">${listPacks().map(p => `<option value="${p.id}" ${p.id === packId ? 'selected' : ''}>${p.name}</option>`).join('')}</select>
@@ -871,6 +878,7 @@ function showSetup() {
     body.querySelector('#bmode').addEventListener('change', e => { battleMode = e.target.value; });
     body.querySelector('#mmode').addEventListener('change', e => { mapMode = e.target.value; });
     body.querySelector('#bmap').addEventListener('change', e => { buildMap = e.target.value; });
+    body.querySelector('#pmap').addEventListener('change', e => { placeUnits = e.target.value; });
     body.querySelector('#pack').addEventListener('change', e => { packId = e.target.value; });
     body.querySelectorAll('[data-name]').forEach(el => el.addEventListener('input', () => { names[el.dataset.name] = el.value; }));
     body.querySelectorAll('[data-ai]').forEach(el => el.addEventListener('change', () => { ai[el.dataset.ai] = el.value === '1'; }));
@@ -884,6 +892,7 @@ function showSetup() {
         battleMode,
         mapMode,
         buildMap,
+        placeUnits,
         pack: packId,
         players: Array.from({ length: count }, (_, i) => ({ name: names[i].trim() || `Player ${i + 1}`, ai: ai[i] })),
       });

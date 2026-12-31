@@ -16,7 +16,8 @@ function snakeAdvance(cursor, playerCount) {
 }
 
 function stepDef(st, R) {
-  return (R.flow?.setupSteps || [])[st.cursor.stepIndex];
+  const steps = st.setupSteps || R.flow?.setupSteps || [];
+  return steps[st.cursor.stepIndex];
 }
 
 export function handleSetup(st, a, R) {
@@ -69,11 +70,29 @@ export function handleSetup(st, a, R) {
     // transition check
     const poolSum = Object.values(st.setupPool).reduce((a, b) => a + b, 0);
     if (poolSum <= 0) {
-      cursor.stepIndex = 1;
-      cursor.activeSeat = 0;
-      cursor.snakeDir = 1;
-      cursor.actionsUsed = 0;
-      cursor.stepActionCount = 0;
+      const steps = st.setupSteps || R.flow?.setupSteps || [];
+      if (cursor.stepIndex + 1 < steps.length) {
+        cursor.stepIndex += 1;
+        cursor.activeSeat = 0;
+        cursor.snakeDir = 1;
+        cursor.actionsUsed = 0;
+        cursor.stepActionCount = 0;
+      } else {
+        // transition to main
+        st.setupPool = null;
+        st.setupUnits = null;
+        cursor.stage = 'main';
+        cursor.section = 'mapTurn';
+        cursor.stepIndex = 0;
+        cursor.phaseIndex = 0;
+        cursor.round = 1;
+        cursor.activeSeat = 0;
+        cursor.actionsUsed = 0;
+        st.phase = 'main';
+        st.cursor = cursor;
+        const turnMod = rulesFor(st).rules.turn;
+        if (turnMod?.onGameStart) turnMod.onGameStart(st, rulesFor(st));
+      }
     }
     return null;
   }
@@ -90,14 +109,14 @@ export function handleSetup(st, a, R) {
     if (!st.setupUnits[seat] || !(unitType in st.setupUnits[seat])) return 'Invalid unit type.';
     if (st.setupUnits[seat][unitType] < count) return 'Not enough units.';
 
-    const unownedExists = Object.values(st.territories).some(t => t.owner == null);
+    const unownedExists = Object.values(st.territories).some(t => t.owner == null || t.owner < 0);
     if (unownedExists) {
-      if (terr.owner != null) return 'Must claim an unowned hex.';
+      if (terr.owner != null && terr.owner >= 0) return 'Must claim an unowned hex.';
     } else {
       if (terr.owner !== seat) return 'Must reinforce owned hex.';
     }
 
-    if (terr.owner == null) terr.owner = seat;
+    if (terr.owner == null || terr.owner < 0) terr.owner = seat;
     if (!terr.units) terr.units = zero(R);
     terr.units[unitType] = (terr.units[unitType] || 0) + count;
     st.setupUnits[seat][unitType] -= count;
@@ -113,7 +132,7 @@ export function handleSetup(st, a, R) {
 
     // transition to main?
     const allUnitsDone = st.setupUnits.every(u => Object.values(u).every(v => v <= 0));
-    if (cursor.stepIndex === 1 && allUnitsDone) {
+    if (allUnitsDone) {
       st.setupPool = null;
       st.setupUnits = null;
       cursor.stage = 'main';

@@ -192,6 +192,7 @@ export function createGame({
   battleMode = 'manual',
   mapMode = 'classic',
   buildMap,
+  placeUnits,
   pack = 'base',
 }, R) {
   if (!R) throw new Error('createGame needs the active pack data.');
@@ -239,17 +240,39 @@ export function createGame({
     actionCount: 0,
   };
 
-  const setupSteps = R.flow?.setupSteps || [];
-  const isSetup = Array.isArray(setupSteps) && setupSteps.length > 0 && buildMap !== 'auto';
+  const allSteps = R.flow?.setupSteps || [];
+  const setupSteps = allSteps.filter(step => {
+    const isHex = step.allowedActions?.includes('PLACE_HEX');
+    const isUnit = step.allowedActions?.includes('PLACE_INITIAL_UNIT');
+    if (isHex && buildMap === 'auto') return false;
+    if (isUnit && placeUnits === 'auto') return false;
+    return true;
+  });
+  const isSetup = Array.isArray(setupSteps) && setupSteps.length > 0;
 
+  const hasBuildMap = setupSteps.some(s => s.allowedActions?.includes('PLACE_HEX'));
+  if (isSetup && !hasBuildMap) {
+    // Auto-generate the map, then run unit placement setup on top of it.
+    if (resolvedMapMode === 'hex') {
+      generateHexMap(st, CAMPAIGN.hexTiles, seed);
+    } else {
+      applyClassicHexLayout(R.territories).forEach((t) => {
+        st.territories[t.id] = { owner: NEUTRAL, units: zero(R), locked: zero(R), q: t.q, r: t.r, ...(hasBuildings ? { buildings: [] } : {}) };
+      });
+      st.adj = deriveHexAdjacency(st.territories);
+    }
+  }
   if (isSetup) {
-    st.territories = {};
-    st.adj = {};
+    if (hasBuildMap) { st.territories = {}; st.adj = {}; }
+    else { /* keep generated map */ if (!st.adj) st.adj = {}; }
     st.phase = 'setup';
     st.stage = 'setup';
-    st.setupPool = structuredClone(setupSteps[0].pool || {});
-    const unitsPerPlayer = setupSteps[1]?.unitsPerPlayer || {};
-    st.setupUnits = st.players.map(() => ({ ...unitsPerPlayer }));
+    st.setupSteps = structuredClone(setupSteps);
+    const poolStep = setupSteps.find(s => s.pool);
+    st.setupPool = poolStep ? structuredClone(poolStep.pool || {}) : null;
+    const unitsStep = setupSteps.find(s => s.unitsPerPlayer);
+    const unitsPerPlayer = unitsStep?.unitsPerPlayer || {};
+    st.setupUnits = unitsStep ? st.players.map(() => ({ ...unitsPerPlayer })) : null;
     st.current = 0;
     st.order = st.players.map(p => p.id);
     st.orderIdx = 0;

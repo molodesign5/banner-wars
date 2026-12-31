@@ -33,9 +33,9 @@ export function nextAiAction(st) {
   }
   if (st.phase === 'battleResult') return { type: 'BATTLE_RESULT_CLOSE', by };
   if (st.phase === 'setup') {
-    const step = (rulesFor(st).flow?.setupSteps || [])[st.cursor.stepIndex];
+    const step = (st.setupSteps || rulesFor(st).flow?.setupSteps || [])[st.cursor.stepIndex];
     if (!step) return null;
-    if (step.allowedActions.includes('PLACE_HEX')) {
+    if (step.allowedActions.includes('PLACE_HEX') && st.setupPool) {
       const terr = Object.keys(st.setupPool).find(t => st.setupPool[t] > 0);
       const placed = Object.keys(st.territories);
       let q = 0, r = 0;
@@ -56,7 +56,7 @@ export function nextAiAction(st) {
     }
     if (step.allowedActions.includes('PLACE_INITIAL_UNIT')) {
       const unitType = Object.keys(st.setupUnits[by]).find(u => st.setupUnits[by][u] > 0);
-      const unowned = Object.keys(st.territories).find(id => st.territories[id].owner == null);
+      const unowned = Object.keys(st.territories).find(id => st.territories[id].owner == null || st.territories[id].owner < 0);
       const target = unowned || Object.keys(st.territories).find(id => st.territories[id].owner === by);
       return { type: 'PLACE_INITIAL_UNIT', seat: by, territoryId: target, unitType, count: 1, by };
     }
