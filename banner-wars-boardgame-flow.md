@@ -263,34 +263,43 @@ Execute one milestone per commit. Keep `npm test` green after every milestone.
 - **Tasks:**
   1. Initialize `st.setupPool`, `st.setupUnits`, and a `build_map`/`place_units` setup cursor when `flow.setupSteps` is non-empty.
   2. Wire `createCursor(..., 'setup')` and gate `applyAction` through `canRunAction` for setup actions.
-  3. Ensure transition from last setup step into Round 1 Phase 0 resets setup state.
+  3. When `flow.setupSteps` is empty (as in base), skip stage `setup` and enter stage `main` directly so existing base digests stay identical.
+  4. When stepping from `build_map` to `place_units`, reset `activeSeat: 0`, `snakeDir: 1`, and `actionsUsed: 0`.
+  5. On transitioning to main (round 1, phase 0), set `st.setupPool = null` and `st.setupUnits = null` before calling `rules.turn.onGameStart(st)`.
 
 #### Milestone 4b: Hex Placement & Adjacency
 - **Files:** `src/shared/engine/hex.js`, `src/shared/tiles.js`, `src/shared/packs/base/rules/movement.js`.
 - **Tasks:**
-  1. Implement `PLACE_HEX` handler: validate ghost slot, pool availability, edge matching, and update `st.adj`.
-  2. Derive and store edge-rotation metadata for each placed hex.
-  3. Add deterministic replay coverage for snake-order multi-player placement.
+  1. Force the first hex at `(0, 0)`.
+  2. For subsequent hexes, default `rules.movement.validHexSlots(st)` to empty axial neighbors adjacent to at least one placed hex within max distance 3 of `(0, 0)` (no radius cap if a pack overrides `validHexSlots`).
+  3. Default rotation to `0` (0..5 integer) and keep edge-matching / forbidden-adjacency rules opt-in via pack hooks rather than active by default.
+  4. Assign territory IDs deterministically and keep `st.adj` sorted canonically.
+  5. Implement `PLACE_HEX` handler with validation against `st.setupPool`.
 
 #### Milestone 4c: Initial Unit Placement
 - **Files:** `src/shared/packs/base/rules/turn.js`, `src/shared/packs/base/rules/movement.js`.
 - **Tasks:**
   1. Implement `PLACE_INITIAL_UNIT` handler with quota validation against `st.setupUnits`.
-  2. Enforce starting-territory ownership and unit caps.
-  3. Transition to `main` phase only when all starting units are placed.
+  2. Enforce `count === 1` whenever `step.quotaPerTurn === 1` (so `{ infantry: 4, cavalry: 1 }` runs 5 snake turns per seat).
+  3. While any unowned claimable hex exists, `PLACE_INITIAL_UNIT` must target an unowned hex; once every claimable hex is owned, it may reinforce any hex owned by `activeSeat`.
+  4. Treat all placed hexes (including fortress) as claimable unless a pack rule excludes a terrain type.
+  5. No per-hex unit cap beyond remaining `st.setupUnits[seatId][unitType]`.
+  6. Transition to `main` phase only when all starting units are placed.
 
 #### Milestone 4d: Map View & Terrain Tray UI
 - **Files:** `src/client/mapView.js`, `src/client/sprites.js`, `src/client/main.js`.
 - **Tasks:**
-  1. Render ghost hex slots and highlight valid placements during `build_map`.
-  2. Render a compact terrain/unit tray with remaining piece counts for the active seat.
+  1. Auto-select the first terrain (in `build_map`) or unit type (in `place_units`) with count > 0 for the active seat.
+  2. Support rotating the previewed hex in 0..5 steps via the R key or a compact rotate button in the tray.
+  3. Only show ghost hex slots and dispatch `PLACE_HEX` / `PLACE_INITIAL_UNIT` when the local viewer controls `st.cursor.activeSeat`.
+  4. Render a compact terrain/unit tray with remaining piece counts for the active seat.
   3. Add click handlers that dispatch `PLACE_HEX` / `PLACE_INITIAL_UNIT`.
 
-#### Milestone 4e: Validation & Baseline
-- **Files:** `tools/baseline-test.mjs`, `tools/sim-test.mjs`.
+#### Milestone 4e: Validation, AI & Baselines
+- **Files:** `tools/baseline-test.mjs`, `tools/sim-test.mjs`, `src/shared/ai.js`.
 - **Tasks:**
-  1. Add seeded replay tests for full setup (24 hexes + starting units) across 4 players.
-  2. Re-record baseline digests after intended setup behavior changes.
+  1. Do not overwrite existing base baseline digests; keep base unchanged and add new seeded digest tests for a 4-player setup-enabled test pack (24 hexes + starting units in snake order).
+  2. Add minimal deterministic bot selection for `PLACE_HEX` and `PLACE_INITIAL_UNIT` using `st.rng` so `tools/sim-test.mjs` can run full setup games headlessly.
   3. Verify `npm test` green with setup-enabled packs.
 
 ### Milestone 5: Classic Options, End-Game Scoring & Showcase Pack
