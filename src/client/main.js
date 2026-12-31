@@ -99,7 +99,17 @@ function doDispatch(action) {
 
 const isAi = (st, id) => id === -1 || (id !== null && st.players[id].ai);
 const isMine = (st, id) => !isAi(st, id) && (!online || id === online.seat);
-const humanMain = st => st && st.phase === 'main' && isMine(st, st.current);
+const humanMain = st => {
+  if (!st || st.phase !== 'main') return false;
+  if (st.cursor?.section === 'mapTurn') {
+    const phase = rulesFor(st).flow.mapTurn.phases[st.cursor.phaseIndex];
+    if (phase?.cadence === 'simultaneous') {
+      const mySeat = online?.seat ?? st.current;
+      return !st.cursor.readySeats?.includes(mySeat) && isMine(st, mySeat);
+    }
+  }
+  return isMine(st, st.current);
+};
 
 // ------------------------------------------------------------------------------------------------
 // Views
