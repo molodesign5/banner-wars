@@ -165,3 +165,15 @@ export function validateFlow(raw) {
   }
   return errors;
 }
+
+export function activeSetupStep(st, flow) {
+  if (st?.setupSteps) {
+    return st.setupSteps?.[st?.cursor?.stepIndex];
+  }
+  const steps = flow?.setupSteps || [];
+  if (st?.cursor?.stepId != null) {
+    const found = steps.find(x => x?.id === st.cursor.stepId);
+    if (found) return found;
+  }
+  return steps[st?.cursor?.stepIndex];
+}

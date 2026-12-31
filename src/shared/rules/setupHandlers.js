@@ -84,7 +84,12 @@ export function handleSetup(st, a, R) {
     const poolSum = Object.values(st.setupPool).reduce((a, b) => a + b, 0);
     if (poolSum <= 0) {
       const steps = st.setupSteps || R.flow?.setupSteps || [];
-      if (cursor.stepIndex + 1 < steps.length) {
+      const nextStep = steps[cursor.stepIndex + 1];
+      const nextActive = !!nextStep && (
+        (nextStep.allowedActions?.includes('PLACE_HEX') && !!st.setupPool) ||
+        (nextStep.allowedActions?.includes('PLACE_INITIAL_UNIT') && !!st.setupUnits)
+      );
+      if (cursor.stepIndex + 1 < steps.length && nextActive) {
         cursor.stepIndex += 1;
         cursor.activeSeat = 0;
         cursor.snakeDir = 1;
@@ -92,7 +97,7 @@ export function handleSetup(st, a, R) {
         cursor.stepActionCount = 0;
       } else {
         // transition to main
-        const hasPlaceUnits = (st.setupSteps || []).some(ss => ss.allowedActions?.includes('PLACE_INITIAL_UNIT'));
+        const hasPlaceUnits = !!st.setupUnits;
         st.setupPool = null;
         st.setupUnits = null;
         if (!hasPlaceUnits) {

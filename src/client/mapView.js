@@ -5,6 +5,7 @@ import { drawBox, drawTile } from './drawHelpers.js';
 import { axialToPixel, hexKey, openPlacementSlots, pixelToAxial, applyClassicHexLayout } from '../shared/hex.js';
 import { createCamera } from './camera.js';
 import { rulesFor } from '../shared/packs/index.js';
+import { activeSetupStep } from '../shared/engine/flowCursor.js';
 
 const BADGE_R = 13;
 const MAP_W = 960;
@@ -95,7 +96,7 @@ export class MapView {
       const id = hit ? hit.id : null;
       let slot = !hit && this.placingTile && this.isOpenSlot(q, r) ? { q, r } : null;
       if (!id && !slot && this.lastState?.cursor?.stage === 'setup') {
-        const step = (rulesFor(this.lastState).flow?.setupSteps || [])[this.lastState.cursor.stepIndex];
+        const step = activeSetupStep(this.lastState, rulesFor(this.lastState).flow);
         if (step?.id === 'build_map') {
           const R = rulesFor(this.lastState);
           const slots = R.rules?.movement?.validHexSlots ? R.rules.movement.validHexSlots(this.lastState) : [];
@@ -210,7 +211,7 @@ export class MapView {
     const setup = st?.cursor?.stage === 'setup';
     if (setup) {
       for (const h of this.hexes) this.drawTerritory(ctx, st, h, ui);
-      const step = (rulesFor(st).flow?.setupSteps || [])[st.cursor.stepIndex];
+      const step = activeSetupStep(st, rulesFor(st).flow);
       const canAct = !!ui.setupCanAct;
       if (step?.id === 'build_map' && canAct) {
         const R = rulesFor(st);
@@ -231,6 +232,22 @@ export class MapView {
           traceHexPath(ctx, x, y, HEX_R);
           ctx.fillStyle = 'rgba(246,207,99,0.22)';
           ctx.fill();
+          ctx.restore();
+        }
+      }
+      if (step?.id === 'place_units' && canAct) {
+        const unownedExists = Object.values(st.territories).some(t => t.owner == null || t.owner < 0);
+        for (const h of this.hexes) {
+          const s = st.territories[h.id];
+          if (!s) continue;
+          const legal = unownedExists ? (s.owner == null || s.owner < 0) : (s.owner === st.cursor.activeSeat);
+          if (!legal) continue;
+          ctx.save();
+          traceHexPath(ctx, h.x, h.y, HEX_R);
+          ctx.setLineDash([6, 5]);
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#f6cf63';
+          ctx.stroke();
           ctx.restore();
         }
       }
@@ -298,7 +315,7 @@ export class MapView {
 
     const neutralColor = rulesFor(st).config.neutralColor;
     const color = (s.owner != null && s.owner >= 0) ? (st.players[s.owner]?.color ?? neutralColor) : neutralColor;
-    const hexTint = s.owner >= 0
+    const hexTint = (s.owner != null && s.owner >= 0)
       ? `rgb(${mix(hexRgb(color), PARCHMENT, 0.24).map(Math.round).join(',')})`
       : neutralColor;
 

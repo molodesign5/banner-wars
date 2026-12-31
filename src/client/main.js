@@ -3,7 +3,7 @@ import { nextAiAction } from '../shared/ai.js';
 import { LocalSession } from './session.js';
 import { MapView } from './mapView.js';
 import { BattleView } from './battleView.js';
-import { describePhaseAction } from '../shared/engine/flowCursor.js';
+import { describePhaseAction, activeSetupStep } from '../shared/engine/flowCursor.js';
 import { playMinigame } from './minigameView.js';
 import { mountOverlays } from './overlays.js';
 import { createSpriteStore, DEFAULT_SPRITE_MANIFEST } from './sprites.js';
@@ -365,7 +365,7 @@ function onMapClick(id, slot = null, action = null) {
   if (st?.cursor?.stage === 'setup') {
     const canAct = online?.seat == null || online.seat === st.cursor.activeSeat;
     if (!canAct) return;
-    const step = (rulesFor(st).flow?.setupSteps || [])[st.cursor.stepIndex];
+    const step = activeSetupStep(st, rulesFor(st).flow);
     if (step?.id === 'build_map' && slot) {
       const terr = Object.keys(st.setupPool || {}).find(t => st.setupPool[t] > 0);
       const r = doDispatch({ type: 'PLACE_HEX', by: st.cursor.activeSeat, q: slot.q, r: slot.r, terrain: terr, rotation: ui.setupRotation });
@@ -377,7 +377,11 @@ function onMapClick(id, slot = null, action = null) {
       const unownedExists = Object.values(st.territories).some(t => t.owner == null || t.owner < 0);
       const legal = unownedExists ? (terr.owner == null || terr.owner < 0) : (terr.owner === st.cursor.activeSeat);
       if (!legal) return;
-      const unitType = Object.keys(st.setupUnits?.[st.cursor.activeSeat] || {}).find(u => st.setupUnits[st.cursor.activeSeat][u] > 0);
+      const pool = st.setupUnits?.[st.cursor.activeSeat] || {};
+      let unitType = ui.setupChoice;
+      if (!(unitType in pool) || (pool[unitType] || 0) <= 0) {
+        unitType = Object.keys(pool).find(k => (pool[k] || 0) > 0);
+      }
       const r = doDispatch({ type: 'PLACE_INITIAL_UNIT', by: st.cursor.activeSeat, territoryId: id, unitType, count: 1 });
       return;
     }
@@ -388,7 +392,7 @@ function onMapClick(id, slot = null, action = null) {
     return;
   }
   if (action) {
-    const info = describePhaseAction(rulesFor(st).data?.flow?.mapTurn, st.cursor, action.type === 'ATTACK' ? 'ATTACK' : 'MOVE');
+    const info = describePhaseAction(rulesFor(st).data?.flow?.mapTurn, st.cursor, (action.id || action.type) === 'ATTACK' ? 'ATTACK' : 'MOVE');
     if (!info.allowed) return;
     openMoveDialog(action.from, action.to, action);
     return;
@@ -440,7 +444,7 @@ function renderPlayers(st) {
 
 function renderTurn(st) {
   if (st.cursor?.stage === 'setup') {
-    const step = (rulesFor(st).flow?.setupSteps || [])[st.cursor.stepIndex];
+    const step = activeSetupStep(st, rulesFor(st).flow);
     const placed = Object.keys(st.territories).length;
     const poolTotal = step?.id === 'build_map' ? Object.values(st.setupPool || {}).reduce((a, b) => a + b, 0) : 0;
     const totalHexes = step?.id === 'build_map' ? Object.values(st.setupPool || {}).reduce((a, b) => a + b, 0) + placed : placed;
@@ -454,7 +458,7 @@ function renderTurn(st) {
     const canAct = online?.seat == null || online.seat === st.cursor.activeSeat;
     let tray = '<div id="setupTray">';
     for (const [k, v] of Object.entries(pool)) {
-      const name = rulesFor(st).units?.[k]?.name || k;
+      const name = step?.id === 'build_map' ? (TERRAIN_LABELS[k] || k) : (rulesFor(st).units?.[k]?.name || k);
       tray += `<button class="tray-item" data-tray="${esc(k)}" ${(v || 0) <= 0 || !canAct ? 'disabled' : ''}>${esc(name)} ${v || 0}</button>`;
     }
     if (step?.id === 'build_map') {
@@ -464,6 +468,9 @@ function renderTurn(st) {
     $('#turnBox').innerHTML = `<div class="turn-title">Setup: ${esc(step?.id || '')}</div><div class="sub">Seat ${st.cursor.activeSeat} • ${esc(progress)}</div>` + tray;
     const rb = document.getElementById('rotateBtn');
     if (rb) rb.onclick = () => { ui.setupRotation = (ui.setupRotation + 1) % 6; renderMap(); };
+    document.querySelectorAll('#setupTray .tray-item').forEach(btn => {
+      btn.onclick = () => { ui.setupChoice = btn.dataset.tray; renderAll(); };
+    });
     return;
   }
   const p = st.players[st.current];
@@ -502,7 +509,7 @@ function renderTurn(st) {
     return `<button class="btn small" data-act="${type.toLowerCase()}" ${disabled ? 'disabled' : ''} style="${style}" title="${esc(title)}">${type}${caption}</button>`;
   }).join('') : '';
   $('#turnBox').innerHTML = `
-    <div class="turn-title"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}\u2019s turn <span class="muted">(${esc(rulesFor(st).name)})</span></div>`
+    <div class="turn-title"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}\u2019s turn <span class="muted">(${esc(rulesFor(st).name)})</span></div>
     <div class="sub">Round ${st.round} of ${st.settings.maxRounds} \u2022 ${p.gold} gold \u2022 income ${inc}/turn \u2022 win at ${Math.ceil(rulesFor(st).territories.length * st.settings.winPct)} territories</div>
     ${flowPhase ? `<div class="sub"><b>${esc(flowPhase.label || flowPhase.id)}</b> • ${esc(flowBudget)} actions${waiting.length ? `<br>Ready: ${esc(waiting.join(', '))}` : ''}</div>` : ''}
     <div class="selected-summary">${esc(selectedName)}</div>
@@ -804,7 +811,7 @@ window.addEventListener('keydown', e => {
   if (e.code === 'Escape' && session && !document.querySelector('.modal-back')) {
     ui.selected = null;
     renderAll();
-  } else if ((e.key === 'r' || e.key === 'R') && session?.state?.cursor?.stage === 'setup' && session.state.cursor.stepIndex === 0 && !document.querySelector('input:focus,textarea:focus')) {
+  } else if ((e.key === 'r' || e.key === 'R') && session?.state?.cursor?.stage === 'setup' && activeSetupStep(session.state, rulesFor(session.state).flow)?.id === 'build_map' && !document.querySelector('input:focus,textarea:focus')) {
     ui.setupRotation = (ui.setupRotation + 1) % 6;
     renderMap();
   } else if ((e.key === 'r' || e.key === 'R') && map.placingTile && !document.querySelector('.modal-back')) {

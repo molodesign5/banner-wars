@@ -284,7 +284,7 @@ export function createGame({
     else { /* keep generated map */ if (!st.adj) st.adj = {}; }
     st.phase = 'setup';
     st.stage = 'setup';
-    st.setupSteps = structuredClone(setupSteps);
+    st.setupSteps = structuredClone(allSteps);
     const poolStep = setupSteps.find(s => s.pool);
     st.setupPool = poolStep ? structuredClone(poolStep.pool || {}) : null;
     const unitsStep = setupSteps.find(s => s.unitsPerPlayer);
@@ -293,8 +293,9 @@ export function createGame({
     st.current = 0;
     st.order = st.players.map(p => p.id);
     st.orderIdx = 0;
+    const firstActiveIndex = allSteps.findIndex(s => setupSteps.includes(s));
     st.cursor = {
-      section: 'setup', stage: 'setup', stepIndex: 0, phaseIndex: 0,
+      section: 'setup', stage: 'setup', stepIndex: firstActiveIndex >= 0 ? firstActiveIndex : 0, phaseIndex: 0,
       round: 1, activeSeat: 0, snakeDir: 1, actionsUsed: 0,
       seats: st.players.map(p => p.id),
       alive: Object.fromEntries(st.players.map(p => [p.id, p.alive !== false])),
