@@ -48,7 +48,7 @@ export function createHome({ onLocal, onOnlineGame, onRules, toast }) {
       status('The online server is not reachable. Locally, start it with npm run dev.');
     }
     $('#netGames').innerHTML = listings.map(l => `
-      <li><span><b>${esc(l.name)}</b> <span class="muted">${l.open} of ${l.total} seats free, ${esc(l.mapMode)} map</span></span>
+      <li><span><b>${esc(l.name)}</b> <span class="muted">${l.open} of ${l.total} seats free, ${esc(l.mapMode)} map, build ${esc(l.buildMap || 'auto')}, units ${esc(l.placeUnits || 'auto')}</span></span>
       <button class="btn small" data-join="${esc(l.code)}" ${l.open ? '' : 'disabled'}>Join</button></li>`).join('')
       || '<li class="muted">No public games yet. Create one.</li>';
   }
@@ -137,11 +137,13 @@ export function createHome({ onLocal, onOnlineGame, onRules, toast }) {
     const players = Number($('#netPlayers').value), ai = Number($('#netAi').value);
     const humans = players - ai, isPublic = $('#netPublic').checked;
     const battleMode = $('#netBattle').value, mapMode = $('#netMap').value, pack = $('#netPack').value;
+    const buildMap = $('#netBuildMap')?.value || 'auto';
+    const placeUnits = $('#netPlaceUnits')?.value || 'auto';
     const code = await api.createRoom(humans);
     const session = new HostSession({
       identity, name: myName(),
       config: {
-        battleMode, mapMode,
+        battleMode, mapMode, buildMap, placeUnits,
         players: Array.from({ length: players }, (_, i) => ({ name: i < humans ? `Player ${i + 1}` : `Computer ${i - humans + 1}`, ai: i >= humans })),
         pack,
       },
@@ -158,7 +160,7 @@ export function createHome({ onLocal, onOnlineGame, onRules, toast }) {
       const open = session.seats.filter(s => !s.ai && !s.pubKey).length;
       if (!force && listed === `${open}`) return;
       listed = `${open}`;
-      api.publish({ code, name: myName(), open, total: players, battleMode, mapMode }).catch(() => {});
+      api.publish({ code, name: myName(), open, total: players, battleMode, mapMode, buildMap, placeUnits }).catch(() => {});
     };
     const withdraw = () => { if (isPublic) api.withdraw().catch(() => {}); };
     publish(true);
