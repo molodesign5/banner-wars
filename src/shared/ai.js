@@ -64,7 +64,7 @@ export function nextAiAction(st) {
   }
   if (st.phase !== 'main') return null;
 
-  const me = st.current, p = st.players[me];
+  const me = by !== null ? by : st.current, p = st.players[me];
   const R = rulesFor(st);
   const basic = R.roles.basic;
   const grounded = k => st.modifiers.storm && hasTrait(R, k, 'mounted');
