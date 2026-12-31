@@ -1,6 +1,6 @@
 {
   "base": {
-    "rulesVersion": 4,
+    "rulesVersion": 5,
     "files": {
       "src/shared/packs/base/rules/battle.js": "0a5d714bb354effdf8f5ba201ac94cade6969ff6bfd723f96aa26f094648a99e",
       "src/shared/packs/base/rules/buildings.js": "688121e8b2263f906e2424b4def40729f8acb67ec1909ce4d84bc47f776d0ea5",
@@ -9,22 +9,22 @@
       "src/shared/packs/base/rules/movement.js": "859b5d5bbf6c423ef2ba634b389f4b799ac138fbe81831fe764da0efa123ed40",
       "src/shared/packs/base/rules/turn.js": "675b78cf9ed0e12703c810f0ced555626051ab7dd4ae18789be8b3a2903d0a6b",
       "src/shared/battle.js": "42b8c8f9e6aea7f85412ba709cee658caa5b736384d9aafef2e50067d4f096c8",
-      "src/shared/rules/actions.js": "c6c68e9faa41e990d1c18271916ff57e81da2fd2bbcda6a50f7e181b3e3650ff"
+      "src/shared/rules/actions.js": "8f5fcd21e2f3d9d5f6716537cf79c67be61ba1be7c3ce0d58ae71a53ddffd815"
     }
   },
   "frontier": {
-    "rulesVersion": 3,
+    "rulesVersion": 4,
     "files": {
       "src/shared/packs/frontier/rules/buildings.js": "bfe39c187c728890497e465dc97b4b46ce196bbf00be6354dd5dbcffe06f1c02",
       "src/shared/battle.js": "42b8c8f9e6aea7f85412ba709cee658caa5b736384d9aafef2e50067d4f096c8",
-      "src/shared/rules/actions.js": "c6c68e9faa41e990d1c18271916ff57e81da2fd2bbcda6a50f7e181b3e3650ff"
+      "src/shared/rules/actions.js": "8f5fcd21e2f3d9d5f6716537cf79c67be61ba1be7c3ce0d58ae71a53ddffd815"
     }
   },
   "setupTest": {
-    "rulesVersion": 2,
+    "rulesVersion": 3,
     "files": {
       "src/shared/battle.js": "42b8c8f9e6aea7f85412ba709cee658caa5b736384d9aafef2e50067d4f096c8",
-      "src/shared/rules/actions.js": "c6c68e9faa41e990d1c18271916ff57e81da2fd2bbcda6a50f7e181b3e3650ff"
+      "src/shared/rules/actions.js": "8f5fcd21e2f3d9d5f6716537cf79c67be61ba1be7c3ce0d58ae71a53ddffd815"
     }
   }
 }
