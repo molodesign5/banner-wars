@@ -129,6 +129,22 @@ export function advanceCursor(cursor, pack, { seatId = cursor.activeSeat, force 
     : { ...cursor, activeSeat: cursor.seatOrder[i], seatOrderIndex: i, actedSeats, actionsUsed: 0 };
 }
 
+export function describePhaseAction(flowSection, cursor, actionType) {
+  const phases = flowSection?.phases || [];
+  const phaseIndex = cursor?.phaseIndex ?? 0;
+  const active = phases[phaseIndex] || {};
+  const allowedActions = active.allowedActions || [];
+  const meta = cursor?.section === 'battleTurn'
+    ? ['END_PHASE', 'BATTLE_PASS', 'BATTLE_END_TURN', 'BATTLE_RETREAT', 'BATTLE_HOLD']
+    : ['END_PHASE'];
+  if (allowedActions.includes(actionType) || meta.includes(actionType)) {
+    return { allowed: true, unlockLabel: null };
+  }
+  const supporter = phases.find(p => (p.allowedActions || []).includes(actionType));
+  if (!supporter) return { allowed: false, unlockLabel: null };
+  return { allowed: false, unlockLabel: supporter.label ? `Available in ${supporter.label}` : 'Unavailable this phase' };
+}
+
 export function validateFlow(raw) {
   const errors = [];
   const flow = raw?.flow;
