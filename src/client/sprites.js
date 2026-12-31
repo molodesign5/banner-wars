@@ -326,6 +326,21 @@ export const DEFAULT_SPRITE_MANIFEST = {
     <polygon points="110,60 68,52 60,60 68,68" fill="#c7b280" stroke="#1b1f24" stroke-width="1.8"/>
     <circle cx="60" cy="60" r="5" fill="#f6cf63" stroke="#1b1f24" stroke-width="1.8"/>
   </svg>`,
+
+  hexLake: `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64">
+    <ellipse cx="32" cy="34" rx="18" ry="12" fill="#6db6d9" stroke="#1b1f24" stroke-width="2.5"/>
+    <path d="M18 34 Q32 28 46 34" fill="none" stroke="#d4f1fc" stroke-width="2"/>
+  </svg>`,
+
+  hexFarmland: `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64">
+    <rect x="10" y="14" width="44" height="36" fill="#d9a64a" stroke="#1b1f24" stroke-width="2.5"/>
+    <path d="M10 22 H54 M10 30 H54 M10 38 H54" stroke="#b8862f" stroke-width="2"/>
+  </svg>`,
+
+  hexRuins: `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64">
+    <path d="M14 50 V20 H22 V28 H30 V18 H42 V28 H50 V50 Z" fill="#b7ae99" stroke="#1b1f24" stroke-width="2.5"/>
+    <path d="M26 50 V34 A6 6 0 0 1 38 34 V50 Z" fill="#2a2421" stroke="#1b1f24" stroke-width="2"/>
+  </svg>`,
 };
 
 export function buildSvgDataUrl(template, colour) {

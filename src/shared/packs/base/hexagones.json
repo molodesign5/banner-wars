@@ -86,5 +86,29 @@
     "railway": false,
     "sprite": "compassRose",
     "income": 1
+  },
+  "lake": {
+    "name": "Lake",
+    "terrain": "river",
+    "fortress": false,
+    "railway": false,
+    "sprite": "hexLake",
+    "income": 1
+  },
+  "farmland": {
+    "name": "Farmland",
+    "terrain": "plain",
+    "fortress": false,
+    "railway": false,
+    "sprite": "hexFarmland",
+    "income": 2
+  },
+  "ruins": {
+    "name": "Ruins",
+    "terrain": "plain",
+    "fortress": true,
+    "railway": false,
+    "sprite": "hexRuins",
+    "income": 1
   }
 }

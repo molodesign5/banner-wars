@@ -16,6 +16,9 @@ const MAP_TERRAIN_SPRITE = {
   forest: 'forest',
   hill: 'hill',
   river: 'water',
+  lake: 'water',
+  farmland: 'meadow',
+  ruins: 'meadow',
 };
 
 const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));

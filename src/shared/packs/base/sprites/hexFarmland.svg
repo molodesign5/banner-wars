@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64">
+<defs>
+    <clipPath id="farmHexClip">
+      <polygon points="56.25,18 56.25,46 32,60 7.75,46 7.75,18 32,4"/>
+    </clipPath>
+    <linearGradient id="farmGround" x1="10" y1="6" x2="54" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#cbc786"/>
+      <stop offset="55%" stop-color="#b2af6d"/>
+      <stop offset="100%" stop-color="#8f8d52"/>
+    </linearGradient>
+    <linearGradient id="wheatGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#edd077"/>
+      <stop offset="100%" stop-color="#c99f3f"/>
+    </linearGradient>
+    <linearGradient id="barleyAmber" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#d9ac57"/>
+      <stop offset="100%" stop-color="#b07e2f"/>
+    </linearGradient>
+    <linearGradient id="pastureGreen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#b2c975"/>
+      <stop offset="100%" stop-color="#849e4c"/>
+    </linearGradient>
+  </defs>
+
+  <polygon points="56.25,18 56.25,46 32,60 7.75,46 7.75,18 32,4" fill="url(#farmGround)"/>
+
+  <g clip-path="url(#farmHexClip)">
+    <g transform="rotate(-17 32 32)">
+      <rect x="11" y="14" width="19" height="15.5" rx="2.2" fill="url(#wheatGold)" stroke="#6d5c2b" stroke-width="0.9"/>
+      <g stroke="#9e7a28" stroke-width="0.95" opacity="0.78">
+        <line x1="13" y1="17.2" x2="28" y2="17.2"/>
+        <line x1="13" y1="20.4" x2="28" y2="20.4"/>
+        <line x1="13" y1="23.6" x2="28" y2="23.6"/>
+        <line x1="13" y1="26.8" x2="28" y2="26.8"/>
+      </g>
+
+      <rect x="33" y="14" width="19" height="16" rx="2.2" fill="url(#pastureGreen)" stroke="#53662e" stroke-width="0.9"/>
+      <g stroke="#688038" stroke-width="0.95" opacity="0.75">
+        <line x1="36.5" y1="16.2" x2="36.5" y2="27.8"/>
+        <line x1="40.5" y1="16.2" x2="40.5" y2="27.8"/>
+        <line x1="44.5" y1="16.2" x2="44.5" y2="27.8"/>
+        <line x1="48.5" y1="16.2" x2="48.5" y2="27.8"/>
+      </g>
+
+      <rect x="12" y="33" width="23" height="15.5" rx="2.2" fill="url(#barleyAmber)" stroke="#694c1f" stroke-width="0.9"/>
+      <g stroke="#875f21" stroke-width="0.95" opacity="0.78">
+        <line x1="14" y1="36.2" x2="33" y2="36.2"/>
+        <line x1="14" y1="39.4" x2="33" y2="39.4"/>
+        <line x1="14" y1="42.6" x2="33" y2="42.6"/>
+        <line x1="14" y1="45.8" x2="33" y2="45.8"/>
+      </g>
+
+      <rect x="38" y="33.5" width="13.5" height="14" rx="2.2" fill="url(#wheatGold)" stroke="#6d5c2b" stroke-width="0.9"/>
+      <circle cx="42.4" cy="38.4" r="1.9" fill="#c99c38" stroke="#7d5d1a" stroke-width="0.45"/>
+      <circle cx="47.2" cy="42.2" r="1.9" fill="#c99c38" stroke="#7d5d1a" stroke-width="0.45"/>
+    </g>
+
+    <path d="M16,32.5 Q28,31.2 48,30.8" fill="none" stroke="#d4c398" stroke-width="1.6" stroke-linecap="round" opacity="0.85"/>
+
+    <ellipse cx="32.2" cy="34.2" rx="6.6" ry="2.6" fill="#4f4828" opacity="0.42"/>
+    <rect x="27" y="27.6" width="8.6" height="6.2" rx="0.6" fill="#a64f38" stroke="#2d1b14" stroke-width="0.9"/>
+    <rect x="30.2" y="30.4" width="2.2" height="3.4" fill="#47281b"/>
+    <polygon points="25.6,28.1 31.3,23.2 37,28.1" fill="#7d3624" stroke="#2d1b14" stroke-width="0.9" stroke-linejoin="round"/>
+    <polygon points="25.6,28.1 31.3,23.2 31.3,28.1" fill="#9c4832" opacity="0.55"/>
+
+    <circle cx="22.8" cy="29.4" r="2.2" fill="#4d6e36"/>
+    <circle cx="22.1" cy="28.7" r="1.2" fill="#6f9652"/>
+  </g>
+
+  <polygon points="56.25,18 56.25,46 32,60 7.75,46 7.75,18 32,4" fill="none" stroke="#ece6be" stroke-width="1.2" opacity="0.45"/>
+  <polygon points="56.25,18 56.25,46 32,60 7.75,46 7.75,18 32,4" fill="none" stroke="#1d1a14" stroke-width="1.8" stroke-linejoin="round"/>
+</svg>

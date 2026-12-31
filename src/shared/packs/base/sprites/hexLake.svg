@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64">
+  <defs>
+    <clipPath id="lakeHexClip">
+      <polygon points="56.25,18 56.25,46 32,60 7.75,46 7.75,18 32,4"/>
+    </clipPath>
+    <linearGradient id="lakeGround" x1="12" y1="6" x2="52" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#b4c486"/>
+      <stop offset="55%" stop-color="#98ad70"/>
+      <stop offset="100%" stop-color="#7c9159"/>
+    </linearGradient>
+    <radialGradient id="lakeDepth" cx="46%" cy="44%" r="58%">
+      <stop offset="0%" stop-color="#6db7d4"/>
+      <stop offset="48%" stop-color="#3c83a3"/>
+      <stop offset="85%" stop-color="#255873"/>
+      <stop offset="100%" stop-color="#1d465c"/>
+    </radialGradient>
+    <linearGradient id="sandBank" x1="16" y1="16" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#e3d7ae"/>
+      <stop offset="100%" stop-color="#b8aa7f"/>
+    </linearGradient>
+  </defs>
+
+  <polygon points="56.25,18 56.25,46 32,60 7.75,46 7.75,18 32,4" fill="url(#lakeGround)"/>
+
+  <g clip-path="url(#lakeHexClip)">
+    <path d="M10,16 Q24,10 38,13 Q50,15 54,26" fill="none" stroke="#c8d69c" stroke-width="3" opacity="0.35"/>
+    <path d="M16.5,27.5 C14.5,20.5 23,14.5 33,15.5 C43.2,16.5 50.5,23.5 48.5,32 C46.5,40.2 39.5,47.5 29.8,48.5 C20.2,49.5 13.8,42.8 14.8,35.2 C15.3,31.8 17.6,30.6 16.5,27.5 Z" fill="#6b7a4b" opacity="0.45" transform="translate(1 1.4)"/>
+    <path d="M16.5,27.5 C14.5,20.5 23,14.5 33,15.5 C43.2,16.5 50.5,23.5 48.5,32 C46.5,40.2 39.5,47.5 29.8,48.5 C20.2,49.5 13.8,42.8 14.8,35.2 C15.3,31.8 17.6,30.6 16.5,27.5 Z" fill="url(#sandBank)" stroke="#8e825e" stroke-width="0.7"/>
+    <path d="M19.3,28 C17.6,22.4 24.8,17.3 33,18.2 C41.2,19 47.2,24.6 45.5,31.6 C43.8,38.2 38,44.4 30,45.2 C22.2,46 17,40.8 17.8,34.8 C18.2,32 20.2,30.8 19.3,28 Z" fill="url(#lakeDepth)" stroke="#1b4357" stroke-width="0.6"/>
+    <path d="M21,28.3 C19.8,24 25.5,19.8 32.8,20.5 C39.6,21.2 44.4,25.6 43.1,31.2" fill="none" stroke="#9ad7ec" stroke-width="0.9" opacity="0.55" stroke-linecap="round"/>
+
+    <ellipse cx="30" cy="30.5" rx="6.8" ry="4.1" fill="#82cbe6" opacity="0.24"/>
+    <path d="M24.2,28.8 Q28.2,27 32.2,28.8" fill="none" stroke="#d4f1fc" stroke-width="0.95" stroke-linecap="round" opacity="0.85"/>
+    <path d="M29,33.2 Q33.2,31.6 37.2,33.2" fill="none" stroke="#b9e7f7" stroke-width="0.85" stroke-linecap="round" opacity="0.75"/>
+    <path d="M23.5,36.8 Q26.5,35.7 29.5,36.8" fill="none" stroke="#b9e7f7" stroke-width="0.75" stroke-linecap="round" opacity="0.6"/>
+
+    <g transform="translate(17.2,37.8) rotate(-22)">
+      <rect x="0" y="0" width="5.2" height="1.1" rx="0.3" fill="#8a623c" stroke="#3d2817" stroke-width="0.4"/>
+      <line x1="1.6" y1="0" x2="1.6" y2="1.1" stroke="#4f351e" stroke-width="0.4"/>
+      <line x1="3.4" y1="0" x2="3.4" y2="1.1" stroke="#4f351e" stroke-width="0.4"/>
+    </g>
+
+    <circle cx="15.4" cy="20.4" r="3.1" fill="#3a4f2b" opacity="0.45"/>
+    <circle cx="14.6" cy="19.6" r="2.9" fill="#4e7039"/>
+    <circle cx="13.8" cy="18.8" r="1.7" fill="#6f9652"/>
+
+    <circle cx="48.6" cy="40.6" r="3.2" fill="#3a4f2b" opacity="0.45"/>
+    <circle cx="47.8" cy="39.8" r="3" fill="#4c6e37"/>
+    <circle cx="46.9" cy="38.9" r="1.7" fill="#6f9652"/>
+    <circle cx="44.8" cy="43.5" r="2.1" fill="#5c8244"/>
+    <circle cx="44.2" cy="42.9" r="1.1" fill="#7ba35d"/>
+  </g>
+
+  <polygon points="56.25,18 56.25,46 32,60 7.75,46 7.75,18 32,4" fill="none" stroke="#dce6ba" stroke-width="1.2" opacity="0.45"/>
+  <polygon points="56.25,18 56.25,46 32,60 7.75,46 7.75,18 32,4" fill="none" stroke="#1d1a14" stroke-width="1.8" stroke-linejoin="round"/>
+</svg>
