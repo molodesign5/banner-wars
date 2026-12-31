@@ -148,10 +148,16 @@ async function drive(room, { maxSteps = 4000, lossy = false } = {}) {
   const who = bannerWars.actor(room.host.state);
   const other = who === 1 ? 2 : 1;
   const oc = room.client(other), wc = room.client(who);
+  // flush the simultaneous buy phase for the human seats
+  for (const c of [oc, wc]) {
+    const sig = await c.id.sign(intentPayload(room.host.gid, 'flush-' + c.seat, { type: 'END_PHASE' }));
+    c.pair.b.send({ t: 'intent', intentId: 'flush-' + c.seat, action: { type: 'END_PHASE' }, sig });
+  }
+  await room.settle();
   const errors = [];
   oc.rs.subscribe((s, m) => { if (m.error) errors.push(m.error); });
   // 3a. a correctly signed intent from the wrong seat is rejected by the host
-  const a = { type: 'END_TURN' };
+  const a = { type: 'END_PHASE' };
   const id1 = 'x1';
   const sig = await oc.id.sign(intentPayload(room.host.gid, id1, a));
   const rev0 = room.host.rev;
@@ -159,7 +165,7 @@ async function drive(room, { maxSteps = 4000, lossy = false } = {}) {
   await room.settle();
   ok(room.host.rev === rev0 && errors.some(e => /not your turn/i.test(e)), 'wrong-turn intent rejected by the host');
   // 3b. an intent claiming to act as someone else is rejected
-  const spoof = { type: 'END_TURN', by: who };
+  const spoof = { type: 'END_PHASE', by: who };
   const sig2 = await oc.id.sign(intentPayload(room.host.gid, 'x2', spoof));
   oc.pair.b.send({ t: 'intent', intentId: 'x2', action: spoof, sig: sig2 });
   await room.settle();

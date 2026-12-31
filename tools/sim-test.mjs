@@ -65,13 +65,21 @@ function botRun(game, seed) {
   const st = createGame({ players: [{ name: 'A' }, { name: 'B' }, { name: 'C' }], seed: 5 });
   const me = st.current;
   const mine = Object.keys(st.territories).find(id => st.territories[id].owner === me);
-  ok(!applyAction(st, { type: 'END_TURN', by: (me + 1) % 3 }).ok, 'wrong player rejected');
+  // flush buy phase so staged orders apply
+  let st2 = st;
+  for (const seat of st2.cursor.seats) { const rr = applyAction(st2, { type: 'END_PHASE', by: seat }); if (rr.ok) st2 = rr.state; }
+  const active = st2.cursor.activeSeat;
+  const wrong = (active + 1) % st2.players.length;
+  ok(!applyAction(st2, { type: 'MOVE', by: wrong, from: mine, to: st2.adj[mine][0], units: { i: 1, c: 0, a: 0 } }).ok, 'wrong player rejected');
   ok(!applyAction(st, { type: 'RECRUIT', by: me, territory: mine, unit: 'a', count: 99 }).ok, 'oversized recruit rejected');
   const other = Object.keys(st.territories).find(id => st.territories[id].owner !== me);
   ok(!applyAction(st, { type: 'RECRUIT', by: me, territory: other, unit: 'i', count: 1 }).ok, 'recruit in foreign territory rejected');
   ok(!applyAction(st, { type: 'MOVE', by: me, from: mine, to: st.adj[mine][0], units: { i: 99, c: 0, a: 0 } }).ok, 'moving too many units rejected');
   const r = applyAction(st, { type: 'RECRUIT', by: me, territory: mine, unit: 'i', count: 1 });
-  ok(r.ok && r.state.territories[mine].units.i === st.territories[mine].units.i + 1, 'recruit works');
+  // flush buy phase to apply staged recruit
+  let st3 = r.state;
+  for (const seat of st3.cursor.seats) { const rr = applyAction(st3, { type: 'END_PHASE', by: seat }); if (rr.ok) st3 = rr.state; }
+  ok(r.ok && st3.territories[mine].units.i === st.territories[mine].units.i + 1, 'recruit works');
   ok(st.territories[mine].units.i === 2, 'applyAction does not mutate its input');
 }
 

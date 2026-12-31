@@ -119,7 +119,8 @@ export function nextAiAction(st, seat = null) {
     const ratio = k => R.units[k].aiRatio ?? 4;
     const unit = R.unitKeys.filter(k => k !== basic).sort((x, y) => ratio(x) - ratio(y))
       .find(k => projectedGold >= unitCost(st, k) && sum(k) * ratio(k) < sum(basic) && !grounded(k)) ?? basic;
-    if (total(st.territories[target].units) < R.maxGarrison - 2) {
+    const staged = (st.cursor?.pendingOrders?.[p.id] || []).filter(a => a.type === 'RECRUIT' && a.territory === target).reduce((n, a) => n + (a.count || 1), 0);
+    if (total(st.territories[target].units) + staged < R.maxGarrison - 1) {
       if (!allowed.includes('RECRUIT')) return { type: st.cursor?.section === 'mapTurn' ? 'END_PHASE' : 'END_TURN', by };
       return { type: 'RECRUIT', by, territory: target, unit, count: 1 };
     }

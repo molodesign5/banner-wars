@@ -18,10 +18,10 @@ import * as events from './base/rules/events.js';
 import * as miniGames from './base/rules/minigames.js';
 import * as buildings from './base/rules/buildings.js';
 import { digest } from '../hash.js';
+import { DEFAULT_HEX_POOL } from '../tileKeys.js';
 import { checkPack } from './validate.js';
 import frontier from './frontier/index.js';
 import setupTest from './setupTest/index.js';
-import catanHybrid from './catanHybrid/index.js';
 
 export const DEFAULT_PACK = 'base';
 const packs = new Map();
@@ -125,31 +125,25 @@ export function registerPack(data, rules) {
 }
 
 registerPack({ manifest, units, combat, config, map, terrain, tiles, sprites, hexagones, flow: {
-  setupSteps: [],
+  setupSteps: [
+    { id: 'build_map', view: 'map', order: 'snake', allowedActions: ['PLACE_HEX'], quotaPerTurn: 1, pool: { ...DEFAULT_HEX_POOL } },
+    { id: 'place_units', view: 'map', order: 'snake', allowedActions: ['PLACE_INITIAL_UNIT'], quotaPerTurn: 1, unitsPerPlayer: { i: 4, c: 1 } }
+  ],
   mapTurn: {
     seatOrder: 'round_robin',
     phases: [
-      {
-        id: 'main',
-        label: 'Main',
-        cadence: 'all_in_turn',
-        actionBudget: 'all',
-        allowedActions: ['RECRUIT', 'BUILD', 'MOVE', 'ATTACK'],
-      },
-    ],
+      { id: 'buy', label: 'Recruitment', cadence: 'simultaneous', actionBudget: null, allowedActions: ['RECRUIT', 'BUILD'] },
+      { id: 'move', label: 'Maneuver', cadence: 'round_robin', actionBudget: 1, allowedActions: ['MOVE'] },
+      { id: 'combat', label: 'Assault', cadence: 'round_robin', actionBudget: 'all', allowedActions: ['ATTACK', 'MINIGAME_RESULT', 'MINIGAME_SKIP'] }
+    ]
   },
   battleTurn: {
     seatOrder: 'alternating',
     maxRounds: 8,
     phases: [
-      {
-        id: 'battle_main',
-        label: 'Battle',
-        cadence: 'alternating',
-        actionBudget: 'all',
-        allowedActions: ['BATTLE_MOVE', 'BATTLE_ATTACK', 'BATTLE_PASS', 'BATTLE_RETREAT'],
-      },
-    ],
+      { id: 'battle_move', label: 'Positioning', cadence: 'alternating', actionBudget: 1, allowedActions: ['BATTLE_MOVE', 'BATTLE_PASS', 'BATTLE_RETREAT'] },
+      { id: 'battle_strike', label: 'Engagement', cadence: 'alternating', actionBudget: 'all', allowedActions: ['BATTLE_ATTACK', 'BATTLE_HOLD', 'BATTLE_PASS', 'BATTLE_RETREAT'] }
+    ]
   },
   classicOptions: {
     turnOrderBid: false,
@@ -157,14 +151,21 @@ registerPack({ manifest, units, combat, config, map, terrain, tiles, sprites, he
     bankTradeRatio: 0,
     playerTrading: false,
     fogOfWar: 'none',
-    eventCardsDeck: false,
-    reinforceBonusMode: 'full_region',
+    eventCardsDeck: true,
+    reinforceBonusMode: 'region_majority'
+  },
+  endGame: {
+    conditions: [
+      { type: 'territory_ratio', ratio: 0.6 },
+      { type: 'last_standing' },
+      { type: 'max_rounds', rounds: 80 },
+      { type: 'victory_points', target: 18 }
+    ]
   },
 } }, { battle, turn, movement, events, miniGames, buildings, ai: { fortressFactor: 1.35 } });
 
 registerPack(frontier.data, frontier.rules);
 registerPack(setupTest.data, setupTest.rules);
-registerPack(catanHybrid.data, catanHybrid.rules);
 
 /** @returns {{ id: string, name: string }[]} */
 export const listPacks = () => [...packs.values()].map(({ id, name }) => ({ id, name }));

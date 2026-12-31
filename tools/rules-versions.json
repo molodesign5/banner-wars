@@ -19,9 +19,5 @@
   "setupTest": {
     "rulesVersion": 1,
     "files": {}
-  },
-  "catanHybrid": {
-    "rulesVersion": 1,
-    "files": {}
   }
 }
