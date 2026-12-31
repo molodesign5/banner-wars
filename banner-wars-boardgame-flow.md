@@ -327,6 +327,41 @@ Implementation contract (keep base `setupSteps: []` and all existing base digest
   2. Support rotating the previewed hex in 0..5 steps via the R key or a compact rotate button in the tray.
   3. Only show ghost hex slots and dispatch `PLACE_HEX` / `PLACE_INITIAL_UNIT` when the local viewer controls `st.cursor.activeSeat`.
   4. Render a compact terrain/unit tray with remaining piece counts for the active seat.
+
+##### 4d.1: Setup-aware map rendering
+- **Files:** `src/client/mapView.js`, `src/client/main.js`.
+- **Tasks:**
+  1. When `st.phase === 'setup'`, render placed hexes from `st.territories` using axial coords.
+  2. Compute and draw ghost slots for valid placements (first hex (0,0); later: unoccupied neighbors within distance 3).
+  3. Reuse `hexKey`/`axialToPixel` and camera fit for the growing map.
+
+##### 4d.2: Terrain / unit tray
+- **Files:** `src/client/main.js`, `src/client/mapView.js`.
+- **Tasks:**
+  1. Build a compact tray listing remaining `setupPool` terrains (build_map) or `setupUnits[activeSeat]` unit types (place_units).
+  2. Auto-select the first entry with count > 0.
+  3. Show remaining counts and disable exhausted entries.
+
+##### 4d.3: Rotation controls
+- **Files:** `src/client/main.js`, `src/client/mapView.js`.
+- **Tasks:**
+  1. Track `ui.setupRotation` in 0..5.
+  2. Rotate preview on R key and on tray rotate button.
+  3. Pass rotation to `PLACE_HEX` payload.
+
+##### 4d.4: Click dispatch & active-seat gating
+- **Files:** `src/client/main.js`, `src/client/mapView.js`.
+- **Tasks:**
+  1. On ghost slot click, dispatch `PLACE_HEX` with selected terrain and rotation.
+  2. On placed hex click (place_units), dispatch `PLACE_INITIAL_UNIT` with selected unit type.
+  3. Disable all setup interactions when `online.seat !== st.cursor.activeSeat`.
+
+##### 4d.5: Integration & polish
+- **Files:** `src/client/main.js`.
+- **Tasks:**
+  1. Hide normal turn UI (recruit/move/attack) during setup.
+  2. Show setup progress (e.g., "12 / 24 hexes placed").
+  3. Ensure transition to main re-renders full game UI.
   3. Add click handlers that dispatch `PLACE_HEX` / `PLACE_INITIAL_UNIT`.
 
 #### Milestone 4e: Validation, AI & Baselines
