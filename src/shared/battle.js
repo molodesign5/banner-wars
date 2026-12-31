@@ -404,9 +404,11 @@ function performWithFlow(b, a) {
   if (err || b.result) return err;
   b.cursor = recordAction(b.cursor, pack, { type: actionType }, b.cursor.activeSeat);
   const movePhase = phase.allowedActions.includes('BATTLE_MOVE') && !phase.allowedActions.includes('BATTLE_ATTACK');
+  const hasLegalMove = live(b).some(s => !s.moved && !s.attacked && reachable(b, s).size > 0);
   const stillUnmoved = live(b).some(s => !s.moved && !s.attacked);
+  const canStillMove = stillUnmoved && hasLegalMove;
   if (Number.isInteger(phase.actionBudget) && b.cursor.actionsUsed >= phase.actionBudget) {
-    if (movePhase && stillUnmoved) {
+    if (movePhase && canStillMove) {
       const nextSeat = b.cursor.activeSeat === 0 ? 1 : 0;
       b.cursor = { ...b.cursor, activeSeat: nextSeat, seatOrderIndex: b.cursor.seats.indexOf(nextSeat), actedSeats: [], actionsUsed: 0 };
       b.turn = nextSeat === 0 ? 'A' : 'D';
