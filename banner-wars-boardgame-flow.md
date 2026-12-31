@@ -331,7 +331,7 @@ Implementation contract (keep base `setupSteps: []` and all existing base digest
 ##### 4d.1: Setup-aware map rendering
 - **Files:** `src/client/mapView.js`, `src/client/main.js`.
 - **Tasks:**
-  1. When `st.phase === 'setup'`, render placed hexes from `st.territories` using axial coords.
+  1. When `st.cursor?.stage === 'setup'`, render placed hexes from `st.territories` using axial coords.
   2. Compute and draw ghost slots for valid placements (first hex (0,0); later: unoccupied neighbors within distance 3).
   3. Reuse `hexKey`/`axialToPixel` and camera fit for the growing map.
 
@@ -354,7 +354,7 @@ Implementation contract (keep base `setupSteps: []` and all existing base digest
 - **Tasks:**
   1. On ghost slot click, dispatch `PLACE_HEX` with selected terrain and rotation.
   2. On placed hex click (place_units), dispatch `PLACE_INITIAL_UNIT` with selected unit type.
-  3. Disable all setup interactions when `online.seat !== st.cursor.activeSeat`.
+  3. Disable all setup interactions when `online?.seat != null && online.seat !== st.cursor.activeSeat`.
 
 ##### 4d.5: Integration & polish
 - **Files:** `src/client/main.js`.
