@@ -30,8 +30,7 @@ sprites.preload();
 const tileMeta = (st, id) => {
   const t = st?.territories?.[id];
   if (t && (t.name || t.terrain || t.q != null)) {
-    if (!t.name) t.name = id;
-    return t;
+    return t.name ? t : { ...t, name: id };
   }
   return rulesFor(st).tb[id];
 };
