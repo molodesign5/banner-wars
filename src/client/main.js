@@ -27,7 +27,14 @@ export const audio = createAudio();
 audio.bindUnlockListeners(window);
 sprites.preload();
 
-const tileMeta = (st, id) => (st?.territories?.[id]?.name ? st.territories[id] : rulesFor(st).tb[id]);
+const tileMeta = (st, id) => {
+  const t = st?.territories?.[id];
+  if (t && (t.name || t.terrain || t.q != null)) {
+    if (!t.name) t.name = id;
+    return t;
+  }
+  return rulesFor(st).tb[id];
+};
 const neighborsOf = (st, id) => sharedNeighbors(st, id);
 let pendingRot = 0;
 
