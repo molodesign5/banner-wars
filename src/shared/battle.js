@@ -408,7 +408,7 @@ function performWithFlow(b, a) {
   if (Number.isInteger(phase.actionBudget) && b.cursor.actionsUsed >= phase.actionBudget) {
     if (movePhase && stillUnmoved) {
       const nextSeat = b.cursor.activeSeat === 0 ? 1 : 0;
-      b.cursor = { ...b.cursor, activeSeat: nextSeat, seatOrderIndex: b.cursor.seats.indexOf(nextSeat), actedSeats: [] };
+      b.cursor = { ...b.cursor, activeSeat: nextSeat, seatOrderIndex: b.cursor.seats.indexOf(nextSeat), actedSeats: [], actionsUsed: 0 };
       b.turn = nextSeat === 0 ? 'A' : 'D';
     } else {
       advanceBattleFlow(b);
