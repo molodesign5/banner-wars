@@ -2,6 +2,7 @@
 
 import * as B from '../shared/battle.js';
 import { rulesFor } from '../shared/packs/index.js';
+import { describePhaseAction } from '../shared/engine/flowCursor.js';
 import { BattleAnimator } from './battle/animator.js';
 import { unitSummary, unitFacts } from './unitInfo.js';
 import { esc } from './battle/constants.js';
@@ -65,6 +66,18 @@ export class BattleView {
       this.draw();
     });
     root.addEventListener('click', ev => this.onRootClick(ev));
+    root.addEventListener('click', ev => {
+      const btn = ev.target.closest('.battle-action-pill');
+      if (!btn || btn.disabled) return;
+      const type = btn.dataset.type;
+      if (type === 'BATTLE_HOLD') {
+        const stackId = this.sel;
+        if (!stackId) return;
+        this.act({ type: 'BATTLE_HOLD', stackId });
+      } else if (type === 'BATTLE_RETREAT') {
+        this.act({ type: 'BATTLE_RETREAT' });
+      }
+    });
   }
 
   destroy() {
@@ -251,6 +264,44 @@ export class BattleView {
       rulesFor(this.b).units,
       this.buildPreview(this.b),
     );
+    this.renderActionPills();
+  }
+
+  renderActionPills() {
+    const b = this.b;
+    if (!b) return;
+    const vm = this.vm || {};
+    const section = rulesFor(b).data?.flow?.battleTurn;
+    const phase = section?.phases?.[b.cursor?.phaseIndex];
+    const ab = (phase && (phase.actionBudget === 'all' || phase.actionBudget == null)) ? null : phase?.actionBudget;
+    const human = !!vm.human;
+    const ctrl = vm.ctrl;
+    const selectedStackId = this.sel;
+    const types = ['BATTLE_MOVE', 'BATTLE_ATTACK', 'BATTLE_ABILITY', 'BATTLE_HOLD', 'BATTLE_RETREAT'];
+    const pills = types.map(type => {
+      const info = describePhaseAction(section, b.cursor, type);
+      if (!info.allowed && info.unlockLabel === null) return '';
+      const isRetreat = type === 'BATTLE_RETREAT';
+      const isMeta = isRetreat;
+      let disabled = !info.allowed;
+      if (!isMeta && !human) disabled = true;
+      if (!isMeta && type === 'BATTLE_HOLD') {
+        if (!selectedStackId || (b.activatedStacks || []).includes(selectedStackId)) disabled = true;
+      }
+      if (!isMeta && Number.isInteger(ab) && (b.cursor?.actionsUsed || 0) >= ab) disabled = true;
+      if (isRetreat) disabled = !(info.allowed && human);
+      const style = (!info.allowed && info.unlockLabel) ? 'opacity:0.45;cursor:not-allowed;' : '';
+      const title = info.unlockLabel ? info.unlockLabel : '';
+      const caption = (!info.allowed && info.unlockLabel) ? `<div class="muted" style="font-size:10px;">${esc(info.unlockLabel)}</div>` : '';
+      const dataAct = type.toLowerCase();
+      return `<button class="btn small battle-action-pill" data-act="${dataAct}" data-type="${type}" ${disabled ? 'disabled' : ''} style="${style}" title="${esc(title)}">${type}${caption}</button>`;
+    }).join('');
+    const container = this.root.querySelector('#bInfo');
+    if (container) {
+      const old = container.querySelector('.action-buttons.battle-actions');
+      if (old) old.remove();
+      container.insertAdjacentHTML('beforeend', `<div class="action-buttons battle-actions" style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;">${pills}</div>`);
+    }
   }
 
   infoCardData() {
