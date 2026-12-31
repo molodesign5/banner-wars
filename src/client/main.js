@@ -99,8 +99,8 @@ function doDispatch(action) {
 
 const isAi = (st, id) => id === -1 || (id !== null && st.players[id].ai);
 const isMine = (st, id) => !isAi(st, id) && (!online || id === online.seat);
-const humanMain = st => {
-  if (!st || st.phase !== 'main') return false;
+const humanSeat = st => {
+  if (!st || st.phase !== 'main') return st?.current;
   if (st.cursor?.section === 'mapTurn') {
     const phase = rulesFor(st).flow.mapTurn.phases[st.cursor.phaseIndex];
     if (phase?.cadence === 'simultaneous') {
@@ -109,6 +109,17 @@ const humanMain = st => {
         const seats = (st.cursor.seats || []).filter(id => !st.cursor.readySeats?.includes(id));
         mySeat = seats.find(id => !isAi(st, id));
       }
+      return mySeat != null ? mySeat : st.current;
+    }
+  }
+  return st.current;
+};
+const humanMain = st => {
+  if (!st || st.phase !== 'main') return false;
+  if (st.cursor?.section === 'mapTurn') {
+    const phase = rulesFor(st).flow.mapTurn.phases[st.cursor.phaseIndex];
+    if (phase?.cadence === 'simultaneous') {
+      const mySeat = humanSeat(st);
       return mySeat != null && !st.cursor.readySeats?.includes(mySeat) && isMine(st, mySeat);
     }
   }
@@ -744,7 +755,7 @@ $('#side').addEventListener('click', e => {
   if (!b || !session) return;
   const st = session.state;
   if (b.dataset.act === 'end') {
-    if (humanMain(st)) doDispatch({ type: st.cursor ? 'END_PHASE' : 'END_TURN', by: st.current });
+    if (humanMain(st)) doDispatch({ type: st.cursor ? 'END_PHASE' : 'END_TURN', by: humanSeat(st) });
   } else if (b.dataset.act === 'recruit' && ui.selected && humanMain(st)) {
     doDispatch({ type: 'RECRUIT', by: st.current, territory: ui.selected, unit: b.dataset.unit, count: Number(b.dataset.n) });
   } else if (b.dataset.act === 'build' && ui.selected && humanMain(st)) {
