@@ -222,7 +222,7 @@ export class HostSession {
     const seed = this.base.seed ?? (crypto.getRandomValues(new Uint32Array(1))[0] >>> 1);
     this.finalConfig = {
       players: this.seats.map(s => ({ name: s.name, ai: s.ai })),
-      seed, ...(this.game.pack ? { pack: this.game.pack(this.base.pack) } : {}), winPct: this.base.winPct, maxRounds: this.base.maxRounds, battleMode: this.base.battleMode, mapMode: this.base.mapMode, buildMap: this.base.buildMap === 'players' ? 'players' : 'auto', placeUnits: this.base.placeUnits === 'players' ? 'players' : 'auto',
+      seed, ...(this.game.pack ? { pack: this.game.pack(this.base.pack) } : {}), winPct: this.base.winPct, maxRounds: this.base.maxRounds, battleMode: this.base.battleMode, diceSplitMode: this.base.diceSplitMode, mapMode: this.base.mapMode, buildMap: this.base.buildMap === 'players' ? 'players' : 'auto', placeUnits: this.base.placeUnits === 'players' ? 'players' : 'auto',
     };
     this.gid = digest(this.finalConfig);
     this.state = this.game.initial(this.finalConfig);

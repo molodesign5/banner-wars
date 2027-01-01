@@ -29,7 +29,7 @@ export const hexDist = (ax, ay, bx, by) => {
 };
 
 export const unitHp = (type, R = getPack()) => R.units[type]?.hp ?? 10;
-export const count = s => (s.hp > 0 ? Math.ceil(s.hp / (s.unitHp ?? unitHp(s.type)) - 1e-9) : 0);
+export const count = s => (Array.isArray(s.models) ? s.models.length : (s.hp > 0 ? Math.ceil(s.hp / (s.unitHp ?? unitHp(s.type)) - 1e-9) : 0));
 const live = (b, side) => b.stacks.filter(s => s.hp > 0 && (!side || s.side === side));
 export const stackKey = (s) => String(s?.id ?? s?.stackId);
 export const stackAt = (b, x, y) => b.stacks.find(s => s.hp > 0 && s.x === x && s.y === y);
@@ -48,6 +48,90 @@ function deploy(R, side, types) {
     }
     return [k, spot];
   }));
+}
+
+export function rollExplodingD6(rng) {
+  let d = Math.floor(rnd(rng) * 6) + 1;
+  const naturalOne = d === 1;
+  let total = d;
+  let rerolls = 0;
+  while (d === 6 && rerolls < 5) {
+    d = Math.floor(rnd(rng) * 6) + 1;
+    total += d;
+    rerolls++;
+  }
+  return { total, naturalOne };
+}
+
+export function ensureModels(stack) {
+  if (!stack) return [];
+  if (!Array.isArray(stack.models)) {
+    const n = Number.isInteger(stack.count) ? stack.count : (Number.isInteger(stack.n0) ? stack.n0 : 0);
+    stack.models = Array.from({ length: n }, () => ({ w: 0, stunned: false }));
+  }
+  return stack.models;
+}
+
+export function syncStackCount(stack) {
+  if (stack && Array.isArray(stack.models)) stack.count = stack.models.length;
+  return stack;
+}
+
+export function combatDicePool(b, stack) {
+  ensureModels(stack);
+  const enemies = live(b).filter(t => t.side !== stack.side && hexDist(t.x, t.y, stack.x, stack.y) === 1);
+  const adjEnemies = enemies.length;
+  return 2 + Math.max(0, adjEnemies - 1);
+}
+
+export function resolveDiceSplit(b, stack, action, isHumanControlled, isCharging) {
+  const pool = combatDicePool(b, stack);
+  action = action || {};
+  let atk, def;
+  if (b.diceSplitMode === 'manual' && isHumanControlled) {
+    const hasAtk = action.attackDice !== undefined;
+    const hasDef = action.defenseDice !== undefined;
+    if (hasAtk || hasDef) {
+      atk = action.attackDice;
+      def = action.defenseDice;
+      if (!(Number.isInteger(atk) && Number.isInteger(def) && atk >= 0 && def >= 0 && atk + def === pool)) {
+        return { ok: false, error: 'ATK and DEF dice must sum to ' + pool };
+      }
+    } else {
+      atk = Math.ceil(pool / 2);
+      def = pool - atk;
+    }
+  } else {
+    if (isCharging) { atk = pool; def = 0; }
+    else { atk = Math.ceil(pool / 2); def = pool - atk; }
+  }
+  return { ok: true, attackDice: atk, defenseDice: def };
+}
+
+export function woundTierFromRoll(score, thresholds) {
+  const t = thresholds || getPack('base')?.woundThresholds || getPack('base')?.raw?.WOUND_THRESHOLDS || { stunned:2, light:4, serious:6, critical:8, killed:10 };
+  if (score >= t.killed) return 'killed';
+  if (score >= t.critical) return 'critical';
+  if (score >= t.serious) return 'serious';
+  if (score >= t.light) return 'light';
+  if (score >= t.stunned) return 'stunned';
+  return 'none';
+}
+
+export function applyWoundTier(targetStack, tier) {
+  ensureModels(targetStack);
+  if (!targetStack || targetStack.models.length === 0 || tier === 'none') return;
+  const m = targetStack.models[0];
+  if (tier === 'stunned') { m.stunned = true; }
+  else if (tier === 'killed') { targetStack.models.shift(); }
+  else if (tier === 'light') { m.w += 1; if (m.w > 3) targetStack.models.shift(); }
+  else if (tier === 'serious') { m.w += 2; if (m.w > 3) targetStack.models.shift(); }
+  else if (tier === 'critical') { m.w += 3; if (m.w > 3) targetStack.models.shift(); }
+  syncStackCount(targetStack);
+  if (targetStack) {
+    const uh = targetStack.unitHp || 1;
+    targetStack.hp = targetStack.models.length ? targetStack.models.length * uh : 0;
+  }
 }
 
 export function createBattle(o) {
@@ -78,7 +162,9 @@ export function createBattle(o) {
       const [x, y] = spots[k];
       stacks.push({
         id: `${side}-${k}`, side, type: k, unitHp: unitHp(k, R),
-        hp: Math.max(1, r1(units[k] * unitHp(k, R) * mult)), n0: units[k],
+        hp: Math.max(1, r1(units[k] * unitHp(k, R) * mult)), n0: units[k], count: units[k],
+        models: Array.from({ length: units[k] }, () => ({ w: 0, stunned: false })),
+        charged: false,
         x, y, moved: false, attacked: false, moveDist: 0,
       });
     }
@@ -91,6 +177,8 @@ export function createBattle(o) {
     names: o.names || { A: 'Attackers', D: 'Defenders' },
     result: null, log: ['The armies take the field.'],
   };
+  const settings = o.settings || o;
+  battle.diceSplitMode = settings?.diceSplitMode === 'manual' ? 'manual' : 'auto';
   battle.maxRounds = battleFlow?.maxRounds ?? MAX_ROUNDS;
   battle.cursor = createCursor(flowPack, { round: 1, current: 0, players: [{ id: 0 }, { id: 1 }] }, 'battleTurn');
   battle.battleFlow = battleFlow;
@@ -258,32 +346,94 @@ export function move(b, id, x, y) {
   if (cost === undefined) return 'Cannot reach that tile.';
   s.moveDist = dist(s, x, y);
   s.x = x; s.y = y; s.moved = true;
+  ensureModels(s);
+  const enemies = live(b).filter(t => t.side !== s.side);
+  if (enemies.some(t => hexDist(t.x, t.y, s.x, s.y) === 1)) s.charged = true;
   autoEnd(b);
   return null;
 }
 
-export function attack(b, id, tid) {
+export function attack(b, id, tid, action = {}) {
   if (b.result) return 'The battle is over.';
   const s = getStack(b, id), t = getStack(b, tid);
   if (!s || s.hp <= 0) return 'No such unit.';
   if (s.side !== b.turn) return 'Not that side\u2019s turn.';
   if (s.attacked) return 'This unit has already acted.';
   if (!t || t.hp <= 0 || t.side === s.side) return 'Invalid target.';
-  const d0 = dist(t, s.x, s.y);
   const R = rulesFor(b);
+  const d0 = dist(t, s.x, s.y);
   if (d0 > R.units[s.type].range) return 'Target is out of range.';
-  const before = count(t);
-  const spread = R.combat.modifiers.damageVariance;
-  const roll = () => (1 - spread / 2) + spread * rnd(b.rng);
-  const dmg = r1(calcDamage(b, s, s.x, s.y, t) * roll());
-  hurt(t, dmg);
-  say(b, `${label(b, s)} hits ${label(b, t)} for ${dmg} (${before - count(t)} lost).`);
-  if (t.hp > 0 && d0 <= R.units[t.type].range) {
-    const sb = count(s);
-    const cd = r1(calcDamage(b, t, t.x, t.y, s, true) * roll());
-    hurt(s, cd);
-    say(b, `${label(b, t)} strikes back for ${cd} (${sb - count(s)} lost).`);
+  ensureModels(s); ensureModels(t);
+  const isHumanControlled = action.isHumanControlled === true || action.humanControlled === true;
+  const isCharging = !!s.charged;
+  // ranged
+  const aim = R.units[s.type].aim ?? 0;
+  if (aim > 0 && d0 > 1) {
+    const split = resolveDiceSplit(b, s, action, isHumanControlled, isCharging);
+    if (!split.ok) return split;
+    const roll = rollExplodingD6(b.rng);
+    if (roll.naturalOne) {
+      // miss
+    } else {
+      const onHill = false;
+      const targetNumber = 6 + Math.max(0, d0 - 2) - (onHill ? 1 : 0);
+      if (roll.total + aim >= targetNumber) {
+        const woundRoll = rollExplodingD6(b.rng).total + (R.units[s.type].str ?? 0) - (R.units[t.type].res ?? 0);
+        const tier = woundTierFromRoll(woundRoll, R.woundThresholds || R.raw?.WOUND_THRESHOLDS);
+        applyWoundTier(t, tier);
+      }
+    }
+    s.attacked = true; s.moved = true;
+    checkEnd(b);
+    autoEnd(b);
+    return null;
   }
+  // melee requires adjacent
+  if (d0 !== 1) return 'Target is out of range.';
+  const split = resolveDiceSplit(b, s, action, isHumanControlled, isCharging);
+  if (!split.ok) return split;
+  const attackDice = split.attackDice;
+  const defenseDice = split.defenseDice;
+  const leadWAtt = s.models[0]?.w || 0;
+  const leadWDef = t.models[0]?.w || 0;
+  const atkInit = (R.units[s.type].ini ?? 0) + (s.charged ? 2 : 0) - leadWAtt;
+  const defInit = (R.units[t.type].ini ?? 0) - leadWDef;
+  const attackerFirst = atkInit >= defInit;
+  // hits for attacker
+  const attHits = [];
+  for (let i = 0; i < attackDice; i++) {
+    const r = rollExplodingD6(b.rng);
+    if (!r.naturalOne && r.total + (R.units[s.type].att ?? 0) >= 4 + (R.units[t.type].def ?? 0)) {
+      attHits.push(r.total);
+    }
+  }
+  attHits.sort((a, c) => c - a);
+  // defender parry dice
+  const parries = [];
+  for (let i = 0; i < defenseDice; i++) {
+    const r = rollExplodingD6(b.rng);
+    parries.push(r.total + (R.units[t.type].def ?? 0));
+  }
+  parries.sort((a, c) => c - a);
+  // cancel hits
+  const remaining = [...attHits];
+  for (const p of parries) {
+    // cancel highest hit <=? >= hit score
+    let idx = -1;
+    for (let i = 0; i < remaining.length; i++) {
+      if (p >= remaining[i]) { idx = i; break; }
+    }
+    if (idx >= 0) remaining.splice(idx, 1);
+  }
+  // apply wounds by attacker to defender
+  for (const h of remaining) {
+    if (t.models.length === 0) break;
+    const woundRoll = rollExplodingD6(b.rng).total + (R.units[s.type].str ?? 0) - (R.units[t.type].res ?? 0);
+    const tier = woundTierFromRoll(woundRoll, R.woundThresholds || R.raw?.WOUND_THRESHOLDS);
+    applyWoundTier(t, tier);
+  }
+  // counterattack? Defender strikes back with its own attackDice? 
+  // According to spec: each side? The spec says melee clash: higher initiative strikes first; each side rolls attackDice... defending side rolls defenseDice. It seems only attacker attacks, defender parries. No separate defender attack in this new model.
   s.attacked = true; s.moved = true;
   checkEnd(b);
   autoEnd(b);
@@ -329,6 +479,11 @@ export function endTurn(b) {
       say(b, 'Night falls. The attackers withdraw.');
       return null;
     }
+    for (const s of live(b)) {
+      s.charged = false;
+      ensureModels(s);
+      for (const m of s.models) m.stunned = false;
+    }
   }
   for (const s of live(b, b.turn)) { s.moved = false; s.attacked = false; s.moveDist = 0; }
   autoEnd(b);
@@ -355,7 +510,7 @@ export function perform(b, a) {
   if (b.flowManaged) return performWithFlow(b, a);
   switch (a.type) {
     case 'move': return move(b, a.stack, a.x, a.y);
-    case 'attack': return attack(b, a.stack, a.target);
+    case 'attack': return attack(b, a.stack, a.target, a);
     case 'hold': return hold(b, a.stackId ?? a.stack);
     case 'end': return endTurn(b);
     case 'retreat': return retreat(b);
@@ -378,7 +533,12 @@ function syncBattleFlow(b, beforeRound) {
       say(b, 'The battle reaches its round limit.');
       return;
     }
-    for (const s of live(b)) { s.moved = false; s.attacked = false; s.moveDist = 0; }
+    for (const s of live(b)) {
+      s.moved = false; s.attacked = false; s.moveDist = 0;
+      s.charged = false;
+      ensureModels(s);
+      for (const m of s.models) m.stunned = false;
+    }
     if (Array.isArray(b.activatedStacks)) b.activatedStacks = [];
   }
 }
@@ -439,7 +599,7 @@ function performWithFlow(b, a) {
   let err;
   switch (a.type) {
     case 'move': err = move(b, a.stack, a.x, a.y); break;
-    case 'attack': err = attack(b, a.stack, a.target); break;
+    case 'attack': err = attack(b, a.stack, a.target, a); break;
     case 'hold': err = hold(b, a.stackId ?? a.stack); break;
     case 'retreat': err = retreat(b); break;
     default: return 'Unknown battle action.';
@@ -472,7 +632,7 @@ function performWithFlow(b, a) {
         say(b, 'The battle reaches its round limit.');
         return;
       }
-      for (const s of live(b)) { s.moved = false; s.attacked = false; s.moveDist = 0; }
+      for (const s of live(b)) { s.moved = false; s.attacked = false; s.moveDist = 0; s.charged = false; ensureModels(s); for (const m of s.models) m.stunned = false; }
     }
   }
 

@@ -15,6 +15,14 @@ import * as miniGames from './rules/minigames.js';
 import * as buildings from './rules/buildings.js';
 import { DEFAULT_HEX_POOL } from '../../tileKeys.js';
 
+export const WOUND_THRESHOLDS = {
+  stunned: 2,
+  light: 4,
+  serious: 6,
+  critical: 8,
+  killed: 10,
+};
+
 const flow = {
   setupSteps: [
     { id: 'build_map', view: 'map', order: 'snake', allowedActions: ['PLACE_HEX'], quotaPerTurn: 1, pool: { ...DEFAULT_HEX_POOL } },
@@ -56,6 +64,6 @@ const flow = {
 };
 
 export default {
-  data: { manifest, units, combat, config, map, terrain, tiles, sprites, hexagones, flow },
+  data: { manifest, units, combat, config, map, terrain, tiles, sprites, hexagones, flow, WOUND_THRESHOLDS },
   rules: { battle, turn, movement, events, miniGames, buildings, ai: { fortressFactor: 1.35 } },
 };

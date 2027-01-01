@@ -96,6 +96,7 @@ export function registerPack(data, rules) {
     roles: Object.fromEntries(unitKeys.filter(k => raw.units[k].role).map(k => [raw.units[k].role, k])),
     casualtyOrder: [...order, ...unitKeys.filter(k => !order.includes(k))],
     combat: raw.combat,
+    woundThresholds: raw.WOUND_THRESHOLDS,
     config: raw.config,
     campaign: raw.config.campaign,
     events: raw.config.events,

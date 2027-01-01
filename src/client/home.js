@@ -138,6 +138,7 @@ export function createHome({ onLocal, onOnlineGame, onRules, toast }) {
     const players = Number($('#netPlayers').value), ai = Number($('#netAi').value);
     const humans = players - ai, isPublic = $('#netPublic').checked;
     const battleMode = $('#netBattle').value, mapMode = $('#netMap').value, pack = $('#netPack').value;
+    const diceSplitMode = $('#netDiceSplit')?.value || 'auto';
     const buildMap = $('#netBuildMap')?.value || 'auto';
     const placeUnits = $('#netPlaceUnits')?.value || 'auto';
     await withPackSpinner(pack, () => loadPack(pack));
@@ -145,7 +146,7 @@ export function createHome({ onLocal, onOnlineGame, onRules, toast }) {
     const session = new HostSession({
       identity, name: myName(),
       config: {
-        battleMode, mapMode, buildMap, placeUnits,
+        battleMode, diceSplitMode, mapMode, buildMap, placeUnits,
         players: Array.from({ length: players }, (_, i) => ({ name: i < humans ? `Player ${i + 1}` : `Computer ${i - humans + 1}`, ai: i >= humans })),
         pack,
       },
@@ -162,7 +163,7 @@ export function createHome({ onLocal, onOnlineGame, onRules, toast }) {
       const open = session.seats.filter(s => !s.ai && !s.pubKey).length;
       if (!force && listed === `${open}`) return;
       listed = `${open}`;
-      api.publish({ code, name: myName(), open, total: players, battleMode, mapMode, buildMap, placeUnits }).catch(() => {});
+      api.publish({ code, name: myName(), open, total: players, battleMode, diceSplitMode, mapMode, buildMap, placeUnits }).catch(() => {});
     };
     const withdraw = () => { if (isPublic) api.withdraw().catch(() => {}); };
     publish(true);

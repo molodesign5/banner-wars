@@ -933,6 +933,7 @@ function goHome() {
 function showSetup() {
   let count = 3;
   let battleMode = 'manual';
+  let diceSplitMode = 'auto';
   let mapMode = 'classic';
   let buildMap = 'auto';
   let placeUnits = 'auto';
@@ -952,6 +953,12 @@ function showSetup() {
         <select id="bmode">
           <option value="manual" ${battleMode === 'manual' ? 'selected' : ''}>Play them out on the tactical grid</option>
           <option value="auto" ${battleMode === 'auto' ? 'selected' : ''}>Auto-resolve every battle</option>
+        </select>
+      </div>
+      <div class="field"><label for="dsmode">Dice split</label>
+        <select id="dsmode">
+          <option value="auto" ${diceSplitMode === 'auto' ? 'selected' : ''}>Auto-split (fast)</option>
+          <option value="manual" ${diceSplitMode === 'manual' ? 'selected' : ''}>Manual ATK / DEF split</option>
         </select>
       </div>
       <div class="field"><label for="mmode">Map layout</label>
@@ -985,6 +992,7 @@ function showSetup() {
       <div class="btns"><button class="btn primary" id="startBtn">Start war</button><button class="btn" id="cancelBtn">${session ? 'Cancel' : 'Back'}</button></div>`;
     body.querySelector('#pcount').addEventListener('change', e => { count = Number(e.target.value); draw(); });
     body.querySelector('#bmode').addEventListener('change', e => { battleMode = e.target.value; });
+    body.querySelector('#dsmode').addEventListener('change', e => { diceSplitMode = e.target.value; });
     body.querySelector('#mmode').addEventListener('change', e => { mapMode = e.target.value; });
     body.querySelector('#bmap').addEventListener('change', e => { buildMap = e.target.value; });
     body.querySelector('#pmap').addEventListener('change', e => { placeUnits = e.target.value; });
@@ -1000,6 +1008,7 @@ function showSetup() {
       map.pendingRot = 0;
       const opts = {
         battleMode,
+        diceSplitMode,
         mapMode,
         buildMap,
         placeUnits,

@@ -48,6 +48,7 @@ export function createCombatFlow({ log, checkWin, meta, formatUnits = fmtUnits }
       defHpMult: pd.defHpMult,
       attackerId: pd.attacker,
       defenderId: T.owner,
+      diceSplitMode: st.settings?.diceSplitMode,
       territory: pd.to,
       from: pd.from,
       names: { A: st.players[pd.attacker].name, D: pn(st, T.owner) },
