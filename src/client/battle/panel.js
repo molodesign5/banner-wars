@@ -1,4 +1,4 @@
-﻿// DOM rendering helpers for the battle sidebar panel and post-battle result overlay.
+// DOM rendering helpers for the battle sidebar panel and post-battle result overlay.
 
 import * as B from '../../shared/battle.js';
 import { rulesFor } from '../../shared/packs/index.js';
@@ -71,7 +71,22 @@ function previewSummaryHtml(preview) {
   return '';
 }
 
-export function renderBattlePanel(root, b, vm, selId, units, preview = null) {
+function formatModelWounds(stack) {
+  const models = Array.isArray(stack?.models) ? stack.models : [];
+  let h = 0, l = 0, s = 0, c = 0, st = 0;
+  for (const m of models) {
+    if (m.w === 0) h++;
+    else if (m.w === 1) l++;
+    else if (m.w === 2) s++;
+    else if (m.w >= 3) c++;
+    if (m.stunned) st++;
+  }
+  const parts = [`H:${h}`, `L:${l}`, `S:${s}`, `C:${c}`];
+  if (st > 0) parts.push(`ST:${st}`);
+  return parts.join(' ');
+}
+
+export function renderBattlePanel(root, b, vm, selId, units, preview = null, diceSplit = null) {
   const color = side => vm.colors[side];
   const tname = vm.territoryName || b.territory;
   const nameA = esc(b.names.A);
@@ -88,12 +103,25 @@ export function renderBattlePanel(root, b, vm, selId, units, preview = null) {
     ? (isStrike ? `${remainingStacks} stacks left` : (flowPhase.actionBudget === 'all' || flowPhase.actionBudget == null ? 'Unlimited' : `${Math.max(0, flowPhase.actionBudget - b.cursor.actionsUsed)} / ${flowPhase.actionBudget}`))
     : null;
   const extras = [b.terrain, b.fortress ? 'fortress' : ''].filter(Boolean).join(', ');
+  const stepperHtml = diceSplit && b.diceSplitMode === 'manual' && vm.human
+    ? `<div class="dice-split-stepper" style="display:flex;align-items:center;gap:8px;margin-top:6px;padding:4px 8px;background:rgba(14,18,24,0.65);border:1px solid rgba(255,255,255,0.16);border-radius:6px;font-size:12px;">
+        <span><b>Dice (${diceSplit.pool}):</b></span>
+        <button type="button" class="btn small" data-dice-step="atk-minus" ${diceSplit.attackDice <= 0 ? 'disabled' : ''} aria-label="Decrease ATK dice">−</button>
+        <span>ATK <b>${diceSplit.attackDice}</b></span>
+        <button type="button" class="btn small" data-dice-step="atk-plus" ${diceSplit.attackDice >= diceSplit.pool ? 'disabled' : ''} aria-label="Increase ATK dice">+</button>
+        <span class="muted">/</span>
+        <button type="button" class="btn small" data-dice-step="def-minus" ${diceSplit.defenseDice <= 0 ? 'disabled' : ''} aria-label="Decrease DEF dice">−</button>
+        <span>DEF <b>${diceSplit.defenseDice}</b></span>
+        <button type="button" class="btn small" data-dice-step="def-plus" ${diceSplit.defenseDice >= diceSplit.pool ? 'disabled' : ''} aria-label="Increase DEF dice">+</button>
+      </div>`
+    : '';
   root.querySelector('#bInfo').innerHTML =
     `<div><b>${esc(tname)}</b> (${esc(extras)})</div>
      ${battleLevelChips(b)}
      <div>Round <b>${Math.min(b.round, b.maxRounds)}</b> of ${b.maxRounds}</div>
      <div class="turnline"><span class="dot" style="background:${color(b.turn)}"></span><b>${esc(turnName)}</b>\u2019s turn${vm.human || vm.waiting ? '' : ' (computer)'}</div>
      ${flowPhase ? `<div class="turnline">Round ${Math.min(b.round, b.maxRounds)} • <b>${esc(flowPhase.label || flowPhase.id)}</b> • ${isStrike ? '1 strike / turn' : esc(flowBudget) + ' actions'} • ${esc(flowBudget)}</div>` : ''}
+     ${stepperHtml}
      ${previewSummaryHtml(preview)}`;
 
   const card = s => {
@@ -103,12 +131,14 @@ export function renderBattlePanel(root, b, vm, selId, units, preview = null) {
       .map(t => renderChip(t.short, t.kind, t.label))
       .join('');
     const name = esc(units[s.type].name);
+    const wounds = Array.isArray(s.models) ? formatModelWounds(s) : '';
     return `<div class="bcard ${s.id === selId ? 'sel' : ''} ${canAct ? 'can-act' : ''}" data-stack="${esc(s.id)}">
       <div class="bcard-top">
         <span class="dot" style="background:${color(s.side)}"></span>
         <span class="bcard-name">${name} ×${B.count(s)}</span>
         <span class="bcard-hp">${Math.ceil(s.hp)}/${s.n0 * s.unitHp} hp</span>
         <span class="bcard-state">${esc(mark)}</span>
+        ${wounds ? `<span class="bcard-wounds muted" style="font-size:11px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;">${esc(wounds)}</span>` : ''}
         ${tileChips ? `<span class="b-mods">${tileChips}</span>` : ''}
         <button type="button" class="icard" data-stack="${esc(s.id)}" aria-label="Unit details for ${name}">i</button>
       </div>

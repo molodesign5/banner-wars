@@ -188,7 +188,18 @@ export function createCombatFlow({ log, checkWin, meta, formatUnits = fmtUnits }
     let err = null;
     switch (a.type) {
       case 'BATTLE_MOVE': err = B.perform(b, { type: 'move', stack: a.stack, x: a.x, y: a.y }); break;
-      case 'BATTLE_ATTACK': err = B.perform(b, { type: 'attack', stack: a.stack, target: a.target }); break;
+      case 'BATTLE_ATTACK': {
+        const isHumanControlled = a.by != null && a.by >= 0 && !st.players?.[a.by]?.ai;
+        err = B.perform(b, {
+          type: 'attack',
+          stack: a.stack,
+          target: a.target,
+          ...(a.attackDice !== undefined ? { attackDice: a.attackDice } : {}),
+          ...(a.defenseDice !== undefined ? { defenseDice: a.defenseDice } : {}),
+          isHumanControlled,
+        });
+        break;
+      }
       case 'BATTLE_HOLD': err = B.perform(b, { type: 'hold', stack: a.stackId ?? a.stack }); break;
       case 'BATTLE_END_TURN': err = B.perform(b, { type: 'end' }); break;
       case 'BATTLE_PASS': err = B.perform(b, { type: 'end' }); break;

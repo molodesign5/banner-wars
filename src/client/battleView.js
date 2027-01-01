@@ -36,6 +36,8 @@ export class BattleView {
     this.queued = null;
     this.b = null;
     this.hoverPreview = null;
+    this.hoverPreviewEnemy = null;
+    this.diceSplit = null;
     this.mouse = { x: 0, y: 0 };
     this.vm = null;
     this.sprites = sprites;
@@ -69,6 +71,19 @@ export class BattleView {
     });
     root.addEventListener('click', ev => this.onRootClick(ev));
     root.addEventListener('click', ev => {
+      const stepBtn = ev.target.closest('[data-dice-step]');
+      if (stepBtn) {
+        ev.stopPropagation();
+        const split = this.currentDiceSplit();
+        if (!split) return;
+        const action = stepBtn.dataset.diceStep;
+        let atk = split.attackDice;
+        if (action === 'atk-plus' || action === 'def-minus') atk = Math.min(split.pool, atk + 1);
+        else if (action === 'atk-minus' || action === 'def-plus') atk = Math.max(0, atk - 1);
+        this.diceSplit = { pool: split.pool, attackDice: atk, defenseDice: split.pool - atk };
+        this.panel();
+        return;
+      }
       const btn = ev.target.closest('.battle-action-pill');
       if (!btn) return;
       if (btn.disabled) {
@@ -247,12 +262,25 @@ export class BattleView {
     ctx.save();
     ctx.font = '600 11px system-ui, sans-serif';
     const lines = [];
-    const dmg = d.minDamage === d.maxDamage ? `${d.minDamage}` : `${d.minDamage}–${d.maxDamage}`;
-    lines.push({ text: `Damage: ${dmg}`, bold: true, color: '#ffe39a' });
+    if (d.hitChance !== undefined) {
+      lines.push({ text: `Hit: ${Math.round(d.hitChance * 100)}% • Wound: ${Math.round((d.woundChance ?? 0) * 100)}%`, bold: true, color: '#ffe39a' });
+    } else {
+      const dmg = d.minDamage === d.maxDamage ? `${d.minDamage}` : `${d.minDamage}–${d.maxDamage}`;
+      lines.push({ text: `Damage: ${dmg}`, bold: true, color: '#ffe39a' });
+    }
+    const targetStack = this.hoverPreviewEnemy ? B.getStack(this.b, this.hoverPreviewEnemy) : null;
+    if (targetStack && Array.isArray(targetStack.models)) {
+      let h = 0, l = 0, s = 0, c = 0, st = 0;
+      for (const m of targetStack.models) {
+        if (m.w === 0) h++; else if (m.w === 1) l++; else if (m.w === 2) s++; else if (m.w >= 3) c++;
+        if (m.stunned) st++;
+      }
+      const wp = `H:${h} L:${l} S:${s} C:${c}${st > 0 ? ` ST:${st}` : ''}`;
+      lines.push({ text: `Target: ${wp}`, bold: false, color: '#e2e8f0' });
+    }
     if (d.modifiers?.length) lines.push({ text: d.modifiers.join(', '), bold: false, color: '#9fd0ff' });
     if (d.willCounter) {
-      const cd = d.counterMin === d.counterMax ? `${d.counterMin}` : `${d.counterMin}–${d.counterMax}`;
-      lines.push({ text: `Counter: ${cd}`, bold: false, color: '#ffb780' });
+      lines.push({ text: 'Melee counter possible', bold: false, color: '#ffb780' });
     } else {
       lines.push({ text: 'No counter', bold: false, color: '#aaa' });
     }
@@ -282,6 +310,26 @@ export class BattleView {
     ctx.restore();
   }
 
+  currentDiceSplit() {
+    const b = this.b;
+    if (!b || b.diceSplitMode !== 'manual' || !this.vm?.human || !this.sel) return null;
+    const sel = B.getStack(b, this.sel);
+    if (!sel || sel.hp <= 0 || sel.side !== b.turn || sel.attacked) return null;
+    const allowed = b.flowManaged ? (b.battleFlow?.phases?.[b.cursor?.phaseIndex]?.allowedActions || []) : ['BATTLE_ATTACK'];
+    if (!allowed.includes('BATTLE_ATTACK')) return null;
+    const adjTarget = this.pendingAction?.type === 'attack'
+      ? B.getStack(b, this.pendingAction.target)
+      : (this.hoverPreviewEnemy ? B.getStack(b, this.hoverPreviewEnemy) : null);
+    if (!adjTarget || adjTarget.hp <= 0 || adjTarget.side === sel.side) return null;
+    if (B.hexDist(sel.x, sel.y, adjTarget.x, adjTarget.y) !== 1) return null;
+    const pool = B.combatDicePool(b, sel);
+    if (!this.diceSplit || this.diceSplit.pool !== pool) {
+      const atk = sel.charged ? pool : Math.ceil(pool / 2);
+      this.diceSplit = { pool, attackDice: atk, defenseDice: pool - atk };
+    }
+    return this.diceSplit;
+  }
+
   panel() {
     renderBattlePanel(
       this.root,
@@ -290,6 +338,7 @@ export class BattleView {
       this.sel,
       rulesFor(this.b).units,
       this.buildPreview(this.b),
+      this.currentDiceSplit(),
     );
     const section = rulesFor(this.b).data?.flow?.battleTurn;
     const phase = section?.phases?.[this.b.cursor?.phaseIndex];
@@ -366,7 +415,8 @@ export class BattleView {
     const s = B.getStack(b, q.stack);
     if (s && s.x === q.x && s.y === q.y) {
       this.queued = null;
-      this.act({ type: 'BATTLE_ATTACK', stack: q.stack, target: q.target });
+      const diceFields = q.attackDice !== undefined ? { attackDice: q.attackDice, defenseDice: q.defenseDice } : {};
+      this.act({ type: 'BATTLE_ATTACK', stack: q.stack, target: q.target, ...diceFields });
     } else if (!s || s.side !== b.turn) {
       this.queued = null;
     }
@@ -573,17 +623,19 @@ export class BattleView {
   handleEnemyClick(b, sel, target) {
     if (sel.attacked) return;
     const range = rulesFor(b).units[sel.type].range;
+    const split = this.currentDiceSplit();
+    const diceFields = split ? { attackDice: split.attackDice, defenseDice: split.defenseDice } : {};
     if (B.hexDist(sel.x, sel.y, target.x, target.y) <= range) {
-      this.act({ type: 'BATTLE_ATTACK', stack: sel.id, target: target.id });
+      this.act({ type: 'BATTLE_ATTACK', stack: sel.id, target: target.id, ...diceFields });
       return;
     }
     const spot = findBestAttackSpot(b, sel, target, range);
     if (!spot) return;
     const res = this.act({ type: 'BATTLE_MOVE', stack: sel.id, x: spot[0], y: spot[1] });
     if (res?.pending) {
-      this.queued = { stack: sel.id, target: target.id, x: spot[0], y: spot[1] };
+      this.queued = { stack: sel.id, target: target.id, x: spot[0], y: spot[1], ...diceFields };
     } else if (res?.ok) {
-      this.act({ type: 'BATTLE_ATTACK', stack: sel.id, target: target.id });
+      this.act({ type: 'BATTLE_ATTACK', stack: sel.id, target: target.id, ...diceFields });
     }
   }
 }

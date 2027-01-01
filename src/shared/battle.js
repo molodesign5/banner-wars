@@ -109,7 +109,8 @@ export function resolveDiceSplit(b, stack, action, isHumanControlled, isCharging
 }
 
 export function woundTierFromRoll(score, thresholds) {
-  const t = thresholds || getPack('base')?.woundThresholds || getPack('base')?.raw?.WOUND_THRESHOLDS || { stunned:2, light:4, serious:6, critical:8, killed:10 };
+  const t = thresholds || getPack('base')?.woundThresholds || getPack('base')?.raw?.WOUND_THRESHOLDS;
+  if (!t) return 'none';
   if (score >= t.killed) return 'killed';
   if (score >= t.critical) return 'critical';
   if (score >= t.serious) return 'serious';
@@ -171,9 +172,9 @@ export function createBattle(o) {
   }
   const battle = {
     pack: R.id, grid: 'hex-odd-r', w: W, h: H, tiles, stacks, turn: 'A', round: 1, maxRounds: MAX_ROUNDS, rng,
-    fortress: !!o.fortress, terrain: o.terrain, territory: o.territory, from: o.from,
+    fortress: !!o.fortress, terrain: o.terrain, territory: o.territory ?? null, from: o.from ?? null,
     attackerEffects: o.attackerEffects || {}, defenderEffects: o.defenderEffects || {},
-    attackerId: o.attackerId, defenderId: o.defenderId,
+    attackerId: o.attackerId ?? null, defenderId: o.defenderId ?? null,
     names: o.names || { A: 'Attackers', D: 'Defenders' },
     result: null, log: ['The armies take the field.'],
   };
@@ -361,79 +362,92 @@ export function attack(b, id, tid, action = {}) {
   if (s.attacked) return 'This unit has already acted.';
   if (!t || t.hp <= 0 || t.side === s.side) return 'Invalid target.';
   const R = rulesFor(b);
+  const thresholds = R.woundThresholds || R.raw?.WOUND_THRESHOLDS;
   const d0 = dist(t, s.x, s.y);
   if (d0 > R.units[s.type].range) return 'Target is out of range.';
   ensureModels(s); ensureModels(t);
   const isHumanControlled = action.isHumanControlled === true || action.humanControlled === true;
   const isCharging = !!s.charged;
-  // ranged
-  const aim = R.units[s.type].aim ?? 0;
+  const attUnit = R.units[s.type];
+  const defUnit = R.units[t.type];
+
+  // Ranged attack (no melee parry dice)
+  const aim = attUnit.aim ?? 0;
   if (aim > 0 && d0 > 1) {
-    const split = resolveDiceSplit(b, s, action, isHumanControlled, isCharging);
-    if (!split.ok) return split;
     const roll = rollExplodingD6(b.rng);
-    if (roll.naturalOne) {
-      // miss
-    } else {
-      const onHill = false;
+    if (!roll.naturalOne) {
+      const tile = R.terrain.tiles[b.tiles[s.y]?.[s.x]];
+      const onHill = !!(b.tiles[s.y]?.[s.x] === 'h' || tile?.atkMod === 'hillAtkMult');
       const targetNumber = 6 + Math.max(0, d0 - 2) - (onHill ? 1 : 0);
       if (roll.total + aim >= targetNumber) {
-        const woundRoll = rollExplodingD6(b.rng).total + (R.units[s.type].str ?? 0) - (R.units[t.type].res ?? 0);
-        const tier = woundTierFromRoll(woundRoll, R.woundThresholds || R.raw?.WOUND_THRESHOLDS);
+        const woundRoll = rollExplodingD6(b.rng).total + (attUnit.str ?? 0) - (defUnit.res ?? 0);
+        const tier = woundTierFromRoll(woundRoll, thresholds);
         applyWoundTier(t, tier);
+        say(b, `${label(b, s)} shoots ${label(b, t)} (${tier}).`);
+      } else {
+        say(b, `${label(b, s)} shoots ${label(b, t)} (miss).`);
       }
+    } else {
+      say(b, `${label(b, s)} shoots ${label(b, t)} (miss).`);
     }
     s.attacked = true; s.moved = true;
     checkEnd(b);
     autoEnd(b);
     return null;
   }
-  // melee requires adjacent
+
+  // Melee clash (adjacent)
   if (d0 !== 1) return 'Target is out of range.';
-  const split = resolveDiceSplit(b, s, action, isHumanControlled, isCharging);
-  if (!split.ok) return split;
-  const attackDice = split.attackDice;
-  const defenseDice = split.defenseDice;
-  const leadWAtt = s.models[0]?.w || 0;
-  const leadWDef = t.models[0]?.w || 0;
-  const atkInit = (R.units[s.type].ini ?? 0) + (s.charged ? 2 : 0) - leadWAtt;
-  const defInit = (R.units[t.type].ini ?? 0) - leadWDef;
-  const attackerFirst = atkInit >= defInit;
-  // hits for attacker
-  const attHits = [];
-  for (let i = 0; i < attackDice; i++) {
-    const r = rollExplodingD6(b.rng);
-    if (!r.naturalOne && r.total + (R.units[s.type].att ?? 0) >= 4 + (R.units[t.type].def ?? 0)) {
-      attHits.push(r.total);
+  const attSplit = resolveDiceSplit(b, s, action, isHumanControlled, isCharging);
+  if (!attSplit.ok) return attSplit.error;
+  const defSplit = resolveDiceSplit(b, t, {}, false, false);
+
+  const leadW = st => st.models[0]?.w || 0;
+  const atkInit = (attUnit.ini ?? 0) + (s.charged ? 2 : 0) - leadW(s);
+  const defInit = (defUnit.ini ?? 0) - leadW(t);
+  const order = atkInit >= defInit
+    ? [[s, t, attUnit, defUnit, attSplit.attackDice, defSplit.defenseDice], [t, s, defUnit, attUnit, defSplit.attackDice, attSplit.defenseDice]]
+    : [[t, s, defUnit, attUnit, defSplit.attackDice, attSplit.defenseDice], [s, t, attUnit, defUnit, attSplit.attackDice, defSplit.defenseDice]];
+
+  const resolveStrike = (striker, defender, strikerUnit, defenderUnit, atkDice, defDice) => {
+    if (striker.models.length === 0 || defender.models.length === 0) return;
+    const effAtt = Math.max(0, (strikerUnit.att ?? 0) - leadW(striker));
+    const effDef = Math.max(0, (defenderUnit.def ?? 0) - leadW(defender));
+    const hits = [];
+    for (let i = 0; i < atkDice; i++) {
+      const r = rollExplodingD6(b.rng);
+      const score = r.total + effAtt;
+      if (!r.naturalOne && score >= 4 + effDef) hits.push(score);
     }
-  }
-  attHits.sort((a, c) => c - a);
-  // defender parry dice
-  const parries = [];
-  for (let i = 0; i < defenseDice; i++) {
-    const r = rollExplodingD6(b.rng);
-    parries.push(r.total + (R.units[t.type].def ?? 0));
-  }
-  parries.sort((a, c) => c - a);
-  // cancel hits
-  const remaining = [...attHits];
-  for (const p of parries) {
-    // cancel highest hit <=? >= hit score
-    let idx = -1;
+    hits.sort((a, c) => c - a);
+
+    const parries = [];
+    for (let i = 0; i < defDice; i++) {
+      const r = rollExplodingD6(b.rng);
+      parries.push(r.total + effDef);
+    }
+    parries.sort((a, c) => c - a);
+
+    const remaining = [...hits];
+    for (const p of parries) {
+      const idx = remaining.findIndex(h => p >= h);
+      if (idx >= 0) remaining.splice(idx, 1);
+    }
+
+    let inflicted = 0;
     for (let i = 0; i < remaining.length; i++) {
-      if (p >= remaining[i]) { idx = i; break; }
+      if (defender.models.length === 0) break;
+      const woundRoll = rollExplodingD6(b.rng).total + (strikerUnit.str ?? 0) - (defenderUnit.res ?? 0);
+      const tier = woundTierFromRoll(woundRoll, thresholds);
+      applyWoundTier(defender, tier);
+      if (tier !== 'none') inflicted++;
     }
-    if (idx >= 0) remaining.splice(idx, 1);
+    say(b, `${label(b, striker)} strikes ${label(b, defender)}: ${hits.length} hit(s), ${hits.length - remaining.length} parried, ${inflicted} wound(s).`);
+  };
+
+  for (const args of order) {
+    resolveStrike(...args);
   }
-  // apply wounds by attacker to defender
-  for (const h of remaining) {
-    if (t.models.length === 0) break;
-    const woundRoll = rollExplodingD6(b.rng).total + (R.units[s.type].str ?? 0) - (R.units[t.type].res ?? 0);
-    const tier = woundTierFromRoll(woundRoll, R.woundThresholds || R.raw?.WOUND_THRESHOLDS);
-    applyWoundTier(t, tier);
-  }
-  // counterattack? Defender strikes back with its own attackDice? 
-  // According to spec: each side? The spec says melee clash: higher initiative strikes first; each side rolls attackDice... defending side rolls defenseDice. It seems only attacker attacks, defender parries. No separate defender attack in this new model.
   s.attacked = true; s.moved = true;
   checkEnd(b);
   autoEnd(b);
