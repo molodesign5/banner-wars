@@ -1,8 +1,102 @@
 {
-  "i": { "name": "Shieldbearers", "short": "Shd", "cost": 3, "atk": 4, "hp": 10, "move": 2, "range": 1,
-         "role": "basic", "traits": [], "ini": 3, "att": 3, "def": 3, "str": 3, "res": 3, "aim": 0, "cou": 3, "fear": 0, "dis": 2, "start": { "A": [1, 2], "D": [6, 3] } },
-  "c": { "name": "Lancers",       "short": "Lnc", "cost": 5, "atk": 5, "hp": 10, "move": 4, "range": 1,
-         "role": "fast", "traits": ["charge", "mounted"], "aiRatio": 3, "ini": 4, "att": 4, "def": 3, "str": 4, "res": 3, "aim": 0, "cou": 3, "fear": 0, "dis": 2, "start": { "A": [1, 4], "D": [6, 1] } },
-  "a": { "name": "Bombards",      "short": "Bmb", "cost": 6, "atk": 6, "hp": 10, "move": 1, "range": 3,
-         "role": "ranged", "traits": ["weakInMelee"], "aiRatio": 2, "ini": 2, "att": 1, "def": 2, "str": 5, "res": 2, "aim": 4, "cou": 2, "fear": 0, "dis": 2, "start": { "A": [0, 3], "D": [7, 2] } }
+  "i": {
+    "name": "Shieldbearers",
+    "short": "Shd",
+    "cost": 3,
+    "atk": 4,
+    "hp": 10,
+    "move": 2,
+    "range": 1,
+    "role": "basic",
+    "traits": [],
+    "ini": 3,
+    "att": 3,
+    "def": 3,
+    "str": 3,
+    "res": 3,
+    "aim": 0,
+    "cou": 3,
+    "fear": 0,
+    "dis": 2,
+    "start": {
+      "A": [
+        1,
+        2
+      ],
+      "D": [
+        6,
+        3
+      ]
+    },
+    "sprite": "sprites/artillery.svg"
+  },
+  "c": {
+    "name": "Lancers",
+    "short": "Lnc",
+    "cost": 5,
+    "atk": 5,
+    "hp": 10,
+    "move": 4,
+    "range": 1,
+    "role": "fast",
+    "traits": [
+      "charge",
+      "mounted"
+    ],
+    "aiRatio": 3,
+    "ini": 4,
+    "att": 4,
+    "def": 3,
+    "str": 4,
+    "res": 3,
+    "aim": 0,
+    "cou": 3,
+    "fear": 0,
+    "dis": 2,
+    "start": {
+      "A": [
+        1,
+        4
+      ],
+      "D": [
+        6,
+        1
+      ]
+    },
+    "sprite": "sprites/cavalry.svg"
+  },
+  "a": {
+    "name": "Bombards",
+    "short": "Bmb",
+    "cost": 6,
+    "atk": 6,
+    "hp": 10,
+    "move": 1,
+    "range": 3,
+    "role": "ranged",
+    "traits": [
+      "weakInMelee"
+    ],
+    "aiRatio": 2,
+    "ini": 2,
+    "att": 1,
+    "def": 2,
+    "str": 5,
+    "res": 2,
+    "aim": 4,
+    "cou": 2,
+    "fear": 0,
+    "dis": 2,
+    "start": {
+      "A": [
+        0,
+        3
+      ],
+      "D": [
+        7,
+        2
+      ]
+    },
+    "sprite": "sprites/artillery.svg"
+  }
 }

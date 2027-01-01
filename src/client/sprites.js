@@ -362,6 +362,13 @@ export function collectPackSpriteOverrides(pack) {
       rawOverrides[def.sprite] = def.sprite;
     }
   }
+  for (const u of Object.values(pack.units || pack.data?.units || {})) {
+    for (const s of [u?.sprite, u?.spriteAtk, u?.spriteDef]) {
+      if (s && (String(s).trim().startsWith('<') || /[/.]/.test(s))) {
+        rawOverrides[s] = s;
+      }
+    }
+  }
   Object.assign(rawOverrides, pack.data?.manifest?.visuals?.svgs || {});
   return Object.fromEntries(
     Object.entries(rawOverrides)

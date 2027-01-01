@@ -1,4 +1,4 @@
-﻿// Pure canvas rendering routines for the tactical hex grid, modifier badges, and unit stacks.
+// Pure canvas rendering routines for the tactical hex grid, modifier badges, and unit stacks.
 
 import * as B from '../../shared/battle.js';
 import { drawTile, drawUnitStack } from '../drawHelpers.js';
@@ -278,25 +278,34 @@ function drawStack(ctx, s, m, { selected, hitNow, hitMove, active, colour, sprit
     ctx.lineWidth = hitNow ? 4.5 : 3;
     ctx.strokeStyle = hitNow ? '#ff4a3d' : 'rgba(255,150,70,0.9)';
     ctx.setLineDash(hitNow ? [] : [6, 5]);
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius + 6 * scale, 0, Math.PI * 2);
+    traceHex(ctx, s.x, s.y, m, 1);
     ctx.stroke();
     ctx.setLineDash([]);
   }
 
-  const baseKey = UNIT_SPRITE[s.type] ?? s.type;
-  const unitKey = `${baseKey}${s.side === 'A' ? '_atk' : '_def'}`;
-  drawUnitStack(ctx, unitKey, colour, cx - radius, cy - radius, radius * 2, sprites, c => {
+  const unitDef = units[s.type];
+  const sideSprite = s.side === 'A' ? unitDef?.spriteAtk : unitDef?.spriteDef;
+  const sideSuffix = s.side === 'A' ? '_atk' : '_def';
+  const unitKey = sideSprite
+    ? sideSprite
+    : unitDef?.sprite
+      ? (/[/.]/.test(unitDef.sprite) || String(unitDef.sprite).trim().startsWith('<') ? unitDef.sprite : `${unitDef.sprite}${sideSuffix}`)
+      : `${UNIT_SPRITE[s.type] ?? s.type}${sideSuffix}`;
+  const hexBox = m.R * 2.1;
+  ctx.save();
+  traceHex(ctx, s.x, s.y, m, 0);
+  ctx.clip();
+  drawUnitStack(ctx, unitKey, colour, cx - hexBox / 2, py - hexBox / 2, hexBox, sprites, c => {
     c.beginPath();
     c.arc(cx, cy, radius, 0, Math.PI * 2);
     c.fillStyle = colour;
     c.fill();
   });
+  ctx.restore();
 
-  ctx.beginPath();
-  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-  ctx.lineWidth = selected ? 4.5 : 2.75;
-  ctx.strokeStyle = selected ? '#f6cf63' : 'rgba(255,255,255,0.9)';
+  traceHex(ctx, s.x, s.y, m, 1);
+  ctx.lineWidth = selected ? 4 : 2.5;
+  ctx.strokeStyle = selected ? '#f6cf63' : 'rgba(255,255,255,0.85)';
   ctx.stroke();
 
   // Corner type badge
@@ -332,19 +341,15 @@ function drawStack(ctx, s, m, { selected, hitNow, hitMove, active, colour, sprit
 
   // Stack status badge
   if (status === 'ready') {
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius + 3 * scale, 0, Math.PI * 2);
+    traceHex(ctx, s.x, s.y, m, 3);
     ctx.strokeStyle = colour;
     ctx.lineWidth = 2;
     ctx.stroke();
   } else if (status === 'selected') {
-    for (const off of [2, 6]) {
-      ctx.beginPath();
-      ctx.arc(cx, cy, radius + off * scale, 0, Math.PI * 2);
-      ctx.strokeStyle = '#f6cf63';
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-    }
+    traceHex(ctx, s.x, s.y, m, 3);
+    ctx.strokeStyle = '#f6cf63';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
   } else if (status === 'spent') {
     const pillX = cx + radius - 6 * scale;
     const pillY = cy - radius + 6 * scale;
