@@ -93,7 +93,7 @@ export function renderBattlePanel(root, b, vm, selId, units, preview = null) {
      ${battleLevelChips(b)}
      <div>Round <b>${Math.min(b.round, b.maxRounds)}</b> of ${b.maxRounds}</div>
      <div class="turnline"><span class="dot" style="background:${color(b.turn)}"></span><b>${esc(turnName)}</b>\u2019s turn${vm.human || vm.waiting ? '' : ' (computer)'}</div>
-     ${flowPhase ? `<div class="turnline"><b>${esc(flowPhase.label || flowPhase.id)}</b> • ${isStrike ? '1 strike / turn' : esc(flowBudget) + ' actions'} • ${esc(flowBudget)}</div>` : ''}
+     ${flowPhase ? `<div class="turnline">Round ${Math.min(b.round, b.maxRounds)} • <b>${esc(flowPhase.label || flowPhase.id)}</b> • ${isStrike ? '1 strike / turn' : esc(flowBudget) + ' actions'} • ${esc(flowBudget)}</div>` : ''}
      ${previewSummaryHtml(preview)}`;
 
   const card = s => {
