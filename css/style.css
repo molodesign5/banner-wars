@@ -124,6 +124,7 @@ table.final th, table.final td { text-align: left; padding: 4px 6px; border-bott
 #bCanvas, #miniCanvas { width: 100%; height: auto; display: block; border-radius: 8px; border: 1px solid var(--line); background: #0b1319; }
 .hint { color: var(--muted); font-size: 13px; padding: 6px 2px; }
 .battle-side { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: grid; gap: 10px; max-height: calc(100vh - 48px); overflow-y: auto; }
+.battle-hover-info { height: 88px; overflow-y: auto; flex: 0 0 auto; color: var(--muted); font-size: 13px; }
 /* Battle unit cards: compact header + a small info dot that expands/collapses the unit details. */
 #bStacks { display: grid; gap: 6px; }
 .bcard { padding: 5px 7px; border-radius: 8px; border: 1px solid transparent; cursor: pointer; }
@@ -412,4 +413,16 @@ table.final th, table.final td { text-align: left; padding: 4px 6px; border-bott
   overflow: visible;
   text-overflow: clip;
   white-space: nowrap;
+}
+
+@media (min-width: 769px) {
+  #battleOverlay .battle-wrap { align-items: stretch; }
+  #battleOverlay .battle-main, #battleOverlay .battle-side { min-height: 0; }
+  #battleOverlay .battle-side {
+    flex: 0 0 320px;
+    height: 100vh; height: 100dvh; max-height: 100dvh;
+    overflow-y: auto; overflow-x: hidden;
+    scrollbar-gutter: stable;
+    box-sizing: border-box;
+  }
 }

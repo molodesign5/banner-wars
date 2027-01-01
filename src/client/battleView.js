@@ -30,6 +30,7 @@ export class BattleView {
     this.sel = null;
     this.infoStack = null;
     this.terrainInfo = null;
+    this.updateHoverInfo();
     this.pendingAction = null;
     this.hover = null;
     this.queued = null;
@@ -49,6 +50,7 @@ export class BattleView {
     this.canvas.addEventListener('mouseleave', () => {
       if (!this.hover) return;
       this.hover = null;
+      this.updateHoverInfo();
       if (this.b) this.draw();
     });
     root.querySelector('#bResultClose').addEventListener('click', () => {
@@ -85,6 +87,21 @@ export class BattleView {
     });
   }
 
+  updateHoverInfo() {
+    const el = this.root.querySelector('#bHoverInfo');
+    if (!el) return;
+    if (this.terrainInfo && this.b) {
+      const { x, y } = this.terrainInfo;
+      const R = rulesFor(this.b);
+      const tile = R.terrain.tiles[this.b.tiles[y]?.[x]];
+      const mods = B.tileModifiers(this.b, x, y);
+      const text = mods.length ? mods.map(m => m.label).join(' • ') : 'No special modifiers';
+      el.textContent = `${tile?.name ?? 'Terrain'} — ${text}`;
+    } else {
+      el.textContent = 'Hover a hex to inspect terrain';
+    }
+  }
+
   destroy() {
     this.animator.reset();
     this.unsubSprites?.();
@@ -110,6 +127,7 @@ export class BattleView {
 
     this.infoStack = null;
     this.terrainInfo = null;
+    this.updateHoverInfo();
     this.pendingAction = null;
     this.hoverPreview = null;
     this.hoverPreviewEnemy = null;
@@ -128,6 +146,7 @@ export class BattleView {
   hide() {
     this.infoStack = null;
     this.terrainInfo = null;
+    this.updateHoverInfo();
     this.pendingAction = null;
     this.hoverPreview = null;
     this.hoverPreviewEnemy = null;
@@ -135,6 +154,7 @@ export class BattleView {
     this.sel = null;
     this.infoStack = null;
     this.terrainInfo = null;
+    this.updateHoverInfo();
     this.pendingAction = null;
     this.hover = null;
     this.queued = null;
@@ -457,6 +477,7 @@ export class BattleView {
   onClick(ev) {
     this.infoStack = null;
     this.terrainInfo = null;
+    this.updateHoverInfo();
     if (this.camera && this.camera.consumeDrag()) return;
     if (!this.b || !this.vm || !this.vm.human) return;
     const unit = this.unitInfoAt(ev);
@@ -464,6 +485,7 @@ export class BattleView {
       this.terrainInfo = null;
       this.pendingAction = null;
       this.infoStack = (this.infoStack === unit) ? null : unit;
+      this.updateHoverInfo();
       this.draw();
       return;
     }
@@ -471,6 +493,7 @@ export class BattleView {
     if (tile) {
       this.terrainInfo = tile;
       this.pendingAction = null;
+      this.updateHoverInfo();
       this.draw();
       return;
     }

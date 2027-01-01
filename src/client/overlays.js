@@ -10,6 +10,7 @@ const BATTLE_HTML = `
       <button id="bFullscreen" class="b-fs-btn" aria-label="Toggle fullscreen">⛶</button>
     </div>
     <div class="battle-side">
+      <div id="bHoverInfo" class="battle-hover-info">Hover a hex to inspect terrain</div>
       <div id="bInfo"></div>
       <div id="bStacks"></div>
       <div class="btns">
