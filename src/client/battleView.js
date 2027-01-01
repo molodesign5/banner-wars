@@ -116,6 +116,7 @@ export class BattleView {
     this.animator.observe(b);
     this.b = b;
     this.vm = vm;
+    this.sprites?.loadPack?.(rulesFor(b));
     this.root.querySelector('#bResult').hidden = true;
     this.root.querySelector('.battle-wrap').hidden = false;
     this.root.hidden = false;
@@ -139,6 +140,7 @@ export class BattleView {
   showResult(b, vm) {
     this.b = b;
     this.vm = { ...vm, human: true };
+    this.sprites?.loadPack?.(rulesFor(b));
     this.root.hidden = false;
     renderBattleResult(this.root, b, this.vm, rulesFor(b).units);
   }

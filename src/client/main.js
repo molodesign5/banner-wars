@@ -662,13 +662,7 @@ function renderAll() {
   if (spritePackId !== activePack.id) {
     spritePackId = activePack.id;
     sprites.setManifest({ ...DEFAULT_SPRITE_MANIFEST, ...activePack.sprites });
-    const overrides = Object.fromEntries(Object.entries(activePack.data.manifest.visuals?.svgs || {}).map(([key, path]) => [
-      key,
-      /^(?:data:|https?:|\/)/.test(path) || String(path).trim().startsWith('<')
-        ? path
-        : `src/shared/packs/${activePack.id}/${path}`,
-    ]));
-    sprites.loadOverrides(overrides);
+    sprites.loadPack(activePack);
   }
   renderTop(st); renderPlayers(st); renderTurn(st); renderSel(st); renderLog(st); renderHint(st);
   renderMap(); renderOverlays(st);

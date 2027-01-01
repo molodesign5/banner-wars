@@ -350,11 +350,32 @@ export function buildSvgDataUrl(template, colour) {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
+export function collectPackSpriteOverrides(pack) {
+  if (!pack?.id) return {};
+  const resolvePackPath = path =>
+    /^(?:data:|https?:|\/)/.test(path) || String(path).trim().startsWith('<')
+      ? path
+      : `src/shared/packs/${pack.id}/${path}`;
+  const rawOverrides = { ...(pack.data?.sprites || {}) };
+  for (const def of Object.values(pack.hexagones || pack.data?.hexagones || {})) {
+    if (def?.sprite && (String(def.sprite).trim().startsWith('<') || /[/.]/.test(def.sprite))) {
+      rawOverrides[def.sprite] = def.sprite;
+    }
+  }
+  Object.assign(rawOverrides, pack.data?.manifest?.visuals?.svgs || {});
+  return Object.fromEntries(
+    Object.entries(rawOverrides)
+      .filter(([, path]) => Boolean(path))
+      .map(([key, path]) => [key, resolvePackPath(path)])
+  );
+}
+
 export function createSpriteStore(manifest = DEFAULT_SPRITE_MANIFEST) {
   const templates = new Map(Object.entries(manifest));
   const rasterCache = new Map();
   const pending = new Set();
   const listeners = new Set();
+  let loadedPackId = null;
 
   function notify(key, colour) {
     for (const fn of listeners) fn(key, colour);
@@ -445,6 +466,7 @@ export function createSpriteStore(manifest = DEFAULT_SPRITE_MANIFEST) {
   function setManifest(next = DEFAULT_SPRITE_MANIFEST) {
     templates.clear();
     for (const [key, value] of Object.entries(next)) templates.set(key, value);
+    loadedPackId = null;
     clearTintCache();
     notify('*', null);
   }
@@ -454,21 +476,33 @@ export function createSpriteStore(manifest = DEFAULT_SPRITE_MANIFEST) {
     pending.clear();
   }
 
+  async function loadPack(pack) {
+    if (!pack?.id || loadedPackId === pack.id) return;
+    loadedPackId = pack.id;
+    await loadOverrides(collectPackSpriteOverrides(pack));
+  }
+
   async function loadOverrides(svgs) {
     if (!svgs || typeof svgs !== 'object') return;
     for (const [key, src] of Object.entries(svgs)) {
+      if (!src) continue;
       try {
         let svgText = src;
         if (typeof src === 'string' && !src.trim().startsWith('<')) {
           const res = await fetch(src);
+          if (!res.ok) {
+            console.warn(`Sprite override failed to fetch (${res.status}): ${key} -> ${src}`);
+            continue;
+          }
           svgText = await res.text();
         }
         register(key, svgText);
+        notify(key, null);
       } catch (err) {
         console.warn(`Sprite override failed to load: ${key}`, err);
       }
     }
   }
 
-  return { preload, getTinted, drawOrFallback, register, setManifest, loadOverrides, subscribe, clearTintCache };
+  return { preload, getTinted, drawOrFallback, register, setManifest, loadPack, loadOverrides, subscribe, clearTintCache };
 }

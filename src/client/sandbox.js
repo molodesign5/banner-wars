@@ -21,6 +21,7 @@ import { MapView } from './mapView.js';
 export const sprites = createSpriteStore({ ...DEFAULT_SPRITE_MANIFEST, ...(rulesFor().sprites || {}) });
 let activePack = rulesFor();
 sprites.preload();
+sprites.loadPack(activePack);
 
 export const audio = createAudio();
 const SVG_NS = ['http:', '', 'www.w3.org', '2000', 'svg'].join('/');
@@ -68,7 +69,7 @@ window.addEventListener('pack-loaded', event => {
     selectedPack = event.detail?.id || selectedPack;
     activePack = getPack(selectedPack);
     sprites.setManifest({ ...DEFAULT_SPRITE_MANIFEST, ...activePack.sprites });
-    sprites.loadOverrides(activePack.data.visuals?.svgs || {});
+    sprites.loadPack(activePack);
     const pack = getPack(selectedPack);
     const army = Object.fromEntries(pack.unitKeys.map(k => [k, 8]));
     writeCfg({ attacker: army, defender: army, terrain: $('#b-terrain').value, fortress: $('#b-fortress').checked, pack: selectedPack, seed: Math.floor(Number($('#b-seed').value)) || 1, attHpMult: Number($('#b-atthp').value), defHpMult: Number($('#b-defhp').value) });
@@ -380,14 +381,21 @@ async function mountPackSpritePreview() {
   const picker = document.getElementById('pack-sprite-preview-color');
   if (!grid || !picker) return;
 
-  // Cache SVG templates
-  const spritesManifest = rulesFor().sprites || {};
+  // Cache SVG templates from both sprites.json (data.sprites) and unit/terrain overrides (sprites)
+  const pack = rulesFor(selectedPack);
+  const spritesManifest = { ...(pack.data?.sprites || {}), ...(pack.sprites || {}) };
   const spriteKeys = Object.keys(spritesManifest);
   const templates = {};
   for (const key of spriteKeys) {
+    const src = spritesManifest[key];
+    if (!src) continue;
     try {
-      const resp = await fetch(`src/shared/packs/${selectedPack}/${spritesManifest[key]}`);
-      templates[key] = await resp.text();
+      if (typeof src === 'string' && src.trim().startsWith('<')) {
+        templates[key] = src;
+      } else {
+        const resp = await fetch(`src/shared/packs/${selectedPack}/${src}`);
+        templates[key] = resp.ok ? await resp.text() : '';
+      }
     } catch (e) {
       templates[key] = '';
     }
@@ -399,8 +407,8 @@ async function mountPackSpritePreview() {
 
     for (const key of spriteKeys) {
       const tmpl = templates[key];
-      if (!tmpl) return;
-      const svg = tmpl.replace(/var\(--color,\s*#[0-9a-f]+\)/g, color).replace(/\{\{COLOR\}\}/g, color).replace(/\{\{INCOME\}\}/g, '1');
+      if (!tmpl) continue;
+      const svg = tmpl.replace(/var\(--color,\s*#[0-9a-f]+\)/gi, color).replace(/\{\{COLOR\}\}/g, color).replace(/\{\{INCOME\}\}/g, '1');
 
       const card = document.createElement('figure');
       card.style.cssText =
@@ -421,7 +429,7 @@ async function mountPackSpritePreview() {
     }
   };
 
-  picker.addEventListener('input', render);
+  picker.oninput = render;
   render();
 }
 

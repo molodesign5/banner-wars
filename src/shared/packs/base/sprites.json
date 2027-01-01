@@ -9,6 +9,7 @@
   "forest": "sprites/forest.svg",
   "fortress": "sprites/fortress.svg",
   "hexFarmland": "sprites/hexFarmland.svg",
+  "hexForest": "sprites/hexForest.svg",
   "hexLake": "sprites/hexLake.svg",
   "hexRuins": "sprites/hexRuins.svg",
   "hill": "sprites/hill.svg",
@@ -17,5 +18,7 @@
   "infantry_def": "sprites/infantry_def.svg",
   "meadow": "sprites/meadow.svg",
   "runner": "sprites/runner.svg",
-  "water": "sprites/water.svg"
+  "water": "sprites/water.svg",
+  "hexPlain": "sprites/hexPlain.svg",
+  "hexHill": "sprites/hexHill.svg"
 }

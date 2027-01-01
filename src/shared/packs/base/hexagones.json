@@ -4,8 +4,8 @@
     "terrain": "plain",
     "fortress": false,
     "railway": false,
-    "sprite": "hexPlain",
-    "income": 1
+    "income": 1,
+    "sprite": "hexPlain"
   },
   "forest": {
     "name": "Forest",
@@ -28,7 +28,7 @@
     "terrain": "river",
     "fortress": false,
     "railway": false,
-    "sprite": "hexRiver",
+    "sprite": "sprites/hexLake.svg",
     "income": 1
   },
   "fortress": {
@@ -36,7 +36,7 @@
     "terrain": "plain",
     "fortress": true,
     "railway": false,
-    "sprite": "hexFortress",
+    "sprite": "sprites/hexRuins.svg",
     "income": 1
   },
   "railway": {
@@ -44,7 +44,7 @@
     "terrain": "plain",
     "fortress": false,
     "railway": true,
-    "sprite": "hexRailway",
+    "sprite": "sprites/hexFarmland.svg",
     "income": 1
   },
   "hexTile": {
@@ -92,7 +92,7 @@
     "terrain": "river",
     "fortress": false,
     "railway": false,
-    "sprite": "hexLake",
+    "sprite": "sprites/hexLake.svg",
     "income": 1
   },
   "farmland": {
@@ -100,7 +100,7 @@
     "terrain": "plain",
     "fortress": false,
     "railway": false,
-    "sprite": "hexFarmland",
+    "sprite": "sprites/hexFarmland.svg",
     "income": 2
   },
   "ruins": {
@@ -108,7 +108,7 @@
     "terrain": "plain",
     "fortress": true,
     "railway": false,
-    "sprite": "hexRuins",
+    "sprite": "sprites/hexRuins.svg",
     "income": 1
   }
 }
