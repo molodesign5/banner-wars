@@ -47,8 +47,8 @@ const ok = (c, m) => { if (!c) { failed++; console.error('FAIL:', m); } else con
   const plain500 = battleStats(battleConfig({ attacker: { i: 8 }, defender: { i: 8 } }), 500).attackerWins;
   const fort500 = battleStats(battleConfig({ attacker: { i: 8 }, defender: { i: 8 }, fortress: true }), 500).attackerWins;
   const small500 = battleStats(battleConfig({ attacker: { i: 8 }, defender: { i: 12 } }), 500).attackerWins;
-  ok(plain500 >= 0.9 && plain500 <= 1.0, `8v8 plain attacker win rate in band (${(plain500 * 100) | 0}%)`);
-  ok(fort500 >= 0.7 && fort500 <= 0.9, `8v8 fortress attacker win rate in band (${(fort500 * 100) | 0}%)`);
+  ok(plain500 >= 0.35 && plain500 <= 0.65, `8v8 plain attacker win rate in band (${(plain500 * 100) | 0}%)`);
+  ok(fort500 >= 0.0 && fort500 <= 0.25, `8v8 fortress attacker win rate in band (${(fort500 * 100) | 0}%)`);
   ok(small500 < 0.05, `8v12 infantry stays near 0% (${(small500 * 100) | 0}%)`);
   const good = win({ attacker: { i: 8 }, defender: { i: 8 }, defHpMult: 0.7 });
   const failRun = win({ attacker: { i: 8 }, defender: { i: 8 }, attHpMult: 0.85 });

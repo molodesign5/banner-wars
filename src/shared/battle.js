@@ -161,10 +161,11 @@ export function createBattle(o) {
     const spots = deploy(R, side, types);
     for (const k of types) {
       const [x, y] = spots[k];
+      const modelCount = Math.max(1, Math.round(units[k] * mult));
       stacks.push({
         id: `${side}-${k}`, side, type: k, unitHp: unitHp(k, R),
-        hp: Math.max(1, r1(units[k] * unitHp(k, R) * mult)), n0: units[k], count: units[k],
-        models: Array.from({ length: units[k] }, () => ({ w: 0, stunned: false })),
+        hp: modelCount * unitHp(k, R), n0: units[k], count: modelCount,
+        models: Array.from({ length: modelCount }, () => ({ w: 0, stunned: false })),
         charged: false,
         x, y, moved: false, attacked: false, moveDist: 0,
       });
@@ -374,22 +375,24 @@ export function attack(b, id, tid, action = {}) {
   // Ranged attack (no melee parry dice)
   const aim = attUnit.aim ?? 0;
   if (aim > 0 && d0 > 1) {
-    const roll = rollExplodingD6(b.rng);
-    if (!roll.naturalOne) {
-      const tile = R.terrain.tiles[b.tiles[s.y]?.[s.x]];
-      const onHill = !!(b.tiles[s.y]?.[s.x] === 'h' || tile?.atkMod === 'hillAtkMult');
-      const targetNumber = 6 + Math.max(0, d0 - 2) - (onHill ? 1 : 0);
-      if (roll.total + aim >= targetNumber) {
-        const woundRoll = rollExplodingD6(b.rng).total + (attUnit.str ?? 0) - (defUnit.res ?? 0);
+    const shots = Math.max(1, s.models.length);
+    let inflicted = 0;
+    let hits = 0;
+    const tile = R.terrain.tiles[b.tiles[s.y]?.[s.x]];
+    const onHill = !!(b.tiles[s.y]?.[s.x] === 'h' || tile?.atkMod === 'hillAtkMult');
+    const fortRes = b.fortress && t.side === 'D' ? 1 : 0;
+    const targetNumber = 6 + Math.max(0, d0 - 2) - (onHill ? 1 : 0);
+    for (let i = 0; i < shots && t.models.length > 0; i++) {
+      const roll = rollExplodingD6(b.rng);
+      if (!roll.naturalOne && roll.total + aim >= targetNumber) {
+        hits++;
+        const woundRoll = rollExplodingD6(b.rng).total + (attUnit.str ?? 0) - ((defUnit.res ?? 0) + fortRes);
         const tier = woundTierFromRoll(woundRoll, thresholds);
         applyWoundTier(t, tier);
-        say(b, `${label(b, s)} shoots ${label(b, t)} (${tier}).`);
-      } else {
-        say(b, `${label(b, s)} shoots ${label(b, t)} (miss).`);
+        if (tier !== 'none') inflicted++;
       }
-    } else {
-      say(b, `${label(b, s)} shoots ${label(b, t)} (miss).`);
     }
+    say(b, `${label(b, s)} shoots ${label(b, t)}: ${hits}/${shots} hit(s), ${inflicted} wound(s).`);
     s.attacked = true; s.moved = true;
     checkEnd(b);
     autoEnd(b);
@@ -411,10 +414,13 @@ export function attack(b, id, tid, action = {}) {
 
   const resolveStrike = (striker, defender, strikerUnit, defenderUnit, atkDice, defDice) => {
     if (striker.models.length === 0 || defender.models.length === 0) return;
+    const fortBonus = b.fortress && defender.side === 'D' ? 1 : 0;
     const effAtt = Math.max(0, (strikerUnit.att ?? 0) - leadW(striker));
-    const effDef = Math.max(0, (defenderUnit.def ?? 0) - leadW(defender));
+    const effDef = Math.max(0, (defenderUnit.def ?? 0) + fortBonus - leadW(defender));
+    const totalAtkDice = atkDice * striker.models.length;
+    const totalDefDice = defDice * defender.models.length;
     const hits = [];
-    for (let i = 0; i < atkDice; i++) {
+    for (let i = 0; i < totalAtkDice; i++) {
       const r = rollExplodingD6(b.rng);
       const score = r.total + effAtt;
       if (!r.naturalOne && score >= 4 + effDef) hits.push(score);
@@ -422,7 +428,7 @@ export function attack(b, id, tid, action = {}) {
     hits.sort((a, c) => c - a);
 
     const parries = [];
-    for (let i = 0; i < defDice; i++) {
+    for (let i = 0; i < totalDefDice; i++) {
       const r = rollExplodingD6(b.rng);
       parries.push(r.total + effDef);
     }
@@ -437,7 +443,7 @@ export function attack(b, id, tid, action = {}) {
     let inflicted = 0;
     for (let i = 0; i < remaining.length; i++) {
       if (defender.models.length === 0) break;
-      const woundRoll = rollExplodingD6(b.rng).total + (strikerUnit.str ?? 0) - (defenderUnit.res ?? 0);
+      const woundRoll = rollExplodingD6(b.rng).total + (strikerUnit.str ?? 0) - ((defenderUnit.res ?? 0) + fortBonus);
       const tier = woundTierFromRoll(woundRoll, thresholds);
       applyWoundTier(defender, tier);
       if (tier !== 'none') inflicted++;
